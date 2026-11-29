@@ -1,7 +1,7 @@
 """Executable local demo runner. No fixture answers, mock model or implicit RAG.
 
-The model decision is deferred. Semantic/scoring remain conservative null/review;
-LightRAG is off, explicitly reported, rather than simulated as successful.
+The rule-based analysis reports grounded local findings and flags uncertainty
+when context has not been confirmed. LightRAG is optional.
 """
 import os
 from .pipeline import AnalysisOutcome, check_deadline, issue
@@ -47,10 +47,19 @@ def classify_demo_results(results):
 def run_demo_analysis(parsed, comparison_id, deadline):
     boundary = adapt_documents(parsed)
     check_deadline(deadline)
+<<<<<<< Updated upstream
     items, warnings = link_amendments(boundary)
     warnings.append(issue('context', 'LIGHTRAG_DISABLED', 'LightRAG chưa bật vì chưa chốt dịch vụ/model; đang dùng nguồn cục bộ, không giả lập retrieval.'))
     warnings.append(issue('semantic', 'LOCAL_BASELINE_ONLY', 'Demo quy tắc cục bộ; model chưa chọn, không tự xác nhận ngữ cảnh hoặc mức tác động.'))
     if any(p.document.role == 'REFERENCE' for p in parsed):
+=======
+    items, warnings = link_amendments(boundary, verified_base_number=verified_base_number)
+    if context_client is None:
+        warnings.append(issue('context', 'LIGHTRAG_DISABLED', 'LightRAG chưa bật; đang dùng nguồn cục bộ, không giả lập retrieval.'))
+    warnings.append(issue('semantic', 'LOCAL_BASELINE_ONLY',
+                          'Demo dùng quy tắc cục bộ; mức tác động cần đủ căn cứ và xác nhận khi tiêu chí yêu cầu.'))
+    if context_client is None and any(p.document.role == 'REFERENCE' for p in parsed):
+>>>>>>> Stashed changes
         warnings.append(issue('context', 'REFERENCES_NOT_ANALYZED', 'Đã đọc tài liệu tham chiếu nhưng chưa truy xuất/đối chiếu đầy đủ; không tự xác nhận đủ ngữ cảnh.'))
     # Version labels here mean uploaded content identity only, not legal effect.
     versions = {d: 'uploaded-source' for d in boundary.documents}

@@ -48,6 +48,24 @@ class ReportStatusTests(unittest.TestCase):
         self.assertIsNotNone(report['results'][0]['text_diff'])
         self.assertIsNone(report['results'][0]['scoring'][0]['significance'])
 
+    def test_derived_wording_reaches_report_with_source_and_low_score(self):
+        response = self.client.post('/api/compare', files={
+            'doc_v1': ('v1.docx', base_docx('Điều 2. Thời hạn', 'Đơn vị nộp báo cáo chậm nhất vào ngày 12.')),
+            'doc_s': ('s.docx', amendment_docx(
+                'Thay cụm từ “chậm nhất vào ngày” bằng “không muộn hơn ngày” tại Điều 2.'))})
+        self.assertEqual(response.status_code, 200, response.text)
+        report = response.json()
+        validate_report(report)
+        result, = report['results']
+        change, = result['semantic_diff']['changes']
+        score, = result['scoring']
+        self.assertIs(change['is_meaningful_change'], False)
+        self.assertIsNone(change['new_quote'])
+        self.assertEqual({ref['document_id'] for ref in change['evidence']}, {'v1', 's'})
+        self.assertEqual((score['change_id'], score['category'], score['significance']),
+                         (change['change_id'], 'WORDING_ONLY', 'LOW'))
+        self.assertTrue(score['needs_review'])
+
     def test_mixed_keeps_both_items_and_partial(self):
         response = self.compare(amendment_docx('Thay cụm từ “30 ngày” bằng “15 ngày” tại Điều 2.','Bãi bỏ Điều 2.'))
         report = response.json(); validate_report(report)
