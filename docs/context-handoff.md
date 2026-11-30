@@ -46,6 +46,26 @@ python -m backend.context_cli --mode contract --input test/fixtures/context_case
 
 Contract mode dùng HTTP double có nhãn, không phải LightRAG. Real mode không tự fallback sang double.
 
+## Nạp toàn bộ thư mục DOCX theo batch
+
+`python -m backend.corpus_cli --root <thu-muc-docx>` là luồng riêng cho corpus, không thay CLI kiểm thử một ContextCase ở trên. Lệnh duyệt DOCX đệ quy, tạo snapshot từ đường dẫn tương đối và SHA-256, phân tích `source_blocks`, ghép các block liền kề trong giới hạn cấu hình, rồi index theo batch. Mỗi file giữ `document_id` ổn định, version theo digest và vị trí `block:N`; parser/chunk error được lưu riêng theo file.
+
+Manifest và client ledger ở `runtime/lightrag/corpus-jobs/`. Chạy lại với cùng root, snapshot, workspace và batch size sẽ bỏ qua file đã index và tiếp tục batch chưa hoàn tất. Nếu mất xác nhận POST, ledger dừng với trạng thái chưa rõ để tránh gửi lặp. Chỉ dùng workspace/volume riêng, bền vững của Compose; không gọi cleanup của CLI Context hoặc xóa volume của corpus.
+
+```powershell
+$env:HCI_LIGHTRAG_URL = 'http://127.0.0.1:9622'
+$env:HCI_LIGHTRAG_WORKSPACE = 'hci_civil_corpus'
+$env:HCI_LIGHTRAG_API_KEY = '<cùng khóa server trong deploy/lightrag/.env>'
+$env:HCI_LIGHTRAG_MAX_CHUNKS = '100'
+python -m backend.corpus_cli --root data/legal-dataset-study/data/lightrag `
+  --batch-size 100 --budget 86400 `
+  --query 'Tìm quy định về nghĩa vụ lưu hồ sơ'
+```
+
+Mặc định lệnh ghi manifest, báo cáo lượt chạy và batch ledger dưới `runtime/lightrag/corpus-jobs/<workspace>`. `WORKSPACE`/`LIGHTRAG_API_KEY` trong file server `.env` phải khớp `HCI_LIGHTRAG_WORKSPACE`/`HCI_LIGHTRAG_API_KEY` của CLI. Nạp corpus gửi văn bản tới provider/model đã chọn và có thể dùng quota hoặc phát sinh phí. Báo cáo ghi code commit, snapshot, upstream commit, số file theo trạng thái, số source segment, query, số văn bản/batch khác nhau trong kết quả và trích dẫn đã đối chiếu lại với DOCX. Provider/model label có thể ghi bằng `HCI_LIGHTRAG_PROVIDER_LABEL` và `HCI_LIGHTRAG_MODEL_LABEL`; không ghi credential.
+
+Chế độ mock chỉ kiểm tra hợp đồng, khả năng resume và source mapping. Nó không chứng minh throughput, mức bao phủ hay chất lượng retrieval của provider thật. Nghiệm thu vẫn cần chạy trên kho thật và review danh sách nguồn/kết quả.
+
 ## Chạy LightRAG thật
 
 Cần Docker Desktop, image upstream đã ghim và key/model được phép sử dụng. Mỗi lần chạy sinh container, workspace, endpoint, storage và ledger mới. Không gắn volume hoặc endpoint kho dùng chung.
@@ -86,4 +106,5 @@ Dũng, Đức Anh và Tùng Dương cần chốt kiểu dữ liệu đầy đủ
 
 - Chọn ca S–V1–B có đáp án và căn cứ xác minh phiên bản từ kho DOCX. Dũng phụ trách dữ liệu, Đức Anh kiểm tra điểm nối Context.
 - Nam kiểm tra cách dùng bằng chứng trong Semantic Diff và Scorer. Tùng Dương dùng kết quả đã đối chiếu để trình bày nguồn trên UI.
-- Nghiệm thu LightRAG trên HCI cần chạy riêng qua Docker với cấu hình nhà cung cấp.
+- Nạp toàn bộ kho DOCX bằng `backend.corpus_cli`, chạy retrieval trên các batch thật, ghi báo cáo kết quả và giới hạn; kiểm tra phải chạy qua Docker với provider được cấu hình.
+- Dũng review nguồn/kết quả và truy vấn mẫu trước khi coi dữ liệu corpus là phù hợp cho phân tích nghiệp vụ.

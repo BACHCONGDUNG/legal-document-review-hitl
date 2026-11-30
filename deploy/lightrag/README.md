@@ -46,4 +46,28 @@ Khi kiểm tra client, đặt biến `HCI_LIGHTRAG_URL`, `HCI_LIGHTRAG_WORKSPACE
 docker compose --env-file deploy/lightrag/.env -f deploy/lightrag/compose.yaml down
 ```
 
+## Nạp kho DOCX theo batch và tiếp tục sau khi dừng
+
+`backend.corpus_cli` xử lý thư mục DOCX đệ quy. Mỗi tệp được định danh bằng đường dẫn tương đối ổn định; phiên bản là SHA-256 nội dung; vị trí nguồn là `block:N`. Manifest và ledger nằm dưới `runtime/lightrag/corpus-jobs/` (được Git bỏ qua), lưu trạng thái từng tệp và các batch đã được LightRAG xác nhận. Tệp đã hoàn tất được bỏ qua khi chạy lại cùng snapshot, workspace và kích thước batch. Nếu nội dung corpus đổi, lệnh từ chối tái dùng manifest cũ.
+
+Giữ Compose workspace và volume để dữ liệu đã index còn sau khi khởi động lại container. Dùng server/workspace riêng và rỗng cho corpus này; không trỏ CLI vào kho demo đang dùng. `WORKSPACE` và `LIGHTRAG_API_KEY` trong `deploy/lightrag/.env` phải khớp `HCI_LIGHTRAG_WORKSPACE` và `HCI_LIGHTRAG_API_KEY` của tiến trình CLI. Lập chỉ mục gửi văn bản corpus tới provider/model đã chọn và có thể tiêu thụ quota hoặc phát sinh phí. Không chạy `down -v` khi còn cần dữ liệu đã nạp.
+
+```powershell
+$env:HCI_LIGHTRAG_URL = 'http://127.0.0.1:9622'
+$env:HCI_LIGHTRAG_WORKSPACE = 'hci_civil_corpus'
+$env:HCI_LIGHTRAG_API_KEY = '<cùng khóa server trong deploy/lightrag/.env>'
+$env:HCI_LIGHTRAG_MAX_CHUNKS = '100'
+$env:HCI_LIGHTRAG_PROVIDER_LABEL = 'OpenAI'
+$env:HCI_LIGHTRAG_MODEL_LABEL = '<tên model đã cấu hình>'
+python -m backend.corpus_cli --root data/legal-dataset-study/data/lightrag `
+  --batch-size 100 --budget 86400 `
+  --query 'Tìm các văn bản có quy định về nghĩa vụ lưu trữ hồ sơ'
+```
+
+Chạy lại đúng lệnh với cùng workspace, root, manifest và batch size để tiếp tục các tệp/batch còn thiếu. `--query` là tùy chọn; báo cáo chỉ coi retrieval được xác minh khi kết quả trỏ tới source ID đã index và nội dung trích dẫn khớp nguyên văn với block DOCX. `distinct_documents` và `distinct_batches` trong báo cáo cho biết kết quả đã phủ bao nhiêu văn bản và batch.
+
+Không tự retry một POST nếu mất xác nhận. Ledger đánh dấu `INDEX_SUBMISSION_UNCERTAIN` và dừng để tránh nạp trùng; cần kiểm tra trạng thái server trước khi quyết định dùng workspace mới. Tệp lỗi parser/chunk được đếm riêng, không tính vào số đã index. Báo cáo không đưa API key vào đầu ra.
+
+Kiểm thử hợp đồng dùng mock không thay cho nghiệm thu provider thật. Ghi snapshot ID, commit code, commit upstream, nhãn provider/model, tổng tệp, số tệp index thành công/lỗi/bỏ qua, số đoạn, câu hỏi, trích dẫn đã kiểm tra và giới hạn còn lại.
+
 Xem [hướng dẫn chạy pilot đồ thị DOCX](../../docs/document-graph-pilot.md).

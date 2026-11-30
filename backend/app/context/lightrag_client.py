@@ -1,16 +1,18 @@
 """Narrow HTTP adapter for HKUDS/LightRAG v1.5.7 (28ff1b05...).
 
-Experimental isolation policy: an empty, dedicated server/storage for ONE
-comparison. Persistent endpoint reservation is deliberately not auto-recycled.
-Different concurrent comparisons need different dedicated server instances.
-No dynamic workspace header or global delete is used.
+Comparison calls use one bounded ingestion. The explicit corpus CLI may submit
+multiple batches to one persistent dedicated workspace and resume from its
+endpoint ledger. Each endpoint remains reserved to one owner; no global delete
+or dynamic workspace switching is used.
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
+import sys
 import time
 from threading import Lock
 from urllib.parse import quote, urlsplit
@@ -50,7 +52,7 @@ def _index_failure_code(docs):
 
 class LightRAGClient:
     def __init__(self, config: LightRAGConfig, comparison_id: str, ledger_dir: Path,
-                 *, deadline: float, transport=None):
+                 *, deadline: float, transport=None, resume: bool = False):
         if not comparison_id:
             raise ValueError("comparison_id required")
         self.config, self.deadline = config, deadline
@@ -59,6 +61,7 @@ class LightRAGClient:
         self.registry_sources: set[str] = set()
         self.ids: dict[str, str] = {}
         self.track_id: str | None = None
+        self.tracks: list[dict] = []
         self.submitted = False
         self._index_lock = Lock()
         self.closed = False
@@ -70,21 +73,88 @@ class LightRAGClient:
         self.ledger = ledger_dir / (hashlib.sha256(endpoint.encode()).hexdigest() + ".json")
         self.state = {"comparison_id": comparison_id, "endpoint_hash": self.ledger.stem,
                       "workspace": config.workspace, "upstream_commit": UPSTREAM_COMMIT,
-                      "phase": "RESERVED", "track_id": None, "documents": {}}
-        try:
-            with self.ledger.open("x", encoding="utf-8") as f:
-                json.dump(self.state, f)
-        except FileExistsError:
-            raise RetrievalError("SERVER_RESERVED") from None
+                      "phase": "RESERVED", "track_id": None, "tracks": [],
+                      "sources": [], "documents": {}}
+        if resume:
+            try:
+                self.state = json.loads(self.ledger.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                raise RetrievalError("RESUME_LEDGER_INVALID") from None
+            if (self.state.get("comparison_id") != comparison_id
+                    or self.state.get("endpoint_hash") != self.ledger.stem
+                    or self.state.get("workspace") != config.workspace
+                    or self.state.get("upstream_commit") != UPSTREAM_COMMIT):
+                raise RetrievalError("RESUME_SCOPE_MISMATCH")
+            if self.state.get("phase") == "SUBMITTING_UNKNOWN_UNTIL_ACK":
+                raise RetrievalError("INDEX_SUBMISSION_UNCERTAIN")
+            self.tracks = self.state.get("tracks", [])
+            self.registry_sources = set(self.state.get("sources", []))
+            self.ids = dict(self.state.get("documents", {}))
+            self.track_id = self.state.get("track_id")
+            self.submitted = bool(self.tracks)
+        else:
+            try:
+                with self.ledger.open("x", encoding="utf-8") as f:
+                    json.dump(self.state, f)
+            except FileExistsError:
+                raise RetrievalError("SERVER_RESERVED") from None
+        self._lock_stream = None
+        self._acquire_ledger_lock()
         self.http = httpx.Client(base_url=config.base_url.rstrip("/"), transport=transport,
                                  headers={"X-API-Key": config.api_key} if config.api_key else {},
                                  follow_redirects=False, trust_env=False)
+        if resume and self.tracks:
+            try:
+                self._resume_tracks()
+            except Exception:
+                self.close()
+                raise
+
+    def _acquire_ledger_lock(self):
+        lock_path = self.ledger.with_suffix(self.ledger.suffix + ".lock")
+        self._lock_stream = lock_path.open("a+b")
+        if self._lock_stream.tell() == 0:
+            self._lock_stream.write(b"0")
+            self._lock_stream.flush()
+        self._lock_stream.seek(0)
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+                msvcrt.locking(self._lock_stream.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self._lock_stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (OSError, ImportError):
+            self._lock_stream.close()
+            self._lock_stream = None
+            raise RetrievalError("SERVER_RESERVED") from None
+
+    def _release_ledger_lock(self):
+        if not self._lock_stream:
+            return
+        try:
+            self._lock_stream.seek(0)
+            if sys.platform == "win32":
+                import msvcrt
+                msvcrt.locking(self._lock_stream.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self._lock_stream.fileno(), fcntl.LOCK_UN)
+        except (OSError, ImportError):
+            pass
+        self._lock_stream.close()
+        self._lock_stream = None
 
     def _save(self, phase: str):
-        self.state.update(phase=phase, track_id=self.track_id, documents=self.ids)
+        self.state.update(phase=phase, track_id=self.track_id, tracks=self.tracks,
+                          sources=sorted(self.registry_sources), documents=self.ids)
         # The reservation itself must remain present on crash; no automatic unlock.
-        with self.ledger.open("w", encoding="utf-8") as f:
+        temporary = self.ledger.with_suffix(self.ledger.suffix + ".tmp")
+        with temporary.open("w", encoding="utf-8", newline="\n") as f:
             json.dump(self.state, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporary, self.ledger)
 
     def _request(self, method: str, path: str, *, deadline=None, **kwargs):
         end = self.deadline if deadline is None else deadline
@@ -138,67 +208,133 @@ class LightRAGClient:
             raise RetrievalError("SERVER_NOT_EMPTY")
         self._save("VERIFIED_EMPTY")
 
-    def _track(self, *, deadline=None):
-        if not self.track_id:
+    def _track(self, track_id=None, allowed_sources=None, *, deadline=None):
+        track_id = self.track_id if track_id is None else track_id
+        if not track_id:
             raise RetrievalError("INDEX_TRACKING_UNKNOWN")
-        data = self._request("GET", "/documents/track_status/" + quote(self.track_id, safe=""), deadline=deadline)
+        data = self._request("GET", "/documents/track_status/" + quote(track_id, safe=""), deadline=deadline)
         docs = data.get("documents")
-        if data.get("track_id") != self.track_id or not isinstance(docs, list):
+        if data.get("track_id") != track_id or not isinstance(docs, list):
             raise RetrievalError("INDEX_PROTOCOL_ERROR")
         seen_sources, seen_ids = set(), set()
+        expected_sources = self.registry_sources if allowed_sources is None else set(allowed_sources)
         for doc in docs:
             if not isinstance(doc, dict):
                 raise RetrievalError("INDEX_PROTOCOL_ERROR")
             source, did = doc.get("file_path"), doc.get("id")
-            if not isinstance(source, str) or source not in self.registry_sources or not isinstance(did, str) or not did or source in seen_sources or did in seen_ids:
+            if not isinstance(source, str) or source not in expected_sources or not isinstance(did, str) or not did or source in seen_sources or did in seen_ids:
                 raise RetrievalError("INDEX_SOURCE_MISMATCH")
             if source in self.ids and self.ids[source] != did:
+                raise RetrievalError("INDEX_SOURCE_MISMATCH")
+            if did in self.ids.values() and self.ids.get(source) != did:
                 raise RetrievalError("INDEX_SOURCE_MISMATCH")
             seen_sources.add(source)
             seen_ids.add(did)
             self.ids[source] = did
-        self._save("TRACKING")
         return docs
 
     def index(self, chunks: list[SourceChunk]):
         with self._index_lock:
-            return self._index(chunks)
+            sources = {c.file_source for c in chunks}
+            if self.submitted and sources != self.registry_sources:
+                raise RetrievalError("INDEX_ALREADY_SUBMITTED")
+            return self._index_batch(chunks)
 
-    def _index(self, chunks: list[SourceChunk]):
+    def index_batch(self, chunks: list[SourceChunk]):
+        """Index one bounded batch in a persistent corpus workspace.
+
+        The caller must persist the returned source mapping. Repeating an
+        acknowledged batch is idempotent; an unknown POST acknowledgement is
+        deliberately quarantined instead of replayed.
+        """
+        with self._index_lock:
+            return self._index_batch(chunks)
+
+    def _index_batch(self, chunks: list[SourceChunk]):
         sources = {c.file_source for c in chunks}
         if (not chunks or len(sources) != len(chunks) or len(chunks) > self.config.max_chunks
                 or any(c.comparison_id != self.comparison_id or len(c.text) > self.config.max_chunk_chars for c in chunks)):
             raise RetrievalError("INDEX_INPUT_INVALID")
-        if self.submitted and not self.track_id:
+        if self.state.get("phase") == "SUBMITTING_UNKNOWN_UNTIL_ACK":
             raise RetrievalError("INDEX_SUBMISSION_UNCERTAIN")
-        if self.track_id:
-            if sources != self.registry_sources:
-                raise RetrievalError("INDEX_ALREADY_SUBMITTED")
-            if self.ready:
-                return  # same in-session request, no duplicate POST
-        else:
+        prior = next((track for track in self.tracks if set(track.get("sources", [])) == sources), None)
+        if prior:
+            track_id = prior.get("track_id")
+            if not isinstance(track_id, str) or not track_id:
+                raise RetrievalError("INDEX_TRACKING_UNKNOWN")
+            while True:
+                docs = self._track(track_id, sources)
+                if any(d.get("status") == "failed" for d in docs):
+                    prior["phase"] = "FAILED"
+                    self.track_id = track_id
+                    self._save("BATCH_FAILED")
+                    raise RetrievalError(_index_failure_code(docs))
+                if len(docs) == len(chunks) and all(d.get("status") == "processed" for d in docs):
+                    prior["phase"] = "READY"
+                    self.track_id = track_id
+                    phases = {t.get("phase") for t in self.tracks}
+                    self.ready = "READY" in phases and phases <= {"READY", "FAILED"}
+                    self._save("READY" if self.ready else "BATCH_READY")
+                    return
+                self.track_id = track_id
+                self._pause(self.deadline)
+        if sources & self.registry_sources:
+            raise RetrievalError("INDEX_SOURCE_DUPLICATE")
+        if not self.submitted:
             self.verify_server()
-            self.registry_sources = sources
-            self.state["sources"] = sorted(sources)
+        self.state["pending_sources"] = sorted(sources)
+        self._save("SUBMITTING_UNKNOWN_UNTIL_ACK")
+        response = self._request("POST", "/documents/texts", json={
+            "texts": [c.indexed_text for c in chunks],
+            "file_sources": [c.file_source for c in chunks]})
+        track_id = response.get("track_id") or None
+        if response.get("status") != "success" or not isinstance(track_id, str):
             self._save("SUBMITTING_UNKNOWN_UNTIL_ACK")
-            self.submitted = True
-            response = self._request("POST", "/documents/texts", json={
-                "texts": [c.indexed_text for c in chunks],
-                "file_sources": [c.file_source for c in chunks]})
-            self.track_id = response.get("track_id") or None
-            if response.get("status") != "success" or not isinstance(self.track_id, str):
-                self._save("SUBMISSION_FAILED_OR_PARTIAL" if self.track_id else "SUBMITTING_UNKNOWN_UNTIL_ACK")
-                raise RetrievalError("INDEX_SUBMISSION_FAILED")
-            self._save("SUBMITTED")
+            raise RetrievalError("INDEX_SUBMISSION_UNCERTAIN")
+        self.state.pop("pending_sources", None)
+        self.track_id = track_id
+        self.submitted = True
+        track = {"track_id": track_id, "sources": sorted(sources), "phase": "SUBMITTED"}
+        self.tracks.append(track)
+        self.registry_sources.update(sources)
+        self._save("SUBMITTED")
         while True:
-            docs = self._track()
+            docs = self._track(track_id, sources)
             if any(d.get("status") == "failed" for d in docs):
+                track["phase"] = "FAILED"
+                self._save("BATCH_FAILED")
                 raise RetrievalError(_index_failure_code(docs))
             if len(docs) == len(chunks) and all(d.get("status") == "processed" for d in docs):
-                self.ready = True
-                self._save("READY")
+                track["phase"] = "READY"
+                phases = {t.get("phase") for t in self.tracks}
+                self.ready = "READY" in phases and phases <= {"READY", "FAILED"}
+                self._save("READY" if self.ready else "BATCH_READY")
                 return
             self._pause(self.deadline)
+
+    def _resume_tracks(self):
+        for track in self.tracks:
+            track_id = track.get("track_id")
+            sources = set(track.get("sources", []))
+            if not isinstance(track_id, str) or not track_id or not sources or not sources <= self.registry_sources:
+                raise RetrievalError("RESUME_LEDGER_INVALID")
+            while True:
+                docs = self._track(track_id, sources)
+                if any(d.get("status") == "failed" for d in docs):
+                    track["phase"] = "FAILED"
+                    self.track_id = track_id
+                    self._save("BATCH_FAILED")
+                    break
+                if len(docs) == len(sources) and all(d.get("status") == "processed" for d in docs):
+                    track["phase"] = "READY"
+                    self.track_id = track_id
+                    break
+                self.track_id = track_id
+                self._pause(self.deadline)
+        phases = {t.get("phase") for t in self.tracks}
+        self.ready = bool(self.tracks) and "READY" in phases and phases <= {"READY", "FAILED"}
+        self.submitted = bool(self.tracks)
+        self._save("READY" if self.ready else "RESUMED")
 
     def _pause(self, deadline):
         remaining = deadline - time.monotonic()
@@ -268,3 +404,4 @@ class LightRAGClient:
         if not self.closed:
             self.http.close()
             self.closed = True
+            self._release_ledger_lock()
