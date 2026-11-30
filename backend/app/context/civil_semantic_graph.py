@@ -63,6 +63,42 @@ ROLE_SELECTORS = {
 # Only verified semantic roles can be delivered as graph edges.
 RULE_ID = "LAND_SECURITY_REGISTRATION_TIME"
 
+<<<<<<< Updated upstream
+=======
+# These labels describe explicit wording. Cross-document dependencies still
+# require the provision-specific role rules above.
+SEMANTIC_RULES = {
+    "DUTY": ("Quy định nghĩa vụ", r"\b(?:phải|có nghĩa vụ|có trách nhiệm)\b"),
+    "RIGHT": ("Quy định quyền", r"\b(?:có quyền|được quyền)\b"),
+    "PROHIBITION": ("Quy định cấm", r"\b(?:không được|nghiêm cấm|bị cấm)\b"),
+    "CONDITION": ("Điều kiện áp dụng", PATTERNS["condition"].pattern),
+    "EXCEPTION": ("Ngoại lệ", PATTERNS["exception"].pattern),
+    "DEFINITION": ("Giải thích khái niệm", r"\b(?:được hiểu là|được định nghĩa là|được gọi là)\b"),
+    "PROCEDURE": ("Đề cập trình tự, thủ tục", r"\b(?:trình tự|thủ tục)\b"),
+    "TEMPORAL_SCOPE": ("Mốc hoặc thời hạn áp dụng", PATTERNS["temporal_scope"].pattern),
+    "TERRITORIAL_SCOPE": ("Phạm vi địa bàn", PATTERNS["territory"].pattern),
+}
+ROLE_LABELS = {
+    "sets_registration_time": "Xác định mốc đăng ký",
+    "uses_registration_time": "Sử dụng mốc đăng ký",
+    "uses_escrow_time": "Sử dụng mốc gửi tài sản ký quỹ",
+    "contract_effective": "Điều kiện hiệu lực hợp đồng bảo đảm",
+}
+
+
+def classify_provision(text, offset=0):
+    labels = []
+    for code, (label, pattern) in SEMANTIC_RULES.items():
+        for match in re.finditer(pattern, text, re.I):
+            if code in {"DUTY", "RIGHT", "DEFINITION"} and re.search(r"\bkhông\s+$", text[:match.start()], re.I):
+                continue
+            if code == "CONDITION" and re.search(r"\btrừ\s+$", text[:match.start()], re.I):
+                continue
+            labels.append(dict(code=code, label=label, **_span(match, offset)))
+            break
+    return labels
+
+>>>>>>> Stashed changes
 
 def _span(match, offset=0):
     if not match:
@@ -103,15 +139,28 @@ def extract_attributes(tree, document_id, number=None):
             start, end = segment["start"], segment["end"]
             quote = block["text"][start:end]
             attrs = extract_block(quote, start)
+<<<<<<< Updated upstream
             role_match = ROLE_PATTERNS[role].search(quote) if role else None
             if role_match:
                 attrs["semantic_role"] = {**_span(role_match, start), "code": role}
             if any(value["status"] == "FOUND" for value in attrs.values()):
+=======
+            labels = classify_provision(quote, start)
+            role_match = ROLE_PATTERNS[role].search(quote) if role else None
+            if role_match:
+                attrs["semantic_role"] = {**_span(role_match, start), "code": role}
+                labels.append(dict(code=role, label=ROLE_LABELS[role], **_span(role_match, start)))
+            if labels or any(value["status"] == "FOUND" for value in attrs.values()):
+>>>>>>> Stashed changes
                 yield {
                     "id": f"{document_id}:{segment['source_ref']}:{start}:{end}",
                     "document_id": document_id, "article": article, "clause": clause, "point": point,
                     "source_ref": segment["source_ref"], "start": start, "end": end,
+<<<<<<< Updated upstream
                     "quote": quote, "values": attrs,
+=======
+                    "quote": quote, "values": attrs, "semantic_labels": labels,
+>>>>>>> Stashed changes
                 }
         for child in node["children"]:
             yield from walk(child, article, clause, point)

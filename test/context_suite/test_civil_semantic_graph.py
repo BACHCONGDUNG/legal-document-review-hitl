@@ -1,9 +1,36 @@
 import unittest
 
+<<<<<<< Updated upstream
 from backend.app.context.civil_semantic_graph import extract_block, extract_attributes, relate, verify_change
 
 
 class CivilSemanticGraphTests(unittest.TestCase):
+=======
+from backend.app.context.civil_semantic_graph import classify_provision, extract_block, extract_attributes, relate, verify_change
+
+
+class CivilSemanticGraphTests(unittest.TestCase):
+    def test_semantic_labels_keep_offsets_and_handle_negation(self):
+        text = "Không phải nộp hồ sơ, không có quyền chuyển nhượng. Người yêu cầu phải đăng ký nếu thay đổi, trừ trường hợp luật có quy định khác."
+        labels = {r['code']: r for r in classify_provision(text, 7)}
+        self.assertEqual(set(labels), {'DUTY', 'CONDITION', 'EXCEPTION'})
+        self.assertEqual(labels['DUTY']['start'], 7 + text.index('phải đăng ký'))
+        for label in labels.values():
+            self.assertEqual(text[label['start']-7:label['end']-7], label['value'])
+        self.assertEqual(classify_provision("Trừ trường hợp luật khác quy định.")[0]['code'], 'EXCEPTION')
+        self.assertEqual(classify_provision("Nội dung chưa được xác định."), [])
+
+    def test_semantic_only_provision_is_retained(self):
+        text = "Nghiêm cấm chuyển giao."
+        tree = {"source_blocks": [{"source_ref":"block:1", "kind":"PARAGRAPH", "text":text}],
+                "articles": [{"kind":"ARTICLE", "label":"1", "segments":[], "children":[
+                    {"kind":"CLAUSE", "label":"1", "children":[], "segments":[
+                        {"source_ref":"block:1", "start":0, "end":len(text)}]}]}]}
+        row, = extract_attributes(tree, 'doc')
+        self.assertTrue(all(v['status']=='NOT_FOUND' for v in row['values'].values()))
+        self.assertEqual(row['semantic_labels'][0]['code'], 'PROHIBITION')
+
+>>>>>>> Stashed changes
     def test_source_spans_and_absent_fields(self):
         text = "Người yêu cầu phải nộp hồ sơ nếu có thay đổi, trừ trường hợp luật có quy định khác."
         attrs = extract_block(text)
