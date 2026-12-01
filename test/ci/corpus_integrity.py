@@ -76,34 +76,17 @@ def validate(root, output, base=None):
                 or edge['relation'] not in RELATIONS or not edge['evidence']):
             raise ValueError(f'Invalid edge {edge["id"]}')
         edge_ids.add(edge['id'])
-        owners = {e['document_id'] for e in edge['evidence']}
-        expected = {source, edge['target_id']} if edge.get('type') == 'SEMANTIC' else {source}
-        if owners != expected:
-            raise ValueError(f'Incorrect evidence endpoints in {edge["id"]}')
-        for entry in edge['evidence']:
-            grouped[entry['document_id']].append(entry)
-    for source, node in nodes.items():
-        if node['full_text_status'] != 'AVAILABLE':
-            continue
+        grouped[source].extend(edge['evidence'])
+    for source, entries in grouped.items():
+        node = nodes[source]
         item = files[node['dataset_id']]
         blocks = {block['source_ref']: block['text']
                   for block in parse_docx(root / item['path'], document_id=source)['source_blocks']}
-        for evidence in grouped.get(source, ()):
+        for evidence in entries:
             refs = evidence['source_refs']
-            original = '\n'.join(blocks[ref] for ref in refs)
-            if 'start' in evidence:
-                original = original[evidence['start']:evidence['end']]
-            if not refs or evidence['quote'] != original:
+            if (evidence['document_id'] != source or not refs or any(ref not in blocks for ref in refs)
+                    or evidence['quote'] != '\n'.join(blocks[ref] for ref in refs)):
                 raise ValueError(f'Incorrect source evidence in {source} at {refs}')
-        for row in node['provisions']:
-            if blocks[row['source_ref']][row['start']:row['end']] != row['quote']:
-                raise ValueError(f'Incorrect provision in {source}')
-        for group in [*node['attributes'].values(), *node['semantics']['labels']]:
-            for value in group['values']:
-                row = node['provisions'][value['provision']]
-                if not (row['start'] <= value['start'] < value['end'] <= row['end']
-                        and blocks[row['source_ref']][value['start']:value['end']] == value['value']):
-                    raise ValueError(f'Incorrect attribute in {source}')
     return dict(docx_read=len(files), nodes=len(nodes), edges=len(edge_ids),
                 quotes=sum(map(len, grouped.values())), removed_docx=deleted_count,
                 file_issues=report['summary']['file_issues_by_reason'])

@@ -5,11 +5,8 @@ import json
 from pathlib import Path
 from time import monotonic
 from uuid import uuid4
-import httpx
 
-from .app.config import LightRAGConfig
 from .app.context.case_runner import retrieve_candidates
-from .app.context.corpus_publication import publish_graph
 from .app.context.corpus_document_graph import GRAPH_FILENAME, build_corpus_graph
 from .app.context.document_graph import prepare_pilot
 from .app.context.lightrag_client import RetrievalError, UPSTREAM_COMMIT
@@ -21,9 +18,7 @@ DEFAULT_SELECTION = ROOT / 'data/legal-dataset-study/document-graph-pilot.json'
 
 
 def _write_json(path, payload):
-    with path.open('w', encoding='utf-8') as stream:
-        json.dump(payload, stream, ensure_ascii=False, separators=(',', ':'))
-        stream.write('\n')
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
 
 def _run_live(args, session, selection, registry):
@@ -79,20 +74,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--selection', type=Path, default=DEFAULT_SELECTION)
     parser.add_argument('--output-dir', type=Path, required=True)
-    parser.add_argument('--mode', choices=['graph', 'corpus', 'real', 'publish'], default='graph')
+    parser.add_argument('--mode', choices=['graph', 'corpus', 'real'], default='graph')
     parser.add_argument('--provider-env-file', type=Path)
     parser.add_argument('--runtime-dir', type=Path, default=ROOT / 'runtime/lightrag/document-graph-sessions')
     parser.add_argument('--budget', type=int, default=600)
     args = parser.parse_args()
-    if args.mode == 'publish':
-        try:
-            path = args.output_dir / GRAPH_FILENAME
-            graph = json.loads(path.read_bytes())
-            result = publish_graph(graph, LightRAGConfig.from_env())
-        except (OSError, KeyError, ValueError, RetrievalError, httpx.HTTPError) as exc:
-            parser.exit(1, f'Corpus graph publication failed: {exc}\n')
-        print(json.dumps(result, ensure_ascii=False), flush=True)
-        return 0
     if args.mode == 'real' and args.provider_env_file is None:
         parser.error('--mode real requires --provider-env-file')
     if not 30 <= args.budget <= 1800:

@@ -5,14 +5,6 @@ import {relationStyles} from './document-graph-renderer.js';
 const labels = Object.fromEntries(Object.entries(relationStyles).map(([key, value]) => [key, value.label]));
 const statuses = {AVAILABLE:'Có toàn văn DOCX', MISSING_FULL_TEXT:'Chưa có toàn văn', READ_ERROR:'Không đọc được DOCX'};
 const endpoint = '/api/demo/document-graph';
-const attributeNames = {actor:'Chủ thể', object:'Đối tượng', right_or_duty:'Quyền/nghĩa vụ',
-  activity:'Hành vi', modality:'Tính chất quy phạm', condition:'Điều kiện', exception:'Ngoại lệ',
-  territory:'Địa bàn', temporal_scope:'Thời gian', semantic_role:'Vai trò ngữ nghĩa'};
-
-function locationOf(row) {
-  return [row.article && 'Điều ' + row.article, row.clause && 'khoản ' + row.clause,
-    row.point && 'điểm ' + row.point, row.source_ref].filter(Boolean).join(' · ');
-}
 
 export function mountDocumentGraph(make, request) {
   const panel = make('section', undefined, 'workspace document-graph');
@@ -100,16 +92,13 @@ export function mountDocumentGraph(make, request) {
     evidence.hidden = false;
     evidence.replaceChildren(make('h3', title(source) + ' → ' + title(target)),
       make('p', labels[edge.relation] || edge.relation));
-    if (edge.reason) evidence.append(make('p', edge.reason));
     if (edge.scope?.length) evidence.append(make('p', 'Phạm vi ' + edge.scope.join(' · '), 'meta'));
     if (edge.target_resolution === 'OUTSIDE_CATALOG') {
       evidence.append(make('p', 'Đích ngoài danh mục. Số hiệu được giữ theo đoạn nguồn.', 'meta'));
     }
     evidence.append(make('p', 'Nguồn ' + (source.source?.path || source.id), 'meta'));
     for (const entry of edge.evidence) {
-      const owner = entry.document_id === target.id ? target : source;
-      evidence.append(make('p', [title(owner), owner.source?.path, entry.document_id,
-        locationOf(entry), entry.source_refs.join(', ')].filter(Boolean).join(' · '), 'meta'),
+      evidence.append(make('p', entry.document_id + ' · ' + entry.source_refs.join(', '), 'meta'),
         make('blockquote', entry.quote, 'instruction'));
     }
     evidence.focus();
@@ -208,32 +197,6 @@ export function mountDocumentGraph(make, request) {
     return viewport;
   }
 
-  function appendSourceGroups(container, node, groups) {
-    for (const [key, group] of Object.entries(groups)) {
-      const label = group.label || attributeNames[key] || key;
-      if (!group.values.length) {
-        const status = group.status === 'UNAVAILABLE' ? 'Chưa có nguồn đọc được' : 'Chưa tìm thấy';
-        container.append(make('div', label + ' · ' + status, 'meta'));
-        continue;
-      }
-      const details = make('details');
-      details.append(make('summary', label + ' (' + number.format(group.values.length) + ')'));
-      details.addEventListener('toggle', () => {
-        if (!details.open || details.childElementCount > 1) return;
-        const list = make('ul');
-        for (const value of group.values) {
-          const row = node.provisions[value.provision];
-          const item = make('li');
-          item.append(make('strong', value.value), make('div', locationOf(row), 'meta'),
-            make('blockquote', row.quote, 'instruction'));
-          list.append(item);
-        }
-        details.append(list);
-      });
-      container.append(details);
-    }
-  }
-
   function renderNeighborhood(data) {
     neighborhood.replaceChildren();
     const {node} = data;
@@ -247,20 +210,6 @@ export function mountDocumentGraph(make, request) {
     current.append(make('p', status(node) + ' · ' + number.format(data.total) + ' cạnh đi/đến', 'meta'));
     current.append(make('p', [node.id, node.source?.path].filter(Boolean).join(' · '), 'meta'));
     neighborhood.append(current);
-    if (node.semantics) {
-      current.append(make('h4', 'Ngữ nghĩa văn bản'));
-      if (node.semantics.labels.length) {
-        appendSourceGroups(current, node, Object.fromEntries(
-          node.semantics.labels.map(group => [group.code, group])));
-      } else {
-        current.append(make('p', node.semantics.status === 'UNAVAILABLE'
-          ? 'Chưa có nguồn để gán ngữ nghĩa.' : 'Chưa xác định được nhãn từ nội dung đã đọc.', 'meta'));
-      }
-    }
-    if (node.attributes) {
-      current.append(make('h4', 'Thuộc tính văn bản'));
-      appendSourceGroups(current, node, node.attributes);
-    }
     if (!data.total) {
       neighborhood.append(drawNetwork(node, [], new Map()), make('p', 'Văn bản này chưa có cạnh trong đồ thị.'));
       return;

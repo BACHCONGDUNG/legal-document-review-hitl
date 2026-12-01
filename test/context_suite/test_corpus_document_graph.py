@@ -86,41 +86,6 @@ class CorpusGraphTests(unittest.TestCase):
         self.assertEqual([(e['relation'], e['target_id']) for e in graph['edges']],
                          [('AMENDS', 'dataset:target'), ('BASIS', 'number:04/2020/NĐ-CP')])
 
-    def test_source_bound_facets_and_semantic_edge_without_citation(self):
-        self.add_source('set', '99/2022/NĐ-CP', [
-            'Điều 6. Hiệu lực của đăng ký', '1. Nội dung',
-            'a) Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất là thời điểm cơ quan đăng ký cập nhật nội dung đăng ký.'])
-        self.add_source('use', '21/2021/NĐ-CP', [
-            'Điều 23. Hiệu lực đối kháng', '1. Hợp đồng bảo đảm đã có hiệu lực pháp luật.',
-            '2. Từ thời điểm đăng ký tại cơ quan có thẩm quyền thì phát sinh hiệu lực đối kháng với người thứ ba.',
-            '5. Hiệu lực đối kháng kể từ khi tài sản ký quỹ được gửi vào tài khoản phong tỏa.'])
-        self.add_source('unknown', '01/2020/NĐ-CP', ['Điều 1. Nội dung', 'Một đoạn văn.'])
-        self.add_source('bad', '02/2020/NĐ-CP', contents=b'broken')
-        graph, report = self.build()
-        nodes = {n['id']: n for n in graph['nodes']}
-        self.assertEqual(nodes['dataset:bad']['attributes']['actor']['status'], 'UNAVAILABLE')
-        self.assertEqual(nodes['dataset:unknown']['attributes']['exception'],
-                         {'status': 'NOT_FOUND', 'values': []})
-        self.assertEqual(nodes['dataset:unknown']['semantics']['status'], 'NOT_FOUND')
-        self.assertEqual(nodes['dataset:bad']['semantics']['status'], 'UNAVAILABLE')
-        source = nodes['dataset:set']
-        actor, = source['attributes']['actor']['values']
-        provision = source['provisions'][actor['provision']]
-        self.assertEqual((provision['article'], provision['clause'], provision['point']), ('6', '1', 'a'))
-        self.assertEqual(provision['quote'][actor['start']-provision['start']:actor['end']-provision['start']],
-                         actor['value'])
-        self.assertIn('semantic_role', source['attributes'])
-        self.assertNotIn('semantic_role', nodes['dataset:unknown']['attributes'])
-        label, = [s for s in source['semantics']['labels'] if s['code']=='sets_registration_time']
-        self.assertEqual(label['label'], 'Xác định mốc đăng ký')
-        self.assertEqual(label['values'][0]['provision'], 0)
-        edge, = graph['edges']
-        self.assertEqual((edge['source_id'], edge['target_id'], edge['status']),
-                         ('dataset:set', 'dataset:use', 'SUPPORTED'))
-        self.assertEqual([e['document_id'] for e in edge['evidence']],
-                         ['dataset:set', 'dataset:use', 'dataset:use'])
-        self.assertEqual(report['semantic_decisions'][0]['status'], 'REJECTED')
-
     def test_shared_graph_api_reports_missing_data_and_paginates_neighbors(self):
         path = self.root / 'graph.json'
         with TestClient(create_app(settings={}, runtime=self.root / 'runtime',

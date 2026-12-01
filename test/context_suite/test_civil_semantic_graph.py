@@ -1,11 +1,5 @@
 import unittest
 
-<<<<<<< Updated upstream
-from backend.app.context.civil_semantic_graph import extract_block, extract_attributes, relate, verify_change
-
-
-class CivilSemanticGraphTests(unittest.TestCase):
-=======
 from backend.app.context.civil_semantic_graph import classify_provision, extract_block, extract_attributes, relate, verify_change
 
 
@@ -30,7 +24,6 @@ class CivilSemanticGraphTests(unittest.TestCase):
         self.assertTrue(all(v['status']=='NOT_FOUND' for v in row['values'].values()))
         self.assertEqual(row['semantic_labels'][0]['code'], 'PROHIBITION')
 
->>>>>>> Stashed changes
     def test_source_spans_and_absent_fields(self):
         text = "Người yêu cầu phải nộp hồ sơ nếu có thay đổi, trừ trường hợp luật có quy định khác."
         attrs = extract_block(text)
@@ -44,6 +37,18 @@ class CivilSemanticGraphTests(unittest.TestCase):
         for value in attrs.values():
             if value["value"] is not None:
                 self.assertEqual(text[value["start"]:value["end"]], value["value"])
+
+    def test_negated_modalities_do_not_become_positive_attributes(self):
+        attrs = extract_block("Không có quyền chuyển nhượng. Không phải nộp.")
+        self.assertEqual(attrs["modality"]["status"], "NOT_FOUND")
+        self.assertEqual(attrs["right_or_duty"]["status"], "NOT_FOUND")
+
+        attrs = extract_block("Không có quyền chuyển nhượng. Không phải nộp. Phải đăng ký.")
+        self.assertEqual(attrs["modality"]["value"], "Phải")
+        self.assertEqual(attrs["right_or_duty"]["value"], "Phải đăng ký")
+
+        attrs = extract_block("Không được chuyển nhượng.")
+        self.assertEqual(attrs["modality"]["value"], "Không được")
 
     def test_amendment_payload_is_not_an_active_rule(self):
         tree = {"source_blocks": [{"source_ref": "block:1", "kind": "PARAGRAPH",
@@ -65,3 +70,32 @@ class CivilSemanticGraphTests(unittest.TestCase):
         documents = [{"number": "99/2022/NĐ-CP", "attributes": []},
                      {"number": "21/2021/NĐ-CP", "attributes": []}]
         self.assertEqual(relate(documents), [])
+
+
+class CivilSemanticCliTests(unittest.TestCase):
+    def test_grounded_count_excludes_semantic_labels_without_an_attribute(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from docx import Document
+
+        from backend.civil_semantic_cli import scan
+
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "labels.docx"
+            docx = Document()
+            docx.add_paragraph("Điều 1. Nội dung")
+            docx.add_paragraph("1. Nghiêm cấm chuyển giao.")
+            docx.save(path)
+            node, rows = scan(path, path.name, [])
+        self.assertEqual(node["status"], "NO_GROUNDED_ATTRIBUTES")
+        self.assertEqual(node["reason"], "NO_ATTRIBUTE_PATTERN_MATCH")
+        self.assertEqual(rows[0]["semantic_labels"][0]["code"], "PROHIBITION")
+
+    def test_corpus_nd99_grounds_the_registration_event_in_its_own_version(self):
+        from backend.civil_semantic_cli import DATA, scan
+
+        path = DATA / "lightrag" / "99_2022_NĐ-CP.docx"
+        _, rows = scan(path, path.name, [{"id": "159372", "so_ky_hieu": "99/2022/NĐ-CP"}])
+        role, = [row["values"]["semantic_role"] for row in rows if "semantic_role" in row["values"]]
+        self.assertTrue(role["value"].endswith("ghi, cập nhật nội dung đăng ký vào Sổ địa chính"))

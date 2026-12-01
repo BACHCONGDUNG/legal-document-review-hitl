@@ -6,7 +6,7 @@ import csv
 from hashlib import sha256
 import json
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from unicodedata import normalize
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
@@ -28,11 +28,11 @@ def read_catalog(path):
     with path.open(encoding="utf-8-sig", newline="") as stream:
         for row in csv.DictReader(stream):
             if row.get("download_status") == "success" and row.get("download_path"):
-                matches[Path(row["download_path"]).name].append(row)
+                matches[normalize("NFC", Path(row["download_path"]).name)].append(row)
     return matches
 
 
-def scan(path, display_path, metadata, source=None):
+def scan(path, display_path, metadata):
     row = metadata[0] if len(metadata) == 1 else {}
     doc_id = f"dataset:{row['id']}" if row else f"file:{display_path}"
     node = {
@@ -40,7 +40,7 @@ def scan(path, display_path, metadata, source=None):
         "title": row.get("title") or path.stem,
         "source_url": row.get("source_url"), "path": display_path,
         "metadata_status": ("MATCHED" if row else "AMBIGUOUS" if metadata else "MISSING"),
-        "source_kind": source or "CORPUS_DOCX", "version_sha256": None,
+        "source_kind": "CORPUS_DOCX", "version_sha256": None,
         "catalog_effective_from": row.get("ngay_co_hieu_luc") or None,
         "catalog_effective_to": row.get("ngay_het_hieu_luc") or None,
         "legal_version_verified": False,
@@ -50,44 +50,66 @@ def scan(path, display_path, metadata, source=None):
         node["version_sha256"] = digest
         tree = parse_docx(path, doc_id)
         attrs = list(extract_attributes(tree, doc_id, node["number"]))
+        has_attribute = any(value["status"] == "FOUND" for attr in attrs for value in attr["values"].values())
         node.update(
-            status="EXTRACTED" if attrs else "NO_GROUNDED_ATTRIBUTES",
+            status="EXTRACTED" if has_attribute else "NO_GROUNDED_ATTRIBUTES",
             attributes_count=len(attrs), parser_status=tree["status"],
             parser_warnings=sorted({warning["code"] for warning in tree["warnings"]}),
         )
+        if not has_attribute:
+            node["reason"] = "NO_PARSED_ARTICLES" if not tree["articles"] else "NO_ATTRIBUTE_PATTERN_MATCH"
     except (OSError, ValueError, KeyError, ParseError, BadZipFile, RecursionError) as exc:
-        node.update(status="READ_ERROR", attributes_count=0, reason=f"{type(exc).__name__}: {exc}")
+        node.update(status="READ_ERROR", attributes_count=0, reason=type(exc).__name__, error=str(exc))
         attrs = []
     return node, attrs
 
 
-def validate_cases(edges, fixture, corpus, catalog):
-    """Run the real-source acceptance cases through the same DOCX and relation pipeline."""
-    positive, = [edge for edge in edges if edge["target"]["number"] == "21/2021/NĐ-CP"
-                 and edge["target"]["clause"] == "2"]
-    negative, = [edge for edge in edges if edge["target"]["number"] == "21/2021/NĐ-CP"
-                 and edge["target"]["clause"] == "5"]
-    docx_paths = [p for p in corpus.rglob("*") if p.suffix.lower() == ".docx"
-                  and any(r["so_ky_hieu"] == "21/2021/NĐ-CP" for r in catalog.get(p.name, []))]
-    nd21, = docx_paths
-    nd21_text = "\n".join(block["text"] for block in parse_docx(nd21)["source_blocks"])
-    check_no_citation = "99/2022" not in nd21_text and "21/2021" not in positive["source"]["quote"]
-    change = {**fixture["change"], "target_id": positive["source_id"]}
+def validate_cases(decisions, case_sources, corpus):
+    """Check the recorded cases using the source documents of this corpus run."""
+    def decision(number, article, clause):
+        matches = [
+            item for item in decisions
+            if (item["target"]["number"], item["target"]["article"], item["target"]["clause"])
+            == (number, article, clause)
+        ]
+        if len(matches) != 1:
+            raise ValueError(f"Cần đúng một quyết định cho {number}, khoản {clause} Điều {article}; có {len(matches)}.")
+        return matches[0]
+
+    def contains_reference(endpoint, number):
+        tree = parse_docx(corpus / endpoint["path"])
+        return any(number in block["text"] for block in tree["source_blocks"])
+
+    positive = decision("21/2021/NĐ-CP", "23", "2")
+    negative = decision("21/2021/NĐ-CP", "23", "5")
+    mortgage = decision("91/2015/QH13", "319", "2")
+    no_direct_reference = not (
+        contains_reference(positive["source"], "21/2021") or contains_reference(positive["target"], "99/2022")
+    )
+    fixture = json.loads(case_sources.read_text(encoding="utf-8"))
+    change = fixture["change"]
+    if change.get("target_number") != positive["source"]["number"]:
+        raise ValueError("Số hiệu văn bản được sửa trong RG-06 không khớp với nguồn của cạnh.")
+    change = {**change, "target_id": positive["source_id"]}
     impact = verify_change(positive, change)
     return [
-        {"case": "RG-04", "passed": positive["status"] == "SUPPORTED" and check_no_citation,
-         "edge": positive, "no_direct_reference_checked": check_no_citation,
-         "reference_check_scope": "NĐ 21 DOCX và đoạn Điều 6 NĐ 99 dùng trong kiểm thử"},
+        {"case": "RG-04", "passed": positive["status"] == "SUPPORTED" and no_direct_reference,
+         "edge": positive, "no_direct_reference_checked": no_direct_reference,
+         "reference_check_scope": "Số hiệu đối ứng trong tất cả khối văn bản parser đọc từ hai DOCX"},
         {"case": "RG-05", "passed": negative["status"] == "REJECTED", "decision": negative},
         {"case": "RG-06", "passed": impact["status"] == "NO_IMPACT_SHOWN",
          "edge": positive, "impact": impact},
+        {"case": "BLDS-319", "passed": mortgage["status"] == "SUPPORTED", "edge": mortgage},
     ]
 
 
 def run(corpus, catalog_path, output, case_sources=None):
     if not corpus.is_dir():
         raise ValueError(f"Không tìm thấy thư mục DOCX: {corpus}")
-    paths = sorted(p for p in corpus.rglob("*") if p.is_file() and p.suffix.lower() == ".docx")
+    paths = sorted(
+        (p for p in corpus.rglob("*") if p.is_file() and p.suffix.lower() == ".docx"),
+        key=lambda p: normalize("NFC", p.relative_to(corpus).as_posix()),
+    )
     if not paths:
         raise ValueError(f"Không tìm thấy tệp DOCX: {corpus}")
     catalog = read_catalog(catalog_path)
@@ -95,43 +117,20 @@ def run(corpus, catalog_path, output, case_sources=None):
     statuses, field_counts = Counter(), Counter()
     nodes, role_docs = [], []
     snapshot = sha256()
-    fixture = None
-
-    def persist(node, attributes, stream):
-        nodes.append(node)
-        for attr in attributes:
-            stream.write(json.dumps(attr, ensure_ascii=False, separators=(",", ":")) + "\n")
-        role_attrs = [attr for attr in attributes if "semantic_role" in attr["values"]]
-        if role_attrs:
-            role_docs.append({**node, "attributes": role_attrs})
 
     with (output / "attributes.jsonl").open("w", encoding="utf-8") as stream:
         for path in paths:
-            relative = path.relative_to(corpus).as_posix()
-            node, attrs = scan(path, relative, catalog.get(path.name, []))
+            relative = normalize("NFC", path.relative_to(corpus).as_posix())
+            node, attrs = scan(path, relative, catalog.get(normalize("NFC", path.name), []))
+            nodes.append(node)
             snapshot.update(json.dumps([relative, node["version_sha256"]]).encode())
             statuses[node["status"]] += 1
-            field_counts.update(name for row in attrs for name, value in row["values"].items()
-                                if value["status"] == "FOUND")
-            persist(node, attrs, stream)
-        if case_sources:
-            from docx import Document
-            fixture = json.loads(case_sources.read_text(encoding="utf-8"))
-            supplemental = fixture["supplement"]
-            # The test-only source is a labelled transcription, never counted as a corpus document.
-            with TemporaryDirectory() as temp:
-                path = Path(temp) / "nd99-source-excerpt.docx"
-                docx = Document()
-                for paragraph in supplemental["paragraphs"]:
-                    docx.add_paragraph(paragraph)
-                docx.save(path)
-                node, attrs = scan(path, case_sources.as_posix(), [supplemental], "SOURCE_EXCERPT")
-                # The text transcription is the reproducible source version. DOCX container
-                # timestamps from the temporary conversion can vary between runs.
-                node["version_sha256"] = sha256(json.dumps(supplemental["paragraphs"],
-                                                ensure_ascii=False).encode()).hexdigest()
-                node["version_basis"] = "SOURCE_PARAGRAPHS_SHA256"
-                persist(node, attrs, stream)
+            for attr in attrs:
+                field_counts.update(name for name, value in attr["values"].items() if value["status"] == "FOUND")
+                stream.write(json.dumps(attr, ensure_ascii=False, separators=(",", ":")) + "\n")
+            role_attrs = [attr for attr in attrs if "semantic_role" in attr["values"]]
+            if role_attrs:
+                role_docs.append({**node, "attributes": role_attrs})
 
     decisions = relate(role_docs)
     edges = [edge for edge in decisions if edge["status"] == "SUPPORTED"]
@@ -152,17 +151,20 @@ def run(corpus, catalog_path, output, case_sources=None):
     stats = {
         "schema_version": "1.0", "corpus_snapshot_sha256": snapshot.hexdigest(),
         "files": len(paths), "files_read": len(paths) - statuses["READ_ERROR"],
-        "files_passed": statuses["EXTRACTED"], "status_counts": dict(statuses),
-        "corpus_attribute_records": sum(n["attributes_count"] for n in nodes if n["source_kind"] == "CORPUS_DOCX"),
-        "field_counts": dict(sorted(field_counts.items())), "supplemental_sources": int(fixture is not None),
+        "files_passed": statuses["EXTRACTED"],
+        "status_counts": dict(statuses),
+        "failure_reasons": dict(Counter(n["reason"] for n in nodes if "reason" in n)),
+        "parser_status_counts": dict(Counter(n["parser_status"] for n in nodes if "parser_status" in n)),
+        "metadata_status_counts": dict(Counter(n["metadata_status"] for n in nodes)),
+        "corpus_attribute_records": sum(n["attributes_count"] for n in nodes),
+        "field_counts": dict(sorted(field_counts.items())),
         "edges": len(edges), "other_decisions": dict(Counter(edge["status"] for edge in other)),
-        "file_relation_counts": dict(Counter(n["relation_status"] for n in nodes
-                                             if n["source_kind"] == "CORPUS_DOCX")),
+        "file_relation_counts": dict(Counter(n["relation_status"] for n in nodes)),
     }
     write_json(output / "nodes.json", nodes)
     write_json(output / "relations.json", {"edges": edges, "other_decisions": other})
     write_json(output / "statistics.json", stats)
-    cases = validate_cases(decisions, fixture, corpus, catalog) if fixture else []
+    cases = validate_cases(decisions, case_sources, corpus) if case_sources else []
     if cases:
         write_json(output / "cases.json", cases)
     return stats, cases

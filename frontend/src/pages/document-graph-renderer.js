@@ -1,5 +1,4 @@
 export const relationStyles = {
-  REGISTRATION_TIME_APPLIES:{color:'#834105', label:'Áp dụng mốc đăng ký', opacity:0.95, dash:[12, 3]},
   AMENDS:{color:'#b82436', label:'Sửa đổi', opacity:0.77, dash:[]},
   SUPPLEMENTS:{color:'#aa5100', label:'Bổ sung', opacity:0.79, dash:[8, 4]},
   REPEALS:{color:'#772cb1', label:'Bãi bỏ', opacity:0.83, dash:[2, 4]},
@@ -7,7 +6,7 @@ export const relationStyles = {
   BASIS:{color:'#087662', label:'Căn cứ', opacity:0.42, dash:[4, 4]},
 };
 
-const drawOrder = ['BASIS', 'CITES', 'SUPPLEMENTS', 'REPEALS', 'AMENDS', 'REGISTRATION_TIME_APPLIES'];
+const drawOrder = ['BASIS', 'CITES', 'SUPPLEMENTS', 'REPEALS', 'AMENDS'];
 const edgePath = (path, edge) => {
   path.moveTo(edge.ax, edge.ay);
   path.quadraticCurveTo(edge.mx, edge.my, edge.bx, edge.by);

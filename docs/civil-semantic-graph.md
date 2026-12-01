@@ -1,39 +1,61 @@
 # Trích thuộc tính DOCX và nối quy định dân sự
 
-CLI chạy ngoại tuyến trên kho DOCX. Bộ trích ghi các cụm từ nhận diện được từ thân Điều, Khoản và Điểm. Mỗi bản ghi có ID văn bản, vị trí, khối nguồn và đoạn trích. Offset tính theo ký tự Python trong khối nguồn, với đầu trái tính và đầu phải không tính. Trường vắng căn cứ có giá trị `null` và trạng thái `NOT_FOUND`. Chủ thể, đối tượng và hoạt động là cụm được nhận diện. Bộ trích v1 chưa phân giải đồng tham chiếu qua nhiều khối hoặc tách toàn bộ các vai trò trong một câu.
+CLI đọc DOCX từ kho cục bộ. Bộ trích v1 nhận diện cụm từ trong thân Điều, Khoản và Điểm. Mỗi bản ghi giữ ID văn bản, vị trí quy định, ID khối văn bản, đoạn trích và offset theo ký tự Python `[start, end)` trong khối. Trường thiếu căn cứ có giá trị `null` và trạng thái `NOT_FOUND`. Bộ trích v1 làm việc theo từng khối văn bản. Quy tắc bỏ qua tiêu đề, nội dung trích dẫn sửa đổi, bảng và khối chưa được parser hỗ trợ.
 
-Quy tắc nối trong đợt này áp dụng cho **mốc đăng ký biện pháp bảo đảm bằng quyền sử dụng đất**. A → B nghĩa là quy định A đặt mốc mà B dùng. CLI kiểm tra vị trí điều khoản và trích câu thể hiện vai trò ở cả hai phía trước khi tạo cạnh. Ứng viên ký quỹ bị loại do mốc phát sinh hiệu lực thuộc sự kiện khác. Khi thiếu điều kiện kiểm chứng, CLI xuất quyết định cần rà soát kèm nguồn hai đầu và lý do. Cạnh thể hiện liên hệ trong phạm vi đã ghi. Việc kiểm chứng tác động của một lần sửa cần chỉ dẫn cụ thể. [BRD §8.7](brd.md#87-hai-loại-quan-hệ-giữa-các-văn-bản) · [SRS §1.9](srs.md#19-đặc-tả-mục-tiêu-cho-nút-và-hai-loại-quan-hệ) · [Gán nhãn §4.8](data-annotation-guide-hci.md#48-thuộc-tính-và-hai-loại-quan-hệ-giữa-các-văn-bản) · [Kiểm thử RG](test_evaluation_plan.md#ca-kiểm-chứng-hai-loại-quan-hệ--27112026)
+## Chạy lại từ gốc repo
 
-## Chạy lại
-
-Từ gốc repo, dùng Python 3.11 trở lên. Chế độ kiểm chứng cài thêm `python-docx` theo `requirements-demo.txt` để dựng bản DOCX từ đoạn nguồn công khai đã chép. Chọn thư mục đầu ra mới cho mỗi lần chạy.
+Dùng Python 3.11 trở lên. CLI chạy ngoại tuyến bằng thư viện chuẩn. Cài dependency trong `requirements-demo.txt` để chạy các bộ test. Chọn một thư mục đầu ra mới cho mỗi lượt chạy.
 
 ```sh
-python -m backend.civil_semantic_cli --output-dir runtime/lightrag/civil-extraction
-python -m backend.civil_semantic_cli --verify-cases --output-dir runtime/lightrag/civil-verification
-python -m unittest test.context_suite.test_civil_semantic_graph test.context_suite.test_document_graph_pilot -v
+python -m backend.civil_semantic_cli --verify-cases \
+  --corpus data/legal-dataset-study/data/lightrag \
+  --catalog data/legal-dataset-study/data/ung_vien_dan_su.csv \
+  --output-dir runtime/lightrag/civil-session2
+
+python -m unittest test.context_suite.test_civil_semantic_graph -v
+
+for suite in unit/document_processing data_suite schema_suite context_suite demo_suite handoff_suite; do
+  python -m unittest discover -s "test/$suite" -p 'test_*.py' -v || exit 1
+done
 ```
 
-`--corpus` chọn thư mục có DOCX, quét cả thư mục con. `--catalog` chọn danh mục ứng viên theo định dạng CSV của dự án. Dùng `--no-catalog` để trích đặc trưng theo ID tệp khi không có metadata; các quy tắc nối cần số hiệu đã phân giải.
+`--verify-cases` kiểm tra bốn ca trên kho và trả mã lỗi khi một ca không đạt. Bỏ cờ này để chỉ trích thuộc tính và xét cạnh. `--corpus` quét DOCX cả trong thư mục con. `--no-catalog` dùng ID theo đường dẫn tệp. Quy tắc nối cạnh cần số hiệu văn bản từ danh mục.
 
 | Đầu ra | Nội dung |
 |---|---|
-| `attributes.jsonl` | Một bản ghi cho mỗi đoạn có thuộc tính, với vị trí và giá trị kèm offset. |
-| `nodes.json` | Một bản ghi mỗi tệp. Có hash, trạng thái đọc và trích, trạng thái đối chiếu danh mục và trạng thái quan hệ. |
-| `relations.json` | Cạnh có nguồn hai đầu và các quyết định loại hoặc yêu cầu rà soát. |
-| `statistics.json` | Số tệp đọc được, số tệp sinh ít nhất một giá trị có nguồn, số bản ghi và số lượng theo trạng thái. |
-| `cases.json` | Ba ca nghiệm thu khi bật `--verify-cases`. |
+| `attributes.jsonl` | Các giá trị đã trích và nhãn ngữ nghĩa, kèm đoạn trích và offset. |
+| `nodes.json` | Một bản ghi mỗi tệp, gồm SHA-256, trạng thái đọc, lý do chưa đạt, cảnh báo parser và trạng thái đối chiếu danh mục. |
+| `relations.json` | Các cạnh có dẫn chứng hai đầu và các quyết định loại hoặc yêu cầu rà soát. |
+| `statistics.json` | Mẫu số, số tệp đọc được, số tệp đạt, nhóm lý do chưa đạt và số cạnh. |
+| `cases.json` | Kết quả và bằng chứng cho từng ca khi bật `--verify-cases`. |
 
-## Kết quả nghiệm thu
+Tệp đạt khi có ít nhất một giá trị `FOUND` trong `values` truy được về DOCX. Các nhãn trong `semantic_labels` được xuất để rà soát. Tệp chỉ có nhãn vẫn được tính vào nhóm thiếu thuộc tính. `READ_ERROR` ghi lỗi đọc hoặc phân tích DOCX. `NO_PARSED_ARTICLES` nghĩa là đọc được DOCX nhưng parser chưa nhận diện được Điều trong thân chính. `NO_ATTRIBUTE_PATTERN_MATCH` nghĩa là có cấu trúc Điều nhưng bộ quy tắc chưa tìm thấy thuộc tính có căn cứ trong các đoạn được hỗ trợ. Cảnh báo và trạng thái danh mục được thống kê riêng với điều kiện đạt.
 
-Kho chính ở `main@21b09f3` có **2.096 DOCX**. Đọc được cả 2.096 tệp. **1.362 tệp đạt** theo tiêu chí có ít nhất một thuộc tính truy được về nguồn, với **60.458 bản ghi**. **734 tệp** có trạng thái `NO_GROUNDED_ATTRIBUTES`. Trong lượt có nguồn bổ sung, 2 tài liệu của kho có cạnh, 1.360 tệp đã trích được thuộc tính nhưng chưa tìm được cạnh trong phạm vi quy tắc. [Thống kê JSON](../data/semantic-relation-cases/results/statistics.json)
+## Kết quả trên kho đầu Phiên 2
 
-Danh mục trên `main` có Nghị định 99/2022/NĐ-CP ở bản ghi 159372 nhưng bỏ trống đường dẫn tải. Khi bật kiểm chứng, CLI đọc đoạn Điều 6 từ văn bản hợp nhất 2161/VBHN-BTP, dựng thành một DOCX trích đoạn và chạy qua cùng bộ phân tích. Trích đoạn có dấu nguồn riêng và nằm ngoài mẫu số kho. Đầu còn lại của các ca RG đọc trực tiếp từ DOCX Nghị định 21/2021 trong kho. [Dữ liệu nguồn](../data/semantic-relation-cases/sources.json) · [Văn bản hợp nhất](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/4/2161-vbhn-btp.pdf#page=6)
+CLI dùng kho trên `main@33d8eca`. [Thống kê JSON](../data/semantic-relation-cases/results/statistics.json)
 
-| Ca | Kết quả đã kiểm tra |
-|---|---|
-| RG-04 | Điểm a khoản 1 Điều 6 NĐ 99 xác định mốc đăng ký, khoản 2 Điều 23 NĐ 21 dùng mốc đó. Giữ thêm điều kiện hợp đồng bảo đảm đã có hiệu lực tại khoản 1 Điều 23. Kiểm tra số hiệu dẫn chiếu trên toàn DOCX NĐ 21 và đoạn NĐ 99 đã sử dụng. |
-| RG-05 | Khoản 5 Điều 23 NĐ 21 cũng nói về hiệu lực đối kháng, nhưng mốc ký quỹ là gửi tài sản vào tài khoản phong tỏa. Lưu quyết định `REJECTED` với cả hai đoạn. |
-| RG-06 | Chỉ dẫn tại điểm đ khoản 10 Điều 11 NĐ 18/2026 đổi tên Sở ở khoản 1 Điều 10 NĐ 99. Với riêng chỉ dẫn này, kết quả là `NO_IMPACT_SHOWN` đối với mốc tại Điều 6. NĐ 18 còn có một chỉ dẫn khác sửa chính Điều 6. |
+Đọc được **2.669/2.669 DOCX**. **1.726 tệp đạt (64,7%)**, vượt ngưỡng **1.335 tệp** của Phiên 2 thêm **391 tệp**. CLI xuất 75.436 bản ghi, gồm cả các bản ghi chỉ có nhãn.
 
-Lượt chạy có nguồn bổ sung xuất hai cạnh. Cạnh thứ hai nối Điều 6 NĐ 99 với khoản 2 Điều 319 Bộ luật Dân sự trong phạm vi thế chấp quyền sử dụng đất. Kết quả là bằng chứng chạy của một quy tắc có phạm vi xác định. Chiều nghiệp vụ và chất lượng ngoài các ca này còn cần reviewer của nhóm kiểm tra trước khi dùng cho đánh giá độc lập. [Kết quả cạnh](../data/semantic-relation-cases/results/relations.json) · [Ba ca nghiệm thu](../data/semantic-relation-cases/results/cases.json)
+| Trạng thái chưa đạt | Số tệp | Lý do |
+|---|---:|---|
+| `READ_ERROR` | 0 | Không phát sinh lỗi đọc DOCX. |
+| `NO_GROUNDED_ATTRIBUTES` | 502 | Parser chưa nhận diện được Điều trong thân chính. |
+| `NO_GROUNDED_ATTRIBUTES` | 441 | Có cấu trúc Điều, nhưng chưa khớp mẫu thuộc tính trong đoạn được hỗ trợ. |
+
+Danh mục khớp 2.665 tệp. Bốn tệp thiếu bản ghi tải thành công trong danh mục vẫn được tính vào mẫu số và chạy trích thuộc tính theo ID tệp. Ba tệp trong số đó thuộc nhóm chưa nhận diện được Điều. Một tệp có thuộc tính kèm nguồn.
+
+## Kiểm chứng quy tắc nối cạnh
+
+Quy tắc `LAND_SECURITY_REGISTRATION_TIME` chỉ xử lý phần giao nhau về mốc đăng ký biện pháp bảo đảm bằng **quyền sử dụng đất**. Cạnh đi từ điều khoản đặt mốc đăng ký đến điều khoản dùng mốc đó để xác định hiệu lực đối kháng với người thứ ba. Bộ nối cần số hiệu, vị trí Điều/Khoản/Điểm và đoạn nguồn khớp với vai trò đã định. Khi thiếu điều kiện hiệu lực hợp đồng ở khoản 1 Điều 23 Nghị định 21/2021/NĐ-CP, CLI trả `NEEDS_REVIEW`. [Kế hoạch kiểm thử RG](test_evaluation_plan.md#ca-kiểm-chứng-hai-loại-quan-hệ--27112026)
+
+| Ca và kết quả | Đầu đặt mốc | Đầu dùng mốc hoặc ứng viên | Kiểm tra |
+|---|---|---|---|
+| RG-04 · `SUPPORTED` | NĐ 99/2022, điểm a khoản 1 Điều 6, `block:60`. “ghi, cập nhật nội dung đăng ký vào Sổ địa chính” | NĐ 21/2021, khoản 2 Điều 23, `block:121`. “thời điểm đăng ký tại cơ quan có thẩm quyền […] là thời điểm biện pháp bảo đảm phát sinh hiệu lực đối kháng” | Kiểm tra số hiệu đối ứng trong toàn bộ khối văn bản parser đọc từ hai DOCX. Khoản 1 Điều 23, `block:120`, yêu cầu hợp đồng bảo đảm đã có hiệu lực pháp luật. |
+| RG-05 · `REJECTED` | NĐ 99/2022, điểm a khoản 1 Điều 6, `block:60`. “ghi, cập nhật nội dung đăng ký vào Sổ địa chính” | NĐ 21/2021, khoản 5 Điều 23, `block:128`. “tài sản ký quỹ được gửi vào tài khoản phong tỏa” | Mốc phát sinh hiệu lực đối kháng của ký quỹ là sự kiện gửi tài sản. |
+| RG-06 · `NO_IMPACT_SHOWN` | NĐ 99/2022, điểm a khoản 1 Điều 6, `block:60` | NĐ 21/2021, khoản 2 Điều 23, `block:121` | Chỉ kiểm tra chỉ dẫn đổi tên Sở ở khoản 1 Điều 10 tại điểm đ khoản 10 Điều 11 NĐ 18/2026. Chỉ dẫn riêng ở khoản 3 Điều 11 có sửa Điều 6 và nằm ngoài phạm vi ca này. |
+| BLDS-319 · `SUPPORTED` | NĐ 99/2022, điểm a khoản 1 Điều 6, `block:60`. “ghi, cập nhật nội dung đăng ký vào Sổ địa chính” | BLDS 2015, khoản 2 Điều 319, `block:1456`. “Thế chấp tài sản phát sinh hiệu lực đối kháng với người thứ ba kể từ thời điểm đăng ký” | Phạm vi cạnh là thế chấp quyền sử dụng đất. |
+
+Cả hai cạnh và ứng viên ký quỹ đều lấy hai đầu trực tiếp từ ba DOCX của kho. Phiên bản nguồn của từng đầu được ghi bằng đường dẫn và SHA-256. Chỉ dẫn RG-06 được đối chiếu theo chú thích 11 của văn bản hợp nhất. Phiên bản gốc trong kho ghi mốc cập nhật vào Sổ địa chính. Văn bản hợp nhất ghi cập nhật vào Cơ sở dữ liệu sau sửa đổi. Kết quả trên kho gắn với bản DOCX đã chạy. Thay phiên bản, loại tài sản, sự kiện pháp lý hoặc xét tác động của một chỉ dẫn khác cần đối chiếu lại. Các ca này kiểm tra quy tắc trong phạm vi đã nêu. Bộ quy tắc chưa phân giải vai trò qua nhiều khối hoặc tính độ chính xác cạnh trên toàn kho.
+
+[NĐ 99/2022 trong kho](../data/legal-dataset-study/data/lightrag/99_2022_NĐ-CP.docx) · [NĐ 21/2021 trong kho](../data/legal-dataset-study/data/lightrag/21_2021_NĐ-CP.docx) · [BLDS 2015 trong kho](../data/legal-dataset-study/data/lightrag/91_2015_QH13.docx) · [Chỉ dẫn đổi tên](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/4/2161-vbhn-btp.pdf#page=13) · [Các ca kiểm chứng](../data/semantic-relation-cases/results/cases.json) · [Kết quả cạnh](../data/semantic-relation-cases/results/relations.json)

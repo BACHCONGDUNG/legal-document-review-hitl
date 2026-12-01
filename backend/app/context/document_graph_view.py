@@ -10,10 +10,6 @@ def search_key(text):
     return ''.join(char for char in normalized if not unicodedata.combining(char))
 
 
-def _summary_node(node):
-    return {key: value for key, value in node.items() if key not in ('attributes', 'provisions', 'semantics')}
-
-
 class DocumentGraphView:
     def __init__(self, path):
         graph = json.loads(path.read_text(encoding='utf-8'))
@@ -26,8 +22,6 @@ class DocumentGraphView:
                 if node_id not in self.nodes:
                     raise ValueError('Graph edge has an unknown endpoint')
                 self.incident[node_id].append(edge)
-        for edges in self.incident.values():
-            edges.sort(key=lambda edge: edge.get('type') != 'SEMANTIC')
         self.summary = dict(node_count=len(self.nodes), edge_count=len(graph['edges']))
         self.default_id = ('dataset:56666' if 'dataset:56666' in self.nodes
                            else next(iter(self.incident), next(iter(self.nodes), None)))
@@ -60,11 +54,11 @@ class DocumentGraphView:
         page = edges[offset:offset + limit]
         neighbor_ids = dict.fromkeys(edge['target_id'] if edge['source_id'] == node_id
                                      else edge['source_id'] for edge in page)
-        return dict(node=node, neighbors=[_summary_node(self.nodes[key]) for key in neighbor_ids],
+        return dict(node=node, neighbors=[self.nodes[key] for key in neighbor_ids],
                     edges=page, total=len(edges), offset=offset, limit=limit)
 
     def search(self, query, offset, limit):
         terms = search_key(query).split()
         matches = [node for key, node in self.index if all(term in key for term in terms)]
-        return dict(matches=[_summary_node(node) for node in matches[offset:offset + limit]], total=len(matches),
+        return dict(matches=matches[offset:offset + limit], total=len(matches),
                     offset=offset, limit=limit)

@@ -1,6 +1,6 @@
 # Demo đồ thị quan hệ văn bản trên web
 
-Đồ thị dựng quan hệ trực tiếp và quan hệ sử dụng mốc đăng ký từ DOCX của nhóm theo BRD §8.7 và SRS §1.9.
+Đồ thị dựng quan hệ trực tiếp từ DOCX của nhóm theo BRD §8.7 và SRS §1.9.
 Nút có ID nguồn, số hiệu, tên, trạng thái toàn văn và hash bản chụp khi có.
 Các cạnh đi từ văn bản chứa chỉ dẫn hoặc dẫn chiếu tới văn bản được nhắc tới.
 Mỗi cạnh giữ nguyên văn, vị trí block và phạm vi điều khoản khi quy tắc nhận ra.
@@ -42,54 +42,10 @@ Khi thiếu file đồ thị, trang hiển thị trạng thái chưa dựng và 
 - Khi một số hiệu có nhiều ứng viên, giữ nguyên đoạn nguồn trong báo cáo rà
   soát. Khi ngoài danh mục hoặc thiếu DOCX, vẫn có thể ghi cạnh có căn cứ từ
   văn bản nguồn và tạo nút ghi rõ thiếu toàn văn.
-- Năm loại cạnh trực tiếp là sửa đổi, bổ sung, bãi bỏ, dẫn chiếu và căn cứ. Kết quả do
+- Năm loại cạnh là sửa đổi, bổ sung, bãi bỏ, dẫn chiếu và căn cứ. Kết quả do
   quy tắc nhận dạng từ chữ và cấu trúc hiện có. Các chỉ dẫn ghép, câu không
   đủ dấu hiệu và ranh giới trích dẫn chưa rõ cần kiểm tra thủ công. Hash chỉ
   xác định bản chụp file. Phiên bản pháp lý và hiệu lực cần đối chiếu riêng.
-
-## Thuộc tính và cạnh ngữ nghĩa
-
-Mỗi nút có trường `semantics` với phương pháp `SOURCE_RULES_V1`, trạng thái,
-tóm tắt nhãn và danh sách nhãn có nguồn. Mở **Ngữ nghĩa văn bản** ở phần chi tiết
-để xem quy định nghĩa vụ, quyền, cấm, điều kiện, ngoại lệ, giải thích khái niệm,
-đề cập thủ tục, mốc thời gian và địa bàn được nhận diện từ chữ trong thân DOCX.
-Mỗi nhãn giữ vị trí ký tự và tham chiếu tới đoạn trong `provisions`.
-Vai trò xác định/sử dụng mốc đăng ký được gán thêm bằng quy tắc điều khoản hiện có.
-Trạng thái `ASSIGNED` biểu thị có nhãn khớp quy tắc. `NOT_FOUND` biểu thị
-chưa khớp mẫu. `UNAVAILABLE` biểu thị thiếu toàn văn đọc được.
-Các nhãn phản ánh câu chữ nhận diện được. Chất lượng diễn giải pháp lý cần reviewer
-đối chiếu ngữ cảnh, đặc biệt phủ định, trích dẫn và điều kiện qua nhiều đoạn.
-Phần mô tả entity xuất sang LightRAG cũng chứa tóm tắt nhãn này.
-
-Trong **Quanh một văn bản**, mở nhóm thuộc tính để xem từng giá trị, Điều/Khoản/Điểm,
-khối nguồn và nguyên văn. Mỗi nút có chín trường cơ bản. Trạng thái `NOT_FOUND`
-ghi nhận bộ trích chưa tìm thấy giá trị, còn `UNAVAILABLE` ghi nhận thiếu nguồn
-đọc được. Trường bổ sung `semantic_role` chỉ xuất hiện khi mẫu vai trò khớp
-đúng điều khoản. Bộ trích dùng lần khớp đầu tiên của mỗi trường trong từng đoạn.
-
-Tìm **99/2022/NĐ-CP**, chọn đúng văn bản và mở **Xem bằng chứng quanh nút**.
-Chọn cạnh **Áp dụng mốc đăng ký** để xem bên đặt mốc, bên dùng mốc, phạm vi và
-nguyên văn ở cả hai đầu. Quy tắc hiện xét đăng ký biện pháp bảo đảm bằng quyền
-sử dụng đất. Các trường hợp bị loại hoặc cần rà soát nằm ở
-`build-report.json` trong `semantic_decisions`.
-
-## Xuất bản lên LightRAG
-
-Dùng một dịch vụ LightRAG v1.5.7 bền vững cho bản chụp kho, có embedding đã cấu hình.
-Đặt `HCI_LIGHTRAG_URL`, `HCI_LIGHTRAG_WORKSPACE` và `HCI_LIGHTRAG_API_KEY`
-theo dịch vụ đang chạy. Dùng thư mục đã dựng bằng chế độ `corpus`.
-
-```sh
-python -m backend.document_graph_cli --mode publish --output-dir runtime/lightrag/document-relation-graph
-```
-
-Lệnh tạo một entity cho mỗi phiên bản DOCX, kể cả văn bản đứng riêng. Tên entity
-gồm số hiệu, ID danh mục và hash. Mô tả hiển thị trạng thái, số lượng và tối đa
-ba ví dụ ngắn mỗi trường. Tất cả giá trị và đoạn gốc nằm trong trình xem của dự án.
-Chỉ cạnh ngữ nghĩa `SUPPORTED` được xuất lên LightRAG. LightRAG lưu một đường nối
-vô hướng cho một cặp, nên mô tả cạnh giữ từng chiều nghiệp vụ và căn cứ tương ứng.
-Lệnh đọc lại từng nút và cặp qua `/graphs`, in số đã xác minh. Chạy lại cùng bản
-chụp sẽ tiếp tục phần còn thiếu. Khi đổi bản chụp, chọn workspace mới để giữ kết quả cũ.
 
 ## Truy xuất LightRAG
 
@@ -100,7 +56,8 @@ phần bằng chứng LightRAG cho metadata mẫu và lượt đối chiếu.
 Chế độ `--mode real` của CLI giữ bộ thử hai DOCX và ba đoạn trích, với kiểm
 tra ID, nguyên văn và vị trí nguồn. Xem [lệnh chạy thật](document-graph-pilot.md#2-chạy-trên-máy-thành-viên)
 và [cách cấu hình web dùng chung](shared-web-demo.md). Kết quả truy xuất thật
-được lưu riêng với dữ liệu đồ thị.
+được lưu riêng với dữ liệu đồ thị. Cạnh ngữ nghĩa và phân tích tác động gián
+tiếp thuộc phạm vi đợt sau.
 
 ## Kiểm tra tự động đồ thị trên GitHub
 

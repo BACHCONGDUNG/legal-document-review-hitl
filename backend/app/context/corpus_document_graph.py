@@ -10,51 +10,11 @@ from zipfile import BadZipFile
 from .document_graph import (
     CATALOG_PATH, CORPUS_DIR, DATASET, REVISION, _metadata_node, _number, _relations,
 )
-from .civil_semantic_graph import PATTERNS, extract_attributes, relate
 from ..document_processing.parser.legal_structure_parser import parse_docx
 
 GRAPH_FILENAME = 'document-graph.json'
 RUN_DIRECTORY = 'runtime/lightrag/document-relation-graph'
-RELATIONS = ('AMENDS', 'SUPPLEMENTS', 'REPEALS', 'CITES', 'BASIS', 'REGISTRATION_TIME_APPLIES')
-
-
-def _attach_attributes(node, rows):
-    """Keep one quote per provision, shared by its document-level facet values."""
-    missing = 'NOT_FOUND' if node['full_text_status'] == 'AVAILABLE' else 'UNAVAILABLE'
-    groups = {key: dict(status=missing, values=[]) for key in PATTERNS}
-    provisions = []
-    roles = []
-    semantic_groups = {}
-    for row in rows:
-        index = len(provisions)
-        provisions.append({key: row[key] for key in
-                           ('source_ref', 'start', 'end', 'quote', 'article', 'clause', 'point')})
-        for key, value in row['values'].items():
-            if value['status'] != 'FOUND':
-                continue
-            if key not in groups:
-                groups[key] = dict(values=[])
-            groups[key]['status'] = 'FOUND'
-            groups[key]['values'].append(dict(provision=index, **{
-                k: v for k, v in value.items() if k != 'status'}))
-        if 'semantic_role' in row['values']:
-            roles.append(row)
-        for label in row.get('semantic_labels', []):
-            group = semantic_groups.setdefault(label['code'], dict(code=label['code'],
-                label=label['label'], status='FOUND', values=[]))
-            group['values'].append(dict(provision=index, **{
-                key: label[key] for key in ('value', 'start', 'end')}))
-    node.update(attributes=groups, provisions=provisions)
-    labels = list(semantic_groups.values())
-    node['semantics'] = dict(method='SOURCE_RULES_V1',
-        status='ASSIGNED' if labels else missing,
-        summary=' · '.join(label['label'] for label in labels) or None, labels=labels)
-    return roles
-
-
-def _semantic_evidence(row):
-    return dict(document_id=row['document_id'], source_refs=[row['source_ref']],
-                **{key: row[key] for key in ('article', 'clause', 'point', 'quote', 'start', 'end')})
+RELATIONS = ('AMENDS', 'SUPPLEMENTS', 'REPEALS', 'CITES', 'BASIS')
 
 
 def _path_key(path):
@@ -98,7 +58,6 @@ def build_corpus_graph(root):
     hashes = defaultdict(list)
     input_count = 0
     warning_counts = Counter()
-    role_docs = []
     for key, paths in docs.items():
         candidates = successes.get(key, [])
         if len(paths) != 1 or len(candidates) != 1:
@@ -167,10 +126,6 @@ def build_corpus_graph(root):
         nodes[node['id']] = node
         row_nodes[row['id']] = node['id']
         blocks_by_node[node['id']] = blocks
-        roles = _attach_attributes(node, extract_attributes(parsed, node['id'], node['number']))
-        if roles:
-            role_docs.append(dict(number=node['number'], version_sha256=digest,
-                                  path=relative, attributes=roles))
 
     number_nodes = {number: {row_nodes.get(row['id'], f'dataset:{row["id"]}') for row in group}
                     for number, group in by_number.items()}
@@ -210,22 +165,6 @@ def build_corpus_graph(root):
             edges.append(dict(id=f'edge:{len(edges)+1}', source_id=source_id, target_id=target_id,
                               target_resolution=resolution, legal_version_verified=False, **record))
 
-    for node in nodes.values():
-        if 'attributes' not in node:
-            _attach_attributes(node, ())
-    semantic_decisions = []
-    for decision in relate(role_docs):
-        evidence = [_semantic_evidence(row) for row in
-                    (decision['source'], decision['target'], *decision['context_evidence'])]
-        edge = {key: decision[key] for key in ('id', 'type', 'rule_id', 'relation', 'source_id',
-                'target_id', 'direction', 'status', 'reason', 'impact_status')}
-        edge.update(evidence=evidence, scope=list(decision['scope'].values()), legal_version_verified=False)
-        if any(nodes[edge[key]]['number'] in ambiguous_numbers for key in ('source_id', 'target_id')):
-            edge.update(status='NEEDS_REVIEW', reason='AMBIGUOUS_DOCUMENT_NUMBER')
-        if edge['status'] == 'SUPPORTED':
-            edges.append(edge)
-        else:
-            semantic_decisions.append(edge)
     counts = Counter(edge['relation'] for edge in edges)
     degree = {edge[end] for edge in edges for end in ('source_id', 'target_id')}
     summary = dict(corpus_docx=sum(map(len, docs.values())), input_docx=input_count,
@@ -234,9 +173,6 @@ def build_corpus_graph(root):
                    isolated_nodes=len(nodes.keys() - degree), edges=len(edges),
                    ambiguous_catalog_numbers=len(ambiguous_numbers),
                    edges_by_type={relation: counts[relation] for relation in RELATIONS},
-                   semantic_node_status=dict(Counter(n['semantics']['status'] for n in nodes.values())),
-                   semantic_labels=dict(Counter(label['code'] for n in nodes.values()
-                                                for label in n['semantics']['labels'])),
                    review_by_reason=dict(Counter(item['reason'] for item in review)),
                    file_issues_by_reason=dict(Counter(item['reason'] for item in file_issues)),
                    parser_warnings_by_code=dict(warning_counts),
@@ -245,5 +181,4 @@ def build_corpus_graph(root):
                  catalog_sha256=sha256(snapshot).hexdigest(), legal_effect_verified=False,
                  summary=summary, nodes=list(nodes.values()), edges=edges)
     return graph, dict(summary=summary, files=files, file_issues=file_issues,
-                       ambiguous_catalog_numbers=ambiguous_numbers, needs_review=review,
-                       semantic_decisions=semantic_decisions)
+                       ambiguous_catalog_numbers=ambiguous_numbers, needs_review=review)

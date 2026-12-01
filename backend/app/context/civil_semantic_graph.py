@@ -43,8 +43,8 @@ PATTERNS = {name: re.compile(r"\b" + pattern, re.IGNORECASE) for name, pattern i
 # addition to the general attributes. Selectors bind roles to actual provisions.
 ROLE_PATTERNS = {
     "sets_registration_time": re.compile(
-        r"thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất.{0,150}?"
-        r"cơ quan đăng ký (?:ghi, )?cập nhật nội dung đăng ký", re.I),
+        r"thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất[^.;]{0,150}?"
+        r"cơ quan đăng ký (?:ghi, )?cập nhật nội dung đăng ký vào (?:Sổ địa chính|Cơ sở dữ liệu)\b", re.I),
     "uses_registration_time": re.compile(
         r"thời điểm đăng ký tại cơ quan có thẩm quyền.{0,100}?"
         r"phát sinh hiệu lực đối kháng với người thứ ba|"
@@ -62,9 +62,8 @@ ROLE_SELECTORS = {
 }
 # Only verified semantic roles can be delivered as graph edges.
 RULE_ID = "LAND_SECURITY_REGISTRATION_TIME"
+NEGATED_PREFIX = re.compile(r"\bkhông\s+$", re.I)
 
-<<<<<<< Updated upstream
-=======
 # These labels describe explicit wording. Cross-document dependencies still
 # require the provision-specific role rules above.
 SEMANTIC_RULES = {
@@ -90,7 +89,7 @@ def classify_provision(text, offset=0):
     labels = []
     for code, (label, pattern) in SEMANTIC_RULES.items():
         for match in re.finditer(pattern, text, re.I):
-            if code in {"DUTY", "RIGHT", "DEFINITION"} and re.search(r"\bkhông\s+$", text[:match.start()], re.I):
+            if code in {"DUTY", "RIGHT", "DEFINITION"} and NEGATED_PREFIX.search(text, 0, match.start()):
                 continue
             if code == "CONDITION" and re.search(r"\btrừ\s+$", text[:match.start()], re.I):
                 continue
@@ -98,7 +97,6 @@ def classify_provision(text, offset=0):
             break
     return labels
 
->>>>>>> Stashed changes
 
 def _span(match, offset=0):
     if not match:
@@ -108,7 +106,13 @@ def _span(match, offset=0):
 
 
 def extract_block(text, offset=0):
-    attrs = {name: _span(pattern.search(text), offset) for name, pattern in PATTERNS.items()}
+    attrs = {}
+    for name, pattern in PATTERNS.items():
+        match = pattern.search(text)
+        if name in {"modality", "right_or_duty"}:
+            while match and NEGATED_PREFIX.search(text, 0, match.start()):
+                match = pattern.search(text, match.start() + 1)
+        attrs[name] = _span(match, offset)
     exception = attrs["exception"]
     condition = attrs["condition"]
     if exception["value"] and condition.get("start", -1) >= exception["start"]:
@@ -139,28 +143,17 @@ def extract_attributes(tree, document_id, number=None):
             start, end = segment["start"], segment["end"]
             quote = block["text"][start:end]
             attrs = extract_block(quote, start)
-<<<<<<< Updated upstream
-            role_match = ROLE_PATTERNS[role].search(quote) if role else None
-            if role_match:
-                attrs["semantic_role"] = {**_span(role_match, start), "code": role}
-            if any(value["status"] == "FOUND" for value in attrs.values()):
-=======
             labels = classify_provision(quote, start)
             role_match = ROLE_PATTERNS[role].search(quote) if role else None
             if role_match:
                 attrs["semantic_role"] = {**_span(role_match, start), "code": role}
                 labels.append(dict(code=role, label=ROLE_LABELS[role], **_span(role_match, start)))
             if labels or any(value["status"] == "FOUND" for value in attrs.values()):
->>>>>>> Stashed changes
                 yield {
                     "id": f"{document_id}:{segment['source_ref']}:{start}:{end}",
                     "document_id": document_id, "article": article, "clause": clause, "point": point,
                     "source_ref": segment["source_ref"], "start": start, "end": end,
-<<<<<<< Updated upstream
-                    "quote": quote, "values": attrs,
-=======
                     "quote": quote, "values": attrs, "semantic_labels": labels,
->>>>>>> Stashed changes
                 }
         for child in node["children"]:
             yield from walk(child, article, clause, point)
