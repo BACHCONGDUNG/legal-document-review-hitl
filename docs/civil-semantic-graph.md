@@ -25,7 +25,7 @@ done
 |---|---|
 | `attributes.jsonl` | Các giá trị đã trích và nhãn ngữ nghĩa, kèm đoạn trích và offset. |
 | `nodes.json` | Một bản ghi mỗi tệp, gồm SHA-256, trạng thái đọc, lý do chưa đạt, cảnh báo parser và trạng thái đối chiếu danh mục. |
-| `relations.json` | Các cạnh có dẫn chứng hai đầu và các quyết định loại hoặc yêu cầu rà soát. |
+| `relations.json` | Mã snapshot kho, các cạnh có dẫn chứng hai đầu và các quyết định loại hoặc yêu cầu rà soát. |
 | `statistics.json` | Mẫu số, số tệp đọc được, số tệp đạt, nhóm lý do chưa đạt và số cạnh. |
 | `cases.json` | Kết quả và bằng chứng cho từng ca khi bật `--verify-cases`. |
 
@@ -43,11 +43,13 @@ CLI dùng kho trên `main@33d8eca`. [Thống kê JSON](../data/semantic-relation
 | `NO_GROUNDED_ATTRIBUTES` | 502 | Parser chưa nhận diện được Điều trong thân chính. |
 | `NO_GROUNDED_ATTRIBUTES` | 441 | Có cấu trúc Điều, nhưng chưa khớp mẫu thuộc tính trong đoạn được hỗ trợ. |
 
+`relation_status` trong `nodes.json` báo `HAS_RELATION`, `NEEDS_REVIEW`, `NO_RELATION_FOUND` hoặc `INSUFFICIENT_DATA`. `NO_RELATION_FOUND` áp dụng khi đã có số hiệu và thuộc tính nhưng quy tắc hiện tại chưa xác nhận được cạnh. Tệp thiếu số hiệu hoặc thuộc tính nhận `INSUFFICIENT_DATA` cùng `relation_reason`. Cạnh và quyết định loại giữ lý do riêng trong `relations.json`.
+
 Danh mục khớp 2.665 tệp. Bốn tệp thiếu bản ghi tải thành công trong danh mục vẫn được tính vào mẫu số và chạy trích thuộc tính theo ID tệp. Ba tệp trong số đó thuộc nhóm chưa nhận diện được Điều. Một tệp có thuộc tính kèm nguồn.
 
 ## Kiểm chứng quy tắc nối cạnh
 
-Quy tắc `LAND_SECURITY_REGISTRATION_TIME` chỉ xử lý phần giao nhau về mốc đăng ký biện pháp bảo đảm bằng **quyền sử dụng đất**. Cạnh đi từ điều khoản đặt mốc đăng ký đến điều khoản dùng mốc đó để xác định hiệu lực đối kháng với người thứ ba. Bộ nối cần số hiệu, vị trí Điều/Khoản/Điểm và đoạn nguồn khớp với vai trò đã định. Khi thiếu điều kiện hiệu lực hợp đồng ở khoản 1 Điều 23 Nghị định 21/2021/NĐ-CP, CLI trả `NEEDS_REVIEW`. [Kế hoạch kiểm thử RG](test_evaluation_plan.md#ca-kiểm-chứng-hai-loại-quan-hệ--27112026)
+Quy tắc `LAND_SECURITY_REGISTRATION_TIME` chỉ xử lý phần giao nhau về mốc đăng ký biện pháp bảo đảm bằng **quyền sử dụng đất**. Cạnh đi từ điều khoản đặt mốc đăng ký đến điều khoản dùng mốc đó để xác định hiệu lực đối kháng với người thứ ba. Bộ nối cần số hiệu, vị trí Điều/Khoản/Điểm và đoạn nguồn khớp với vai trò đã định. Khi thiếu điều kiện hiệu lực hợp đồng ở khoản 1 Điều 23 Nghị định 21/2021/NĐ-CP, CLI trả `NEEDS_REVIEW`. [BRD §8.7](brd.md#87-hai-loại-quan-hệ-giữa-các-văn-bản) · [SRS §1.9](srs.md#19-đặc-tả-mục-tiêu-cho-nút-và-hai-loại-quan-hệ) · [Hướng dẫn gán nhãn §4.8](data-annotation-guide-hci.md#48-thuộc-tính-và-hai-loại-quan-hệ-giữa-các-văn-bản) · [Kế hoạch kiểm thử RG](test_evaluation_plan.md#ca-kiểm-chứng-hai-loại-quan-hệ--27112026)
 
 | Ca và kết quả | Đầu đặt mốc | Đầu dùng mốc hoặc ứng viên | Kiểm tra |
 |---|---|---|---|

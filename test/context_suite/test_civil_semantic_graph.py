@@ -99,3 +99,38 @@ class CivilSemanticCliTests(unittest.TestCase):
         _, rows = scan(path, path.name, [{"id": "159372", "so_ky_hieu": "99/2022/NĐ-CP"}])
         role, = [row["values"]["semantic_role"] for row in rows if "semantic_role" in row["values"]]
         self.assertTrue(role["value"].endswith("ghi, cập nhật nội dung đăng ký vào Sổ địa chính"))
+
+    def test_relation_status_records_why_a_grounded_file_cannot_be_linked(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from docx import Document
+
+        from backend.civil_semantic_cli import run
+
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            corpus = root / "corpus"
+            corpus.mkdir()
+            docx = Document()
+            docx.add_paragraph("Điều 1. Nội dung")
+            docx.add_paragraph("1. Người yêu cầu phải nộp hồ sơ.")
+            for name in ("known.docx", "unknown.docx"):
+                docx.save(corpus / name)
+            catalog = root / "catalog.csv"
+            catalog.write_text(
+                "id,so_ky_hieu,download_status,download_path\n"
+                "123,1/2026/NĐ-CP,success,known.docx\n",
+                encoding="utf-8",
+            )
+            output = root / "results"
+            stats, _ = run(corpus, catalog, output)
+            nodes = {node["path"]: node for node in json.loads((output / "nodes.json").read_text())}
+            relations = json.loads((output / "relations.json").read_text())
+
+        self.assertEqual(stats["files_passed"], 2)
+        self.assertEqual(nodes["known.docx"]["relation_status"], "NO_RELATION_FOUND")
+        self.assertEqual(nodes["unknown.docx"]["relation_status"], "INSUFFICIENT_DATA")
+        self.assertEqual(nodes["unknown.docx"]["relation_reason"], "DOCUMENT_NUMBER_UNRESOLVED")
+        self.assertEqual(relations["corpus_snapshot_sha256"], stats["corpus_snapshot_sha256"])

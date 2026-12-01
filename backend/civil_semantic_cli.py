@@ -143,13 +143,16 @@ def run(corpus, catalog_path, output, case_sources=None):
             node["relation_status"] = "HAS_RELATION"
         elif node["document_id"] in review_ids:
             node["relation_status"] = "NEEDS_REVIEW"
-        elif node["status"] == "EXTRACTED":
-            node["relation_status"] = "NO_RELATION_FOUND"
+        elif node["status"] != "EXTRACTED":
+            node.update(relation_status="INSUFFICIENT_DATA", relation_reason=node["reason"])
+        elif not node["number"]:
+            node.update(relation_status="INSUFFICIENT_DATA", relation_reason="DOCUMENT_NUMBER_UNRESOLVED")
         else:
-            node["relation_status"] = "INSUFFICIENT_DATA"
+            node.update(relation_status="NO_RELATION_FOUND", relation_reason="NO_SUPPORTED_EDGE_IN_RULE_SCOPE")
 
+    output_metadata = {"schema_version": "1.0", "corpus_snapshot_sha256": snapshot.hexdigest()}
     stats = {
-        "schema_version": "1.0", "corpus_snapshot_sha256": snapshot.hexdigest(),
+        **output_metadata,
         "files": len(paths), "files_read": len(paths) - statuses["READ_ERROR"],
         "files_passed": statuses["EXTRACTED"],
         "status_counts": dict(statuses),
@@ -162,7 +165,7 @@ def run(corpus, catalog_path, output, case_sources=None):
         "file_relation_counts": dict(Counter(n["relation_status"] for n in nodes)),
     }
     write_json(output / "nodes.json", nodes)
-    write_json(output / "relations.json", {"edges": edges, "other_decisions": other})
+    write_json(output / "relations.json", {**output_metadata, "edges": edges, "other_decisions": other})
     write_json(output / "statistics.json", stats)
     cases = validate_cases(decisions, case_sources, corpus) if case_sources else []
     if cases:

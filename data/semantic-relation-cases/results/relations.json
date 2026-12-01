@@ -1,4 +1,6 @@
 {
+  "schema_version": "1.0",
+  "corpus_snapshot_sha256": "3f451a080e720b1dbca4907d3161b22f3feb71b6ca534e8344cc1cfb108c0417",
   "edges": [
     {
       "id": "LAND_SECURITY_REGISTRATION_TIME:dataset:159372:block:60:0:1114:dataset:147004:block:121:0:348",

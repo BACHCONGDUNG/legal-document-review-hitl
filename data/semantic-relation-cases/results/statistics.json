@@ -39,8 +39,8 @@
     "REJECTED": 1
   },
   "file_relation_counts": {
-    "INSUFFICIENT_DATA": 943,
-    "NO_RELATION_FOUND": 1723,
+    "INSUFFICIENT_DATA": 944,
+    "NO_RELATION_FOUND": 1722,
     "HAS_RELATION": 3
   }
 }
