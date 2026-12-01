@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0",
+  "corpus_snapshot_sha256": "3f451a080e720b1dbca4907d3161b22f3feb71b6ca534e8344cc1cfb108c0417",
+  "files": 2669,
+  "files_read": 2669,
+  "files_passed": 1726,
+  "status_counts": {
+    "NO_GROUNDED_ATTRIBUTES": 943,
+    "EXTRACTED": 1726
+  },
+  "failure_reasons": {
+    "NO_PARSED_ARTICLES": 502,
+    "NO_ATTRIBUTE_PATTERN_MATCH": 441
+  },
+  "parser_status_counts": {
+    "FAILED": 502,
+    "PARTIAL": 645,
+    "SUCCESS": 1522
+  },
+  "metadata_status_counts": {
+    "MATCHED": 2665,
+    "MISSING": 4
+  },
+  "corpus_attribute_records": 75436,
+  "field_counts": {
+    "activity": 4596,
+    "actor": 29472,
+    "condition": 28449,
+    "exception": 2822,
+    "modality": 26961,
+    "object": 20127,
+    "right_or_duty": 26138,
+    "semantic_role": 5,
+    "temporal_scope": 8222,
+    "territory": 2295
+  },
+  "edges": 2,
+  "other_decisions": {
+    "REJECTED": 1
+  },
+  "file_relation_counts": {
+    "INSUFFICIENT_DATA": 944,
+    "NO_RELATION_FOUND": 1722,
+    "HAS_RELATION": 3
+  }
+}

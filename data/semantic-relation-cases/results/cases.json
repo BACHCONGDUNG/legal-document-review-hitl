@@ -1,0 +1,1066 @@
+[
+  {
+    "case": "RG-04",
+    "passed": true,
+    "edge": {
+      "id": "LAND_SECURITY_REGISTRATION_TIME:dataset:159372:block:60:0:1114:dataset:147004:block:121:0:348",
+      "type": "SEMANTIC",
+      "relation": "REGISTRATION_TIME_APPLIES",
+      "rule_id": "LAND_SECURITY_REGISTRATION_TIME",
+      "direction": "SOURCE_SETS_EVENT_USED_BY_TARGET",
+      "status": "SUPPORTED",
+      "reason": "Nguồn A xác định thời điểm ghi nhận đăng ký đối với quyền sử dụng đất. Nguồn B dùng thời điểm đăng ký để xác định hiệu lực đối kháng; cạnh chỉ áp dụng cho phần giao nhau này.",
+      "source_id": "dataset:159372",
+      "target_id": "dataset:147004",
+      "source": {
+        "id": "dataset:159372:block:60:0:1114",
+        "document_id": "dataset:159372",
+        "article": "6",
+        "clause": "1",
+        "point": "a",
+        "source_ref": "block:60",
+        "start": 0,
+        "end": 1114,
+        "quote": "a) Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất, tài sản gắn liền với đất là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ địa chính; đối với tài sản gắn liền với đất quy định tại điểm a và điểm b khoản 2 Điều 25 Nghị định này là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng ký thế chấp tài sản gắn liền với đất hình thành trong tương lai; đối với tàu bay là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng bạ tàu bay Việt Nam; đối với tàu biển là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng ký tàu biển quốc gia Việt Nam; đối với động sản không phải là tàu bay, tàu biển, chứng khoán đã đăng ký tập trung hoặc đối với trường hợp quy định tại điểm đ khoản 1 Điều 44 Nghị định này là thời điểm nội dung đăng ký được cập nhật vào Cơ sở dữ liệu. Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng khu vực biển, tài sản gắn liền với khu vực biển là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng ký hoặc vào Cơ sở dữ liệu theo quy định của pháp luật về khai thác, sử dụng tài nguyên biển;",
+        "values": {
+          "actor": {
+            "value": "cơ quan đăng ký",
+            "start": 102,
+            "end": 117,
+            "status": "FOUND"
+          },
+          "object": {
+            "value": "quyền sử dụng đất",
+            "start": 45,
+            "end": 62,
+            "status": "FOUND"
+          },
+          "activity": {
+            "value": "cập nhật nội dung đăng ký",
+            "start": 123,
+            "end": 148,
+            "status": "FOUND"
+          },
+          "modality": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "right_or_duty": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "condition": {
+            "value": "trường hợp quy định tại điểm đ khoản 1 Điều 44 Nghị định này là thời điểm nội dung đăng ký được cập nhật vào Cơ sở dữ liệu",
+            "start": 722,
+            "end": 844,
+            "status": "FOUND"
+          },
+          "exception": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "territory": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "temporal_scope": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "semantic_role": {
+            "value": "Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất, tài sản gắn liền với đất là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ địa chính",
+            "start": 3,
+            "end": 165,
+            "status": "FOUND",
+            "code": "sets_registration_time"
+          }
+        },
+        "semantic_labels": [
+          {
+            "code": "CONDITION",
+            "label": "Điều kiện áp dụng",
+            "value": "trường hợp quy định tại điểm đ khoản 1 Điều 44 Nghị định này là thời điểm nội dung đăng ký được cập nhật vào Cơ sở dữ liệu",
+            "start": 722,
+            "end": 844,
+            "status": "FOUND"
+          },
+          {
+            "code": "sets_registration_time",
+            "label": "Xác định mốc đăng ký",
+            "value": "Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất, tài sản gắn liền với đất là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ địa chính",
+            "start": 3,
+            "end": 165,
+            "status": "FOUND"
+          }
+        ],
+        "number": "99/2022/NĐ-CP",
+        "version_sha256": "c2f4d202f6caacbdaa8e09fee5359ed65817151288dd6293ffaa08f9cef43b4c",
+        "path": "99_2022_NĐ-CP.docx",
+        "source_url": null
+      },
+      "target": {
+        "id": "dataset:147004:block:121:0:348",
+        "document_id": "dataset:147004",
+        "article": "23",
+        "clause": "2",
+        "point": null,
+        "source_ref": "block:121",
+        "start": 0,
+        "end": 348,
+        "quote": "2. Trường hợp biện pháp bảo đảm phải đăng ký theo quy định của Bộ luật Dân sự, luật khác liên quan hoặc được đăng ký theo thỏa thuận hoặc được đăng ký theo yêu cầu của bên nhận bảo đảm thì thời điểm đăng ký tại cơ quan có thẩm quyền theo quy định của pháp luật liên quan là thời điểm biện pháp bảo đảm phát sinh hiệu lực đối kháng với người thứ ba.",
+        "values": {
+          "actor": {
+            "value": "bên nhận bảo đảm",
+            "start": 168,
+            "end": 184,
+            "status": "FOUND"
+          },
+          "object": {
+            "value": "biện pháp bảo đảm",
+            "start": 14,
+            "end": 31,
+            "status": "FOUND"
+          },
+          "activity": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "modality": {
+            "value": "phải",
+            "start": 32,
+            "end": 36,
+            "status": "FOUND"
+          },
+          "right_or_duty": {
+            "value": "phải đăng ký theo quy định của Bộ luật Dân sự, luật khác liên quan hoặc được đăng ký theo thỏa thuận hoặc được đăng ký theo yêu cầu của bên nhận bảo đảm thì thời điểm đăng ký tại cơ quan có thẩm quyền theo quy định của pháp luật liên quan là thời điểm biện pháp bảo đảm phát sinh hiệu lực đối kháng với người thứ ba",
+            "start": 32,
+            "end": 347,
+            "status": "FOUND"
+          },
+          "condition": {
+            "value": "Trường hợp biện pháp bảo đảm phải đăng ký theo quy định của Bộ luật Dân sự, luật khác liên quan hoặc được đăng ký theo thỏa thuận hoặc được đăng ký theo yêu cầu của bên nhận bảo đảm",
+            "start": 3,
+            "end": 184,
+            "status": "FOUND"
+          },
+          "exception": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "territory": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "temporal_scope": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "semantic_role": {
+            "value": "thời điểm đăng ký tại cơ quan có thẩm quyền theo quy định của pháp luật liên quan là thời điểm biện pháp bảo đảm phát sinh hiệu lực đối kháng với người thứ ba",
+            "start": 189,
+            "end": 347,
+            "status": "FOUND",
+            "code": "uses_registration_time"
+          }
+        },
+        "semantic_labels": [
+          {
+            "code": "DUTY",
+            "label": "Quy định nghĩa vụ",
+            "value": "phải",
+            "start": 32,
+            "end": 36,
+            "status": "FOUND"
+          },
+          {
+            "code": "CONDITION",
+            "label": "Điều kiện áp dụng",
+            "value": "Trường hợp biện pháp bảo đảm phải đăng ký theo quy định của Bộ luật Dân sự, luật khác liên quan hoặc được đăng ký theo thỏa thuận hoặc được đăng ký theo yêu cầu của bên nhận bảo đảm",
+            "start": 3,
+            "end": 184,
+            "status": "FOUND"
+          },
+          {
+            "code": "uses_registration_time",
+            "label": "Sử dụng mốc đăng ký",
+            "value": "thời điểm đăng ký tại cơ quan có thẩm quyền theo quy định của pháp luật liên quan là thời điểm biện pháp bảo đảm phát sinh hiệu lực đối kháng với người thứ ba",
+            "start": 189,
+            "end": 347,
+            "status": "FOUND"
+          }
+        ],
+        "number": "21/2021/NĐ-CP",
+        "version_sha256": "356477b491847762bbbf5079990cda3529dc303c8468f282400c0f0f8f3b9d91",
+        "path": "21_2021_NĐ-CP.docx",
+        "source_url": null
+      },
+      "scope": {
+        "asset": "quyền sử dụng đất",
+        "event": "đăng ký biện pháp bảo đảm"
+      },
+      "context_evidence": [
+        {
+          "id": "dataset:147004:block:120:0:130",
+          "document_id": "dataset:147004",
+          "article": "23",
+          "clause": "1",
+          "point": null,
+          "source_ref": "block:120",
+          "start": 0,
+          "end": 130,
+          "quote": "1. Biện pháp bảo đảm chỉ phát sinh hiệu lực đối kháng với người thứ ba trong trường hợp hợp đồng bảo đảm đã có hiệu lực pháp luật.",
+          "values": {
+            "actor": {
+              "value": "người thứ ba",
+              "start": 58,
+              "end": 70,
+              "status": "FOUND"
+            },
+            "object": {
+              "value": "Biện pháp bảo đảm",
+              "start": 3,
+              "end": 20,
+              "status": "FOUND"
+            },
+            "activity": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "modality": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "right_or_duty": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "condition": {
+              "value": "trong trường hợp hợp đồng bảo đảm đã có hiệu lực pháp luật",
+              "start": 71,
+              "end": 129,
+              "status": "FOUND"
+            },
+            "exception": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "territory": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "temporal_scope": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "semantic_role": {
+              "value": "hợp đồng bảo đảm đã có hiệu lực pháp luật",
+              "start": 88,
+              "end": 129,
+              "status": "FOUND",
+              "code": "contract_effective"
+            }
+          },
+          "semantic_labels": [
+            {
+              "code": "CONDITION",
+              "label": "Điều kiện áp dụng",
+              "value": "trong trường hợp hợp đồng bảo đảm đã có hiệu lực pháp luật",
+              "start": 71,
+              "end": 129,
+              "status": "FOUND"
+            },
+            {
+              "code": "contract_effective",
+              "label": "Điều kiện hiệu lực hợp đồng bảo đảm",
+              "value": "hợp đồng bảo đảm đã có hiệu lực pháp luật",
+              "start": 88,
+              "end": 129,
+              "status": "FOUND"
+            }
+          ],
+          "number": "21/2021/NĐ-CP",
+          "version_sha256": "356477b491847762bbbf5079990cda3529dc303c8468f282400c0f0f8f3b9d91",
+          "path": "21_2021_NĐ-CP.docx",
+          "source_url": null
+        }
+      ],
+      "impact_status": "NOT_ASSESSED"
+    },
+    "no_direct_reference_checked": true,
+    "reference_check_scope": "Số hiệu đối ứng trong tất cả khối văn bản parser đọc từ hai DOCX"
+  },
+  {
+    "case": "RG-05",
+    "passed": true,
+    "decision": {
+      "id": "LAND_SECURITY_REGISTRATION_TIME:dataset:159372:block:60:0:1114:dataset:147004:block:128:0:163",
+      "type": "SEMANTIC",
+      "relation": "REGISTRATION_TIME_APPLIES",
+      "rule_id": "LAND_SECURITY_REGISTRATION_TIME",
+      "direction": "SOURCE_SETS_EVENT_USED_BY_TARGET",
+      "status": "REJECTED",
+      "reason": "Cùng đề cập hiệu lực đối kháng. Khoản về ký quỹ dùng mốc gửi tài sản vào tài khoản phong tỏa, khác mốc đăng ký quyền sử dụng đất.",
+      "source_id": "dataset:159372",
+      "target_id": "dataset:147004",
+      "source": {
+        "id": "dataset:159372:block:60:0:1114",
+        "document_id": "dataset:159372",
+        "article": "6",
+        "clause": "1",
+        "point": "a",
+        "source_ref": "block:60",
+        "start": 0,
+        "end": 1114,
+        "quote": "a) Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất, tài sản gắn liền với đất là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ địa chính; đối với tài sản gắn liền với đất quy định tại điểm a và điểm b khoản 2 Điều 25 Nghị định này là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng ký thế chấp tài sản gắn liền với đất hình thành trong tương lai; đối với tàu bay là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng bạ tàu bay Việt Nam; đối với tàu biển là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng ký tàu biển quốc gia Việt Nam; đối với động sản không phải là tàu bay, tàu biển, chứng khoán đã đăng ký tập trung hoặc đối với trường hợp quy định tại điểm đ khoản 1 Điều 44 Nghị định này là thời điểm nội dung đăng ký được cập nhật vào Cơ sở dữ liệu. Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng khu vực biển, tài sản gắn liền với khu vực biển là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng ký hoặc vào Cơ sở dữ liệu theo quy định của pháp luật về khai thác, sử dụng tài nguyên biển;",
+        "values": {
+          "actor": {
+            "value": "cơ quan đăng ký",
+            "start": 102,
+            "end": 117,
+            "status": "FOUND"
+          },
+          "object": {
+            "value": "quyền sử dụng đất",
+            "start": 45,
+            "end": 62,
+            "status": "FOUND"
+          },
+          "activity": {
+            "value": "cập nhật nội dung đăng ký",
+            "start": 123,
+            "end": 148,
+            "status": "FOUND"
+          },
+          "modality": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "right_or_duty": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "condition": {
+            "value": "trường hợp quy định tại điểm đ khoản 1 Điều 44 Nghị định này là thời điểm nội dung đăng ký được cập nhật vào Cơ sở dữ liệu",
+            "start": 722,
+            "end": 844,
+            "status": "FOUND"
+          },
+          "exception": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "territory": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "temporal_scope": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "semantic_role": {
+            "value": "Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất, tài sản gắn liền với đất là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ địa chính",
+            "start": 3,
+            "end": 165,
+            "status": "FOUND",
+            "code": "sets_registration_time"
+          }
+        },
+        "semantic_labels": [
+          {
+            "code": "CONDITION",
+            "label": "Điều kiện áp dụng",
+            "value": "trường hợp quy định tại điểm đ khoản 1 Điều 44 Nghị định này là thời điểm nội dung đăng ký được cập nhật vào Cơ sở dữ liệu",
+            "start": 722,
+            "end": 844,
+            "status": "FOUND"
+          },
+          {
+            "code": "sets_registration_time",
+            "label": "Xác định mốc đăng ký",
+            "value": "Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất, tài sản gắn liền với đất là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ địa chính",
+            "start": 3,
+            "end": 165,
+            "status": "FOUND"
+          }
+        ],
+        "number": "99/2022/NĐ-CP",
+        "version_sha256": "c2f4d202f6caacbdaa8e09fee5359ed65817151288dd6293ffaa08f9cef43b4c",
+        "path": "99_2022_NĐ-CP.docx",
+        "source_url": null
+      },
+      "target": {
+        "id": "dataset:147004:block:128:0:163",
+        "document_id": "dataset:147004",
+        "article": "23",
+        "clause": "5",
+        "point": null,
+        "source_ref": "block:128",
+        "start": 0,
+        "end": 163,
+        "quote": "5. Hiệu lực đối kháng của biện pháp ký quỹ với người thứ ba phát sinh từ thời điểm tài sản ký quỹ được gửi vào tài khoản phong tỏa tại tổ chức tín dụng nơi ký quỹ.",
+        "values": {
+          "actor": {
+            "value": "người thứ ba",
+            "start": 47,
+            "end": 59,
+            "status": "FOUND"
+          },
+          "object": {
+            "value": "tài sản ký quỹ",
+            "start": 83,
+            "end": 97,
+            "status": "FOUND"
+          },
+          "activity": {
+            "value": "gửi vào tài khoản phong tỏa",
+            "start": 103,
+            "end": 130,
+            "status": "FOUND"
+          },
+          "modality": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "right_or_duty": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "condition": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "exception": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "territory": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "temporal_scope": {
+            "value": "từ thời điểm tài sản ký quỹ được gửi vào tài khoản phong tỏa tại tổ chức tín dụng nơi ký quỹ",
+            "start": 70,
+            "end": 162,
+            "status": "FOUND"
+          },
+          "semantic_role": {
+            "value": "Hiệu lực đối kháng của biện pháp ký quỹ với người thứ ba phát sinh từ thời điểm tài sản ký quỹ được gửi vào tài khoản phong tỏa",
+            "start": 3,
+            "end": 130,
+            "status": "FOUND",
+            "code": "uses_escrow_time"
+          }
+        },
+        "semantic_labels": [
+          {
+            "code": "TEMPORAL_SCOPE",
+            "label": "Mốc hoặc thời hạn áp dụng",
+            "value": "từ thời điểm tài sản ký quỹ được gửi vào tài khoản phong tỏa tại tổ chức tín dụng nơi ký quỹ",
+            "start": 70,
+            "end": 162,
+            "status": "FOUND"
+          },
+          {
+            "code": "uses_escrow_time",
+            "label": "Sử dụng mốc gửi tài sản ký quỹ",
+            "value": "Hiệu lực đối kháng của biện pháp ký quỹ với người thứ ba phát sinh từ thời điểm tài sản ký quỹ được gửi vào tài khoản phong tỏa",
+            "start": 3,
+            "end": 130,
+            "status": "FOUND"
+          }
+        ],
+        "number": "21/2021/NĐ-CP",
+        "version_sha256": "356477b491847762bbbf5079990cda3529dc303c8468f282400c0f0f8f3b9d91",
+        "path": "21_2021_NĐ-CP.docx",
+        "source_url": null
+      },
+      "scope": {
+        "asset": "quyền sử dụng đất",
+        "event": "đăng ký biện pháp bảo đảm"
+      },
+      "context_evidence": [
+        {
+          "id": "dataset:147004:block:120:0:130",
+          "document_id": "dataset:147004",
+          "article": "23",
+          "clause": "1",
+          "point": null,
+          "source_ref": "block:120",
+          "start": 0,
+          "end": 130,
+          "quote": "1. Biện pháp bảo đảm chỉ phát sinh hiệu lực đối kháng với người thứ ba trong trường hợp hợp đồng bảo đảm đã có hiệu lực pháp luật.",
+          "values": {
+            "actor": {
+              "value": "người thứ ba",
+              "start": 58,
+              "end": 70,
+              "status": "FOUND"
+            },
+            "object": {
+              "value": "Biện pháp bảo đảm",
+              "start": 3,
+              "end": 20,
+              "status": "FOUND"
+            },
+            "activity": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "modality": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "right_or_duty": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "condition": {
+              "value": "trong trường hợp hợp đồng bảo đảm đã có hiệu lực pháp luật",
+              "start": 71,
+              "end": 129,
+              "status": "FOUND"
+            },
+            "exception": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "territory": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "temporal_scope": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "semantic_role": {
+              "value": "hợp đồng bảo đảm đã có hiệu lực pháp luật",
+              "start": 88,
+              "end": 129,
+              "status": "FOUND",
+              "code": "contract_effective"
+            }
+          },
+          "semantic_labels": [
+            {
+              "code": "CONDITION",
+              "label": "Điều kiện áp dụng",
+              "value": "trong trường hợp hợp đồng bảo đảm đã có hiệu lực pháp luật",
+              "start": 71,
+              "end": 129,
+              "status": "FOUND"
+            },
+            {
+              "code": "contract_effective",
+              "label": "Điều kiện hiệu lực hợp đồng bảo đảm",
+              "value": "hợp đồng bảo đảm đã có hiệu lực pháp luật",
+              "start": 88,
+              "end": 129,
+              "status": "FOUND"
+            }
+          ],
+          "number": "21/2021/NĐ-CP",
+          "version_sha256": "356477b491847762bbbf5079990cda3529dc303c8468f282400c0f0f8f3b9d91",
+          "path": "21_2021_NĐ-CP.docx",
+          "source_url": null
+        }
+      ],
+      "impact_status": "NOT_ASSESSED"
+    }
+  },
+  {
+    "case": "RG-06",
+    "passed": true,
+    "edge": {
+      "id": "LAND_SECURITY_REGISTRATION_TIME:dataset:159372:block:60:0:1114:dataset:147004:block:121:0:348",
+      "type": "SEMANTIC",
+      "relation": "REGISTRATION_TIME_APPLIES",
+      "rule_id": "LAND_SECURITY_REGISTRATION_TIME",
+      "direction": "SOURCE_SETS_EVENT_USED_BY_TARGET",
+      "status": "SUPPORTED",
+      "reason": "Nguồn A xác định thời điểm ghi nhận đăng ký đối với quyền sử dụng đất. Nguồn B dùng thời điểm đăng ký để xác định hiệu lực đối kháng; cạnh chỉ áp dụng cho phần giao nhau này.",
+      "source_id": "dataset:159372",
+      "target_id": "dataset:147004",
+      "source": {
+        "id": "dataset:159372:block:60:0:1114",
+        "document_id": "dataset:159372",
+        "article": "6",
+        "clause": "1",
+        "point": "a",
+        "source_ref": "block:60",
+        "start": 0,
+        "end": 1114,
+        "quote": "a) Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất, tài sản gắn liền với đất là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ địa chính; đối với tài sản gắn liền với đất quy định tại điểm a và điểm b khoản 2 Điều 25 Nghị định này là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng ký thế chấp tài sản gắn liền với đất hình thành trong tương lai; đối với tàu bay là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng bạ tàu bay Việt Nam; đối với tàu biển là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng ký tàu biển quốc gia Việt Nam; đối với động sản không phải là tàu bay, tàu biển, chứng khoán đã đăng ký tập trung hoặc đối với trường hợp quy định tại điểm đ khoản 1 Điều 44 Nghị định này là thời điểm nội dung đăng ký được cập nhật vào Cơ sở dữ liệu. Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng khu vực biển, tài sản gắn liền với khu vực biển là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng ký hoặc vào Cơ sở dữ liệu theo quy định của pháp luật về khai thác, sử dụng tài nguyên biển;",
+        "values": {
+          "actor": {
+            "value": "cơ quan đăng ký",
+            "start": 102,
+            "end": 117,
+            "status": "FOUND"
+          },
+          "object": {
+            "value": "quyền sử dụng đất",
+            "start": 45,
+            "end": 62,
+            "status": "FOUND"
+          },
+          "activity": {
+            "value": "cập nhật nội dung đăng ký",
+            "start": 123,
+            "end": 148,
+            "status": "FOUND"
+          },
+          "modality": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "right_or_duty": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "condition": {
+            "value": "trường hợp quy định tại điểm đ khoản 1 Điều 44 Nghị định này là thời điểm nội dung đăng ký được cập nhật vào Cơ sở dữ liệu",
+            "start": 722,
+            "end": 844,
+            "status": "FOUND"
+          },
+          "exception": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "territory": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "temporal_scope": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "semantic_role": {
+            "value": "Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất, tài sản gắn liền với đất là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ địa chính",
+            "start": 3,
+            "end": 165,
+            "status": "FOUND",
+            "code": "sets_registration_time"
+          }
+        },
+        "semantic_labels": [
+          {
+            "code": "CONDITION",
+            "label": "Điều kiện áp dụng",
+            "value": "trường hợp quy định tại điểm đ khoản 1 Điều 44 Nghị định này là thời điểm nội dung đăng ký được cập nhật vào Cơ sở dữ liệu",
+            "start": 722,
+            "end": 844,
+            "status": "FOUND"
+          },
+          {
+            "code": "sets_registration_time",
+            "label": "Xác định mốc đăng ký",
+            "value": "Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất, tài sản gắn liền với đất là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ địa chính",
+            "start": 3,
+            "end": 165,
+            "status": "FOUND"
+          }
+        ],
+        "number": "99/2022/NĐ-CP",
+        "version_sha256": "c2f4d202f6caacbdaa8e09fee5359ed65817151288dd6293ffaa08f9cef43b4c",
+        "path": "99_2022_NĐ-CP.docx",
+        "source_url": null
+      },
+      "target": {
+        "id": "dataset:147004:block:121:0:348",
+        "document_id": "dataset:147004",
+        "article": "23",
+        "clause": "2",
+        "point": null,
+        "source_ref": "block:121",
+        "start": 0,
+        "end": 348,
+        "quote": "2. Trường hợp biện pháp bảo đảm phải đăng ký theo quy định của Bộ luật Dân sự, luật khác liên quan hoặc được đăng ký theo thỏa thuận hoặc được đăng ký theo yêu cầu của bên nhận bảo đảm thì thời điểm đăng ký tại cơ quan có thẩm quyền theo quy định của pháp luật liên quan là thời điểm biện pháp bảo đảm phát sinh hiệu lực đối kháng với người thứ ba.",
+        "values": {
+          "actor": {
+            "value": "bên nhận bảo đảm",
+            "start": 168,
+            "end": 184,
+            "status": "FOUND"
+          },
+          "object": {
+            "value": "biện pháp bảo đảm",
+            "start": 14,
+            "end": 31,
+            "status": "FOUND"
+          },
+          "activity": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "modality": {
+            "value": "phải",
+            "start": 32,
+            "end": 36,
+            "status": "FOUND"
+          },
+          "right_or_duty": {
+            "value": "phải đăng ký theo quy định của Bộ luật Dân sự, luật khác liên quan hoặc được đăng ký theo thỏa thuận hoặc được đăng ký theo yêu cầu của bên nhận bảo đảm thì thời điểm đăng ký tại cơ quan có thẩm quyền theo quy định của pháp luật liên quan là thời điểm biện pháp bảo đảm phát sinh hiệu lực đối kháng với người thứ ba",
+            "start": 32,
+            "end": 347,
+            "status": "FOUND"
+          },
+          "condition": {
+            "value": "Trường hợp biện pháp bảo đảm phải đăng ký theo quy định của Bộ luật Dân sự, luật khác liên quan hoặc được đăng ký theo thỏa thuận hoặc được đăng ký theo yêu cầu của bên nhận bảo đảm",
+            "start": 3,
+            "end": 184,
+            "status": "FOUND"
+          },
+          "exception": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "territory": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "temporal_scope": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "semantic_role": {
+            "value": "thời điểm đăng ký tại cơ quan có thẩm quyền theo quy định của pháp luật liên quan là thời điểm biện pháp bảo đảm phát sinh hiệu lực đối kháng với người thứ ba",
+            "start": 189,
+            "end": 347,
+            "status": "FOUND",
+            "code": "uses_registration_time"
+          }
+        },
+        "semantic_labels": [
+          {
+            "code": "DUTY",
+            "label": "Quy định nghĩa vụ",
+            "value": "phải",
+            "start": 32,
+            "end": 36,
+            "status": "FOUND"
+          },
+          {
+            "code": "CONDITION",
+            "label": "Điều kiện áp dụng",
+            "value": "Trường hợp biện pháp bảo đảm phải đăng ký theo quy định của Bộ luật Dân sự, luật khác liên quan hoặc được đăng ký theo thỏa thuận hoặc được đăng ký theo yêu cầu của bên nhận bảo đảm",
+            "start": 3,
+            "end": 184,
+            "status": "FOUND"
+          },
+          {
+            "code": "uses_registration_time",
+            "label": "Sử dụng mốc đăng ký",
+            "value": "thời điểm đăng ký tại cơ quan có thẩm quyền theo quy định của pháp luật liên quan là thời điểm biện pháp bảo đảm phát sinh hiệu lực đối kháng với người thứ ba",
+            "start": 189,
+            "end": 347,
+            "status": "FOUND"
+          }
+        ],
+        "number": "21/2021/NĐ-CP",
+        "version_sha256": "356477b491847762bbbf5079990cda3529dc303c8468f282400c0f0f8f3b9d91",
+        "path": "21_2021_NĐ-CP.docx",
+        "source_url": null
+      },
+      "scope": {
+        "asset": "quyền sử dụng đất",
+        "event": "đăng ký biện pháp bảo đảm"
+      },
+      "context_evidence": [
+        {
+          "id": "dataset:147004:block:120:0:130",
+          "document_id": "dataset:147004",
+          "article": "23",
+          "clause": "1",
+          "point": null,
+          "source_ref": "block:120",
+          "start": 0,
+          "end": 130,
+          "quote": "1. Biện pháp bảo đảm chỉ phát sinh hiệu lực đối kháng với người thứ ba trong trường hợp hợp đồng bảo đảm đã có hiệu lực pháp luật.",
+          "values": {
+            "actor": {
+              "value": "người thứ ba",
+              "start": 58,
+              "end": 70,
+              "status": "FOUND"
+            },
+            "object": {
+              "value": "Biện pháp bảo đảm",
+              "start": 3,
+              "end": 20,
+              "status": "FOUND"
+            },
+            "activity": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "modality": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "right_or_duty": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "condition": {
+              "value": "trong trường hợp hợp đồng bảo đảm đã có hiệu lực pháp luật",
+              "start": 71,
+              "end": 129,
+              "status": "FOUND"
+            },
+            "exception": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "territory": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "temporal_scope": {
+              "value": null,
+              "status": "NOT_FOUND"
+            },
+            "semantic_role": {
+              "value": "hợp đồng bảo đảm đã có hiệu lực pháp luật",
+              "start": 88,
+              "end": 129,
+              "status": "FOUND",
+              "code": "contract_effective"
+            }
+          },
+          "semantic_labels": [
+            {
+              "code": "CONDITION",
+              "label": "Điều kiện áp dụng",
+              "value": "trong trường hợp hợp đồng bảo đảm đã có hiệu lực pháp luật",
+              "start": 71,
+              "end": 129,
+              "status": "FOUND"
+            },
+            {
+              "code": "contract_effective",
+              "label": "Điều kiện hiệu lực hợp đồng bảo đảm",
+              "value": "hợp đồng bảo đảm đã có hiệu lực pháp luật",
+              "start": 88,
+              "end": 129,
+              "status": "FOUND"
+            }
+          ],
+          "number": "21/2021/NĐ-CP",
+          "version_sha256": "356477b491847762bbbf5079990cda3529dc303c8468f282400c0f0f8f3b9d91",
+          "path": "21_2021_NĐ-CP.docx",
+          "source_url": null
+        }
+      ],
+      "impact_status": "NOT_ASSESSED"
+    },
+    "impact": {
+      "status": "NO_IMPACT_SHOWN",
+      "reason": "Chỉ dẫn đổi tên cơ quan tại Điều khác chưa cho thấy thay đổi mốc đăng ký của cạnh.",
+      "change": {
+        "kind": "RENAME_ONLY",
+        "target_number": "99/2022/NĐ-CP",
+        "article": "10",
+        "clause": "1",
+        "evidence": {
+          "document_number": "18/2026/NĐ-CP",
+          "locator": "Điểm đ khoản 10 Điều 11",
+          "source_url": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/4/2161-vbhn-btp.pdf#page=13",
+          "quote": "Cụm từ “Sở Tài nguyên và Môi trường” được thay thế bởi cụm từ “Sở Nông nghiệp và Môi trường”",
+          "source_locator": "Chú thích 11 tại khoản 1 Điều 10 của 2161/VBHN-BTP"
+        },
+        "target_id": "dataset:159372"
+      },
+      "edge_id": "LAND_SECURITY_REGISTRATION_TIME:dataset:159372:block:60:0:1114:dataset:147004:block:121:0:348"
+    }
+  },
+  {
+    "case": "BLDS-319",
+    "passed": true,
+    "edge": {
+      "id": "LAND_SECURITY_REGISTRATION_TIME:dataset:159372:block:60:0:1114:dataset:95942:block:1456:0:90",
+      "type": "SEMANTIC",
+      "relation": "REGISTRATION_TIME_APPLIES",
+      "rule_id": "LAND_SECURITY_REGISTRATION_TIME",
+      "direction": "SOURCE_SETS_EVENT_USED_BY_TARGET",
+      "status": "SUPPORTED",
+      "reason": "Nguồn A xác định thời điểm ghi nhận đăng ký đối với quyền sử dụng đất. Nguồn B dùng thời điểm đăng ký để xác định hiệu lực đối kháng; cạnh chỉ áp dụng cho phần giao nhau này.",
+      "source_id": "dataset:159372",
+      "target_id": "dataset:95942",
+      "source": {
+        "id": "dataset:159372:block:60:0:1114",
+        "document_id": "dataset:159372",
+        "article": "6",
+        "clause": "1",
+        "point": "a",
+        "source_ref": "block:60",
+        "start": 0,
+        "end": 1114,
+        "quote": "a) Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất, tài sản gắn liền với đất là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ địa chính; đối với tài sản gắn liền với đất quy định tại điểm a và điểm b khoản 2 Điều 25 Nghị định này là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng ký thế chấp tài sản gắn liền với đất hình thành trong tương lai; đối với tàu bay là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng bạ tàu bay Việt Nam; đối với tàu biển là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng ký tàu biển quốc gia Việt Nam; đối với động sản không phải là tàu bay, tàu biển, chứng khoán đã đăng ký tập trung hoặc đối với trường hợp quy định tại điểm đ khoản 1 Điều 44 Nghị định này là thời điểm nội dung đăng ký được cập nhật vào Cơ sở dữ liệu. Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng khu vực biển, tài sản gắn liền với khu vực biển là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ đăng ký hoặc vào Cơ sở dữ liệu theo quy định của pháp luật về khai thác, sử dụng tài nguyên biển;",
+        "values": {
+          "actor": {
+            "value": "cơ quan đăng ký",
+            "start": 102,
+            "end": 117,
+            "status": "FOUND"
+          },
+          "object": {
+            "value": "quyền sử dụng đất",
+            "start": 45,
+            "end": 62,
+            "status": "FOUND"
+          },
+          "activity": {
+            "value": "cập nhật nội dung đăng ký",
+            "start": 123,
+            "end": 148,
+            "status": "FOUND"
+          },
+          "modality": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "right_or_duty": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "condition": {
+            "value": "trường hợp quy định tại điểm đ khoản 1 Điều 44 Nghị định này là thời điểm nội dung đăng ký được cập nhật vào Cơ sở dữ liệu",
+            "start": 722,
+            "end": 844,
+            "status": "FOUND"
+          },
+          "exception": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "territory": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "temporal_scope": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "semantic_role": {
+            "value": "Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất, tài sản gắn liền với đất là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ địa chính",
+            "start": 3,
+            "end": 165,
+            "status": "FOUND",
+            "code": "sets_registration_time"
+          }
+        },
+        "semantic_labels": [
+          {
+            "code": "CONDITION",
+            "label": "Điều kiện áp dụng",
+            "value": "trường hợp quy định tại điểm đ khoản 1 Điều 44 Nghị định này là thời điểm nội dung đăng ký được cập nhật vào Cơ sở dữ liệu",
+            "start": 722,
+            "end": 844,
+            "status": "FOUND"
+          },
+          {
+            "code": "sets_registration_time",
+            "label": "Xác định mốc đăng ký",
+            "value": "Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất, tài sản gắn liền với đất là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào Sổ địa chính",
+            "start": 3,
+            "end": 165,
+            "status": "FOUND"
+          }
+        ],
+        "number": "99/2022/NĐ-CP",
+        "version_sha256": "c2f4d202f6caacbdaa8e09fee5359ed65817151288dd6293ffaa08f9cef43b4c",
+        "path": "99_2022_NĐ-CP.docx",
+        "source_url": null
+      },
+      "target": {
+        "id": "dataset:95942:block:1456:0:90",
+        "document_id": "dataset:95942",
+        "article": "319",
+        "clause": "2",
+        "point": null,
+        "source_ref": "block:1456",
+        "start": 0,
+        "end": 90,
+        "quote": "2. Thế chấp tài sản phát sinh hiệu lực đối kháng với người thứ ba kể từ thời điểm đăng ký.",
+        "values": {
+          "actor": {
+            "value": "người thứ ba",
+            "start": 53,
+            "end": 65,
+            "status": "FOUND"
+          },
+          "object": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "activity": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "modality": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "right_or_duty": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "condition": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "exception": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "territory": {
+            "value": null,
+            "status": "NOT_FOUND"
+          },
+          "temporal_scope": {
+            "value": "kể từ thời điểm đăng ký",
+            "start": 66,
+            "end": 89,
+            "status": "FOUND"
+          },
+          "semantic_role": {
+            "value": "Thế chấp tài sản phát sinh hiệu lực đối kháng với người thứ ba kể từ thời điểm đăng ký",
+            "start": 3,
+            "end": 89,
+            "status": "FOUND",
+            "code": "uses_registration_time"
+          }
+        },
+        "semantic_labels": [
+          {
+            "code": "TEMPORAL_SCOPE",
+            "label": "Mốc hoặc thời hạn áp dụng",
+            "value": "kể từ thời điểm đăng ký",
+            "start": 66,
+            "end": 89,
+            "status": "FOUND"
+          },
+          {
+            "code": "uses_registration_time",
+            "label": "Sử dụng mốc đăng ký",
+            "value": "Thế chấp tài sản phát sinh hiệu lực đối kháng với người thứ ba kể từ thời điểm đăng ký",
+            "start": 3,
+            "end": 89,
+            "status": "FOUND"
+          }
+        ],
+        "number": "91/2015/QH13",
+        "version_sha256": "d1f1e0ac5c9beeb483b639f822f8fb246ea10c6031308c9c85d34eba9d603784",
+        "path": "91_2015_QH13.docx",
+        "source_url": null
+      },
+      "scope": {
+        "asset": "quyền sử dụng đất",
+        "event": "đăng ký biện pháp bảo đảm"
+      },
+      "context_evidence": [],
+      "impact_status": "NOT_ASSESSED"
+    }
+  }
+]
