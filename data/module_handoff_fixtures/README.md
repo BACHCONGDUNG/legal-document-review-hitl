@@ -4,7 +4,7 @@ Nguồn fixture ban đầu là `bachdung/docs-data` tại **cf62188b5f1e36695766
 
 **Đây là dữ liệu giả định để phát triển và kiểm tra hợp đồng. Không phải output chạy thật, gold đã được review, index sẵn sàng thật hoặc LightRAG đã truy xuất thành công.** Các khóa input/expected_output/metadata và expected trong ca lỗi là vỏ fixture, không thêm trường vào schema runtime.
 
-Phân công HCI theo [tài liệu module](../../docs/module.md). Nam phụ trách Semantic Diff và Scorer, Dũng review dữ liệu và nhãn, Đức Anh tích hợp và Tùng Dương nhận báo cáo cho giao diện.
+Phân công đã được Đức Anh duyệt ngày 13/11 theo commit Dũng `ad4c272`: Dũng + Đức Anh + Ngọc Anh phụ trách Semantic Diff/Scorer; Tuấn Anh nhận report/lỗi từ API để hiển thị UI. Chỉ đổi nhãn owner và người review rubric; không đổi nguồn, offset, schema, mức độ null hoặc report PARTIAL. Chi tiết nguồn cập nhật ở provenance.json.
 
 ## Ca xuyên suốt deadline_reduction
 
@@ -18,15 +18,15 @@ V1 có Điều 2 yêu cầu báo cáo trong 30 ngày và Điều 3 quy định n
 
 | Thư mục | Bên giao → nhận | Dữ liệu chính |
 | --- | --- | --- |
-| adapter_to_linker | Dũng → Đức Anh | Kho nguồn và Clause → AmendmentItem |
-| adapter_to_context | Dũng → Đức Anh | Kho nguồn → tín hiệu index mẫu |
-| document_to_text_diff | Đức Anh → Nam | AmendmentItem → TextDiffResult |
-| text_diff_and_index_to_query | Nam + Đức Anh → Đức Anh | Index + diff + item → yêu cầu query |
-| retrieval_to_context | Đức Anh → Đức Anh | Ứng viên EvidenceRef → context đã kiểm tra |
-| context_and_text_diff_to_semantic | Đức Anh + Nam → Nam | Item có context + diff → SemanticDiffResult |
-| semantic_to_scorer | Nam (Semantic Diff) → Nam (Scorer) | SemanticDiffResult → list[ScoringResult] |
-| analysis_to_pipeline | Các owner → Đức Anh | Kết quả và issue → ComparisonReport |
-| api_to_frontend | Đức Anh → Tùng Dương | Report → trước/sau, bằng chứng, kết luận, lỗi, cảnh báo và trạng thái |
+| adapter_to_linker | Thọ → Thọ | Kho nguồn và Clause → AmendmentItem |
+| adapter_to_context | Thọ → Đức Anh | Kho nguồn → tín hiệu index mẫu |
+| document_to_text_diff | Thọ → Ngọc Anh | AmendmentItem → TextDiffResult |
+| text_diff_and_index_to_query | Ngọc Anh + Đức Anh → Đức Anh/Dũng | Index + diff + item → yêu cầu query |
+| retrieval_to_context | Đức Anh/Dũng → Đức Anh | Ứng viên EvidenceRef → context đã kiểm tra |
+| context_and_text_diff_to_semantic | Đức Anh + Ngọc Anh → Dũng + Đức Anh + Ngọc Anh | Item có context + diff → SemanticDiffResult |
+| semantic_to_scorer | Nhóm Semantic Diff → Nhóm Scorer (Dũng + Đức Anh + Ngọc Anh) | SemanticDiffResult → list[ScoringResult] |
+| analysis_to_pipeline | Các owner → Dũng | Kết quả và issue → ComparisonReport |
+| api_to_frontend | Dũng → Tuấn Anh | Report → trước/sau, bằng chứng, kết luận, lỗi, cảnh báo và trạng thái |
 
 `index_ready`, `query_text`, `candidate_evidence`, `displayed_evidence` và `significance_label` là quy ước fixture, không tự trở thành tên hàm, API LightRAG hoặc field schema chung. Fixture Adapter → Linker chưa cung cấp `BoundaryData.units` của implementation hiện tại; owner phải chốt binding/adapter nội bộ, không sửa schema chỉ để giữ đối tượng hỗ trợ này.
 

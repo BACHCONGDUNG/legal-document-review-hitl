@@ -16,6 +16,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True,
                         help="Thư mục DOCX cần lập chỉ mục (duyệt đệ quy).")
+    parser.add_argument("--catalog", type=Path,
+                        help="Chỉ nạp DOCX có bản ghi success trong CSV và dùng ID dataset hci.")
     parser.add_argument("--manifest", type=Path,
                         help="Manifest tiến độ; mặc định runtime/lightrag/corpus-jobs/<workspace>.json")
     parser.add_argument("--report", type=Path,
@@ -36,7 +38,7 @@ def main(argv=None):
     try:
         result = run_corpus_ingest(args.root, manifest, report, config,
                                    batch_size=args.batch_size,
-                                   deadline_seconds=args.budget, query=args.query)
+                                   deadline_seconds=args.budget, query=args.query, catalog=args.catalog)
     except (OSError, ValueError, RetrievalError) as exc:
         code = exc.code if isinstance(exc, RetrievalError) else str(exc)
         print(json.dumps({"state": "FAILED", "error": code}, ensure_ascii=True), file=sys.stderr)
@@ -45,7 +47,7 @@ def main(argv=None):
         "snapshot_id", "total_files", "indexed_files", "indexed_segments",
         "indexed_source_blocks", "state",
         "file_status_counts", "fatal_error", "retrieval")}, ensure_ascii=True))
-    return 0 if result.get("file_status_counts", {}).get("INDEXED") == result["total_files"] and not result.get("fatal_error") else 1
+    return 0 if result.get("file_status_counts", {}).get("INDEXED") == result["total_files"] and not result.get("fatal_error") and (not args.query or (result.get("retrieval") or {}).get("verified")) else 1
 
 
 if __name__ == "__main__":

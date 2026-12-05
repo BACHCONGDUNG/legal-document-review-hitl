@@ -1,6 +1,7 @@
 """Resumable, source-preserving DOCX corpus ingestion helpers."""
 from __future__ import annotations
 
+import csv
 from dataclasses import dataclass
 import hashlib
 import json
@@ -9,12 +10,13 @@ from pathlib import Path
 import re
 import subprocess
 import time
+from urllib.parse import urlsplit
 
 from ..document_processing.parser.legal_structure_parser import parse_docx
 from ..schemas.contracts import ExtractedDocument
 from ..schemas.report_validation import validate_payload
 from .chunk_builder import SourceChunk, build_chunks, pack_adjacent_chunks
-from .lightrag_client import LightRAGClient, RetrievalError
+from .lightrag_client import LightRAGClient, RetrievalError, UPSTREAM_COMMIT, lock_file, unlock_file
 
 FORMAT = "hci-lightrag-corpus-v1"
 
@@ -42,13 +44,37 @@ def discover_docx(root: Path) -> list[tuple[str, Path, str]]:
     return sorted(files, key=lambda item: (item[0].casefold(), item[0]))
 
 
-def snapshot_id(files: list[tuple[str, Path, str]]) -> str:
-    value = "\n".join(f"{relative}\0{digest}" for relative, _, digest in files)
+def snapshot_id(files: list[tuple[str, Path, str]], document_ids=None) -> str:
+    value = "\n".join(f"{relative}\0{digest}\0{(document_ids or {}).get(relative, '')}"
+                      for relative, _, digest in files)
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
 def stable_document_id(relative: str) -> str:
     return "doc_" + hashlib.sha256(relative.encode("utf-8")).hexdigest()[:24]
+
+
+def catalog_document_ids(root: Path, catalog: Path) -> dict[str, str]:
+    """Select only CSV success rows mapped to an exact in-scope DOCX."""
+    repo = Path(__file__).resolve().parents[3]
+    result = {}
+    used = set()
+    with catalog.open(encoding="utf-8-sig", newline="") as stream:
+        for row in csv.DictReader(stream):
+            if row["download_status"] != "success":
+                continue
+            raw = Path(row["download_path"])
+            found = {p for p in ((repo / raw).resolve(), (root / raw).resolve())
+                     if p.is_relative_to(root) and p.suffix.lower() == ".docx" and p.is_file()}
+            if not found:
+                continue
+            relative = min(found).relative_to(root).as_posix()
+            identity = "dataset:" + row["id"]
+            if len(found) != 1 or not row["id"] or relative in result or identity in used:
+                raise ValueError("CORPUS_CATALOG_IDENTITY_AMBIGUOUS")
+            result[relative] = identity
+            used.add(identity)
+    return result
 
 
 @dataclass(frozen=True)
@@ -61,8 +87,8 @@ class ParsedCorpusFile:
 
 
 def parse_corpus_file(root: Path, relative: str, path: Path, digest: str,
-                      corpus_id: str, max_chunk_chars: int) -> ParsedCorpusFile:
-    document_id = stable_document_id(relative)
+                      corpus_id: str, max_chunk_chars: int, document_id=None) -> ParsedCorpusFile:
+    document_id = document_id or stable_document_id(relative)
     parsed = parse_docx(path, document_id=document_id)
     if sha256_file(path) != digest:
         raise ValueError("CORPUS_CHANGED_DURING_READ")
@@ -93,19 +119,21 @@ def source_map_entry(parsed: ParsedCorpusFile) -> list[dict]:
 
 
 def new_manifest(files: list[tuple[str, Path, str]], snapshot: str,
-                 config: dict, batch_size: int) -> dict:
+                 config: dict, batch_size: int, document_ids=None) -> dict:
     return {
         "format": FORMAT,
         "snapshot_id": snapshot,
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "updated_at": None,
         "workspace": config["workspace"],
-        "upstream_commit": "28ff1b05f2ac3f3e6fa14dd2cd33656579bd0c9c",
+        "upstream_commit": UPSTREAM_COMMIT,
         "batch_size": batch_size,
+        "max_chunk_chars": config.get("max_chunk_chars"),
+        "endpoint_hash": config.get("endpoint_hash"),
         "state": "PENDING",
         "total_files": len(files),
         "files": {
-            relative: {"document_id": stable_document_id(relative), "version": digest,
+            relative: {"document_id": (document_ids or {}).get(relative) or stable_document_id(relative), "version": digest,
                        "status": "PENDING", "indexed_chunks": 0, "chunk_count": None,
                        "source_map": [], "warnings": [], "error": None}
             for relative, _, digest in files
@@ -114,8 +142,8 @@ def new_manifest(files: list[tuple[str, Path, str]], snapshot: str,
 
 
 def load_or_create_manifest(path: Path, files: list[tuple[str, Path, str]],
-                            config: dict, batch_size: int) -> dict:
-    snapshot = snapshot_id(files)
+                            config: dict, batch_size: int, document_ids=None) -> dict:
+    snapshot = snapshot_id(files, document_ids)
     if path.exists():
         try:
             manifest = json.loads(path.read_text(encoding="utf-8"))
@@ -127,11 +155,13 @@ def load_or_create_manifest(path: Path, files: list[tuple[str, Path, str]],
         if (manifest.get("format") != FORMAT or manifest.get("snapshot_id") != snapshot
                 or manifest.get("workspace") != config["workspace"]
                 or manifest.get("batch_size") != batch_size
+                or manifest.get("max_chunk_chars") != config.get("max_chunk_chars")
+                or manifest.get("endpoint_hash") != config.get("endpoint_hash")
                 or set(manifest.get("files", {})) != {relative for relative, _, _ in files}):
             raise ValueError("MANIFEST_SCOPE_MISMATCH")
         return manifest
     path.parent.mkdir(parents=True, exist_ok=True)
-    return new_manifest(files, snapshot, config, batch_size)
+    return new_manifest(files, snapshot, config, batch_size, document_ids)
 
 
 def save_manifest(path: Path, manifest: dict) -> None:
@@ -198,7 +228,13 @@ class CorpusEvidenceRegistry:
         else:
             identity["source_refs"] = tuple(metadata["source_refs"])
         header = "HCI_SOURCE " + json.dumps(identity, ensure_ascii=False) + "\n"
+        if (metadata.get("document_id") != entry["document_id"]
+                or metadata.get("version") != entry["version"]
+                or not metadata.get("source_refs")):
+            raise ValueError("SOURCE_MAP_INVALID")
         quote = content.removeprefix(header).strip()
+        if not quote or (content.startswith("HCI_SOURCE ") and not content.startswith(header)):
+            raise ValueError("RETRIEVAL_QUOTE_NOT_LITERAL_SOURCE")
         # LightRAG may return part of a packed chunk. Accept it only when literal
         # text can be located in one of the source blocks represented by it.
         for ref in metadata["source_refs"]:
@@ -217,58 +253,110 @@ class CorpusEvidenceRegistry:
         raise ValueError("RETRIEVAL_QUOTE_NOT_LITERAL_SOURCE")
 
 
+def query_indexed_corpus(root, manifest_path, config, query):
+    """Verify the workspace and query its ready tracks without reindexing."""
+    if not manifest_path.is_file():
+        raise RetrievalError("CORPUS_MANIFEST_NOT_READY")
+    try:
+        manifest_lock = lock_file(manifest_path.with_name(manifest_path.name + ".lock"))
+    except OSError:
+        raise RetrievalError("CORPUS_MANIFEST_NOT_READY") from None
+    try:
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if (manifest["format"] != FORMAT or manifest["state"] != "READY"
+                    or manifest["workspace"] != config.workspace or manifest["upstream_commit"] != UPSTREAM_COMMIT):
+                raise ValueError("manifest is not ready for this workspace")
+            snapshot = manifest["snapshot_id"]
+            ledger_dir = manifest_path.parent / "client-ledger"
+            if not re.fullmatch(r"[0-9a-f]{64}", snapshot) or not ledger_dir.is_dir():
+                raise ValueError("invalid snapshot or ledger")
+        except (OSError, ValueError, KeyError, TypeError):
+            raise RetrievalError("CORPUS_MANIFEST_NOT_READY") from None
+        client = LightRAGClient(config, "corpus_" + snapshot[:24], ledger_dir,
+                                deadline=time.monotonic() + 90, resume=True)
+        try:
+            registry = CorpusEvidenceRegistry(root, manifest, client.tracks)
+            indexed = {source for track in client.tracks if track["phase"] == "READY"
+                       for source in track["sources"]}
+            if client.ledger.stem != manifest.get("endpoint_hash") or not registry.sources or indexed != set(registry.sources):
+                raise RetrievalError("RESUME_LEDGER_MANIFEST_MISMATCH")
+            evidence = [registry.evidence(chunk) for chunk in client.query(query)["chunks"]]
+            if not evidence:
+                raise RetrievalError("RETRIEVAL_EMPTY")
+            return dict(evidence=evidence, source_kind="INDEXED_DOCX", snapshot_id=snapshot,
+                        graph=None, legal_impact_confirmed=False)
+        finally:
+            client.close()
+    except (OSError, ValueError, KeyError, TypeError):
+        raise RetrievalError("RETRIEVAL_SOURCE_MISMATCH") from None
+    finally:
+        unlock_file(manifest_lock)
+
+
 def run_corpus_ingest(root: Path, manifest_path: Path, report_path: Path,
                       config, *, batch_size: int = 100, deadline_seconds: int = 1800,
-                      query: str | None = None, transport=None) -> dict:
-    """Index a pinned DOCX snapshot in bounded batches against a persistent server.
+                      query: str | None = None, transport=None, catalog: Path | None = None) -> dict:
+    """Index a pinned DOCX snapshot in bounded batches on a dedicated server."""
+    manifest_path = manifest_path.resolve()
+    report_path = report_path.resolve()
+    if manifest_path == report_path:
+        raise ValueError("REPORT_MANIFEST_COLLISION")
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
+    lock = lock_file(manifest_path.with_name(manifest_path.name + ".lock"))
+    try:
+        return _run_corpus_ingest(root, manifest_path, report_path, config, batch_size,
+                                  deadline_seconds, query, transport, catalog)
+    finally:
+        unlock_file(lock)
 
-    The server is intentionally left running so its workspace and completed
-    batches survive process restarts. Use a dedicated Compose project/workspace.
-    """
+
+def _run_corpus_ingest(root, manifest_path, report_path, config, batch_size,
+                       deadline_seconds, query, transport, catalog):
     if not 1 <= batch_size <= config.max_chunks:
         raise ValueError("BATCH_SIZE_OUT_OF_RANGE")
     if not 30 <= deadline_seconds <= 86400:
         raise ValueError("DEADLINE_OUT_OF_RANGE")
     root = root.resolve(strict=True)
-    files = discover_docx(root)
+    document_ids = catalog_document_ids(root, catalog) if catalog else None
+    files = [file for file in discover_docx(root) if document_ids is None or file[0] in document_ids]
     if not files:
         raise ValueError("NO_DOCX_FILES")
-    if manifest_path.resolve() == report_path.resolve():
-        raise ValueError("REPORT_MANIFEST_COLLISION")
-    snapshot = snapshot_id(files)
+    snapshot = snapshot_id(files, document_ids)
     corpus_id = "corpus_" + snapshot[:24]
-    safe_config = {"workspace": config.workspace}
-    manifest = load_or_create_manifest(manifest_path, files, safe_config, batch_size)
-    manifest["state"] = "INDEXING"
-    save_manifest(manifest_path, manifest)
-
-    endpoint = config.base_url
-    from urllib.parse import urlsplit
-    parsed_url = urlsplit(endpoint)
+    safe_config = {"workspace": config.workspace, "max_chunk_chars": config.max_chunk_chars}
+    parsed_url = urlsplit(config.base_url)
     port = parsed_url.port or (443 if parsed_url.scheme == "https" else 80)
     normalized = f"{parsed_url.scheme}://{parsed_url.hostname.lower()}:{port}{parsed_url.path.rstrip('/')}"
-    ledger_file = manifest_path.parent / "client-ledger" / (hashlib.sha256(normalized.encode()).hexdigest() + ".json")
-    has_ledger = ledger_file.exists()
-    client = LightRAGClient(config, corpus_id, ledger_file.parent,
+    endpoint_hash = hashlib.sha256(normalized.encode()).hexdigest()
+    safe_config["endpoint_hash"] = endpoint_hash
+    ledger_dir = manifest_path.parent / "client-ledger"
+    ledger_file = ledger_dir / (endpoint_hash + ".json")
+    manifest = load_or_create_manifest(manifest_path, files, safe_config, batch_size, document_ids)
+    client = LightRAGClient(config, corpus_id, ledger_dir,
                             deadline=time.monotonic() + deadline_seconds,
-                            resume=has_ledger, transport=transport)
+                            resume=ledger_file.exists(), transport=transport)
     report = {"format": "hci-lightrag-corpus-run-v1", "snapshot_id": snapshot,
               "code_commit": _git_head(root),
-              "workspace": config.workspace, "upstream_commit": "28ff1b05f2ac3f3e6fa14dd2cd33656579bd0c9c",
+              "workspace": config.workspace, "upstream_commit": UPSTREAM_COMMIT,
               "provider_label": os.getenv("HCI_LIGHTRAG_PROVIDER_LABEL"),
               "model_label": os.getenv("HCI_LIGHTRAG_MODEL_LABEL"),
               "source_review_status": "CORPUS_NOT_INDEPENDENTLY_LEGAL_REVIEWED",
               "legal_correctness_evaluated": False,
               "total_files": len(files), "retrieval": None, "fatal_error": None}
     try:
+        ready_sources = {source for track in client.tracks if track["phase"] == "READY"
+                         for source in track["sources"]}
         expected_indexed = {
             source["file_source"]
             for entry in manifest["files"].values()
             for index, source in enumerate(entry.get("source_map", []))
             if index < entry.get("indexed_chunks", 0)
         }
-        if not expected_indexed <= client.registry_sources:
+        if not expected_indexed <= ready_sources:
             raise RetrievalError("RESUME_LEDGER_MANIFEST_MISMATCH")
+        manifest["state"] = "INDEXING"
+        save_manifest(manifest_path, manifest)
 
         for relative, path, digest in files:
             entry = manifest["files"][relative]
@@ -280,7 +368,7 @@ def run_corpus_ingest(root: Path, manifest_path: Path, report_path: Path,
             save_manifest(manifest_path, manifest)
             try:
                 parsed = parse_corpus_file(root, relative, path, digest, corpus_id,
-                                           config.max_chunk_chars)
+                                           config.max_chunk_chars, entry["document_id"])
             except Exception as exc:
                 code = str(exc) if str(exc) in {"NO_READABLE_TEXT", "CORPUS_CHANGED_DURING_READ"} else "DOCUMENT_PARSE_OR_CHUNK_FAILED"
                 entry.update(status="FAILED", error=code, warnings=[])

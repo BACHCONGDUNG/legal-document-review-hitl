@@ -50,6 +50,40 @@ def _index_failure_code(docs):
     return 'INDEX_FAILED'
 
 
+def lock_file(lock_path):
+    stream = lock_path.open("a+b")
+    try:
+        if stream.tell() == 0:
+            stream.write(b"0")
+            stream.flush()
+        stream.seek(0)
+        if sys.platform == "win32":
+            import msvcrt
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (OSError, ImportError):
+        stream.close()
+        raise RetrievalError("SERVER_RESERVED") from None
+    return stream
+
+
+def unlock_file(stream):
+    if stream is None:
+        return
+    try:
+        stream.seek(0)
+        if sys.platform == "win32":
+            import msvcrt
+            msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+    finally:
+        stream.close()
+
+
 class LightRAGClient:
     def __init__(self, config: LightRAGConfig, comparison_id: str, ledger_dir: Path,
                  *, deadline: float, transport=None, resume: bool = False):
@@ -75,75 +109,48 @@ class LightRAGClient:
                       "workspace": config.workspace, "upstream_commit": UPSTREAM_COMMIT,
                       "phase": "RESERVED", "track_id": None, "tracks": [],
                       "sources": [], "documents": {}}
-        if resume:
-            try:
-                self.state = json.loads(self.ledger.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                raise RetrievalError("RESUME_LEDGER_INVALID") from None
-            if (self.state.get("comparison_id") != comparison_id
-                    or self.state.get("endpoint_hash") != self.ledger.stem
-                    or self.state.get("workspace") != config.workspace
-                    or self.state.get("upstream_commit") != UPSTREAM_COMMIT):
-                raise RetrievalError("RESUME_SCOPE_MISMATCH")
-            if self.state.get("phase") == "SUBMITTING_UNKNOWN_UNTIL_ACK":
-                raise RetrievalError("INDEX_SUBMISSION_UNCERTAIN")
-            self.tracks = self.state.get("tracks", [])
-            self.registry_sources = set(self.state.get("sources", []))
-            self.ids = dict(self.state.get("documents", {}))
-            self.track_id = self.state.get("track_id")
-            self.submitted = bool(self.tracks)
-        else:
-            try:
-                with self.ledger.open("x", encoding="utf-8") as f:
-                    json.dump(self.state, f)
-            except FileExistsError:
-                raise RetrievalError("SERVER_RESERVED") from None
         self._lock_stream = None
-        self._acquire_ledger_lock()
-        self.http = httpx.Client(base_url=config.base_url.rstrip("/"), transport=transport,
-                                 headers={"X-API-Key": config.api_key} if config.api_key else {},
-                                 follow_redirects=False, trust_env=False)
-        if resume and self.tracks:
-            try:
+        self._lock_stream = lock_file(self.ledger.with_suffix(".json.lock"))
+        self.http = None
+        try:
+            if resume:
+                try:
+                    state = json.loads(self.ledger.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    raise RetrievalError("RESUME_LEDGER_INVALID") from None
+                if not isinstance(state, dict):
+                    raise RetrievalError("RESUME_LEDGER_INVALID")
+                self.state = state
+                if (state.get("comparison_id") != comparison_id
+                        or state.get("endpoint_hash") != self.ledger.stem
+                        or state.get("workspace") != config.workspace
+                        or state.get("upstream_commit") != UPSTREAM_COMMIT):
+                    raise RetrievalError("RESUME_SCOPE_MISMATCH")
+                if state.get("phase") == "SUBMITTING_UNKNOWN_UNTIL_ACK":
+                    raise RetrievalError("INDEX_SUBMISSION_UNCERTAIN")
+                try:
+                    self.tracks = state["tracks"]
+                    self.registry_sources = set(state["sources"])
+                    self.ids = dict(state["documents"])
+                    self.track_id = state["track_id"]
+                    if not isinstance(self.tracks, list) or any(not isinstance(t, dict) for t in self.tracks):
+                        raise TypeError
+                except (KeyError, TypeError, ValueError):
+                    raise RetrievalError("RESUME_LEDGER_INVALID") from None
+                self.submitted = bool(self.tracks)
+            else:
+                if self.ledger.exists():
+                    raise RetrievalError("SERVER_RESERVED")
+                self._save("RESERVED")
+            self.http = httpx.Client(base_url=config.base_url.rstrip("/"), transport=transport,
+                                     headers={"X-API-Key": config.api_key} if config.api_key else {},
+                                     follow_redirects=False, trust_env=False)
+            if resume and self.tracks:
+                self.verify_identity()
                 self._resume_tracks()
-            except Exception:
-                self.close()
-                raise
-
-    def _acquire_ledger_lock(self):
-        lock_path = self.ledger.with_suffix(self.ledger.suffix + ".lock")
-        self._lock_stream = lock_path.open("a+b")
-        if self._lock_stream.tell() == 0:
-            self._lock_stream.write(b"0")
-            self._lock_stream.flush()
-        self._lock_stream.seek(0)
-        try:
-            if sys.platform == "win32":
-                import msvcrt
-                msvcrt.locking(self._lock_stream.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(self._lock_stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except (OSError, ImportError):
-            self._lock_stream.close()
-            self._lock_stream = None
-            raise RetrievalError("SERVER_RESERVED") from None
-
-    def _release_ledger_lock(self):
-        if not self._lock_stream:
-            return
-        try:
-            self._lock_stream.seek(0)
-            if sys.platform == "win32":
-                import msvcrt
-                msvcrt.locking(self._lock_stream.fileno(), msvcrt.LK_UNLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(self._lock_stream.fileno(), fcntl.LOCK_UN)
-        except (OSError, ImportError):
-            pass
-        self._lock_stream.close()
-        self._lock_stream = None
+        except BaseException:
+            self.close()
+            raise
 
     def _save(self, phase: str):
         self.state.update(phase=phase, track_id=self.track_id, tracks=self.tracks,
@@ -170,6 +177,8 @@ class LightRAGClient:
                     if r.status_code in {500, 502, 503, 504} and retryable and attempt == 0:
                         time.sleep(min(1.0, max(0.0, end - time.monotonic())))
                         continue
+                    if r.status_code == 429 and method == "POST" and path == "/documents/texts":
+                        raise RetrievalError("INDEX_PROVIDER_RATE_LIMITED")
                     if r.status_code >= 300:
                         raise RetrievalError("RETRIEVAL_HTTP_ERROR")
                     data = bytearray()
@@ -195,12 +204,16 @@ class LightRAGClient:
                 raise RetrievalError("RETRIEVAL_PROTOCOL_ERROR") from None
         raise RetrievalError("RETRIEVAL_UNAVAILABLE")
 
-    def verify_server(self):
+    def verify_identity(self):
         health = self._request("GET", "/health")
         if health.get("status") != "healthy" or health.get("core_version") != UPSTREAM_VERSION:
             raise RetrievalError("SERVER_VERSION_UNVERIFIED")
         if health.get("configuration", {}).get("workspace") != self.config.workspace:
             raise RetrievalError("SERVER_SCOPE_UNVERIFIED")
+        return health
+
+    def verify_server(self):
+        health = self.verify_identity()
         if health.get("pipeline_busy") or health.get("pipeline_active"):
             raise RetrievalError("SERVER_NOT_EMPTY")
         counts = self._request("GET", "/documents/status_counts").get("status_counts")
@@ -402,6 +415,10 @@ class LightRAGClient:
 
     def close(self):
         if not self.closed:
-            self.http.close()
-            self.closed = True
-            self._release_ledger_lock()
+            try:
+                if self.http is not None:
+                    self.http.close()
+            finally:
+                self.closed = True
+                unlock_file(self._lock_stream)
+                self._lock_stream = None

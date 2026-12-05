@@ -73,6 +73,42 @@ class CivilSemanticGraphTests(unittest.TestCase):
 
 
 class CivilSemanticCliTests(unittest.TestCase):
+    def test_web_rg04_uses_both_real_nodes_and_keeps_direct_edges_during_review(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from backend.app.context.document_graph_view import DocumentGraphView
+        from backend.civil_semantic_cli import DATA, DEFAULT_FIXTURE, ROOT, run
+
+        with TemporaryDirectory() as temp:
+            folder = Path(temp)
+            run(DATA / "lightrag", DATA / "ung_vien_dan_su.csv", folder / "cases", DEFAULT_FIXTURE)
+            cases = folder / "cases/cases.json"
+            fixture = json.loads(DEFAULT_FIXTURE.read_text(encoding="utf-8"))
+            nodes = [dict(id="dataset:" + r["id"], number=r["number"], full_text_status="AVAILABLE",
+                          source={"path": (DATA / "lightrag" / r["path"]).relative_to(ROOT).as_posix()},
+                          version={"snapshot_sha256": r["sha256"]}) for r in fixture["documents"]]
+            direct = dict(id="direct", source_id=nodes[0]["id"], target_id=nodes[2]["id"], relation="CITES")
+            path = folder / "graph.json"
+            path.write_text(json.dumps(dict(nodes=nodes, edges=[direct])), encoding="utf-8")
+            graph = DocumentGraphView(path, semantic_path=cases, root=ROOT)
+            self.assertEqual(graph.semantic_review, [])
+            semantic, original = graph.selection(nodes[0]["id"], 0, 12)["edges"]
+            self.assertEqual(semantic["id"], "semantic:RG-04")
+            self.assertEqual([r["source_refs"] for r in semantic["evidence"]], [["block:60"], ["block:121"]])
+            self.assertEqual(original, direct)
+            self.assertEqual(graph.selection(nodes[0]["id"], 0, 12, relations={"CITES"})["edges"], [direct])
+
+            for altered, expected in (
+                ([nodes[0], nodes[2]], "NODE_MISSING"),
+                ([nodes[0], {**nodes[1], "version": {"snapshot_sha256": "wrong"}}, nodes[2]], "SNAPSHOT_MISMATCH"),
+            ):
+                path.write_text(json.dumps(dict(nodes=altered, edges=[direct])), encoding="utf-8")
+                graph = DocumentGraphView(path, semantic_path=cases, root=ROOT)
+                self.assertEqual(graph.edges, [direct])
+                self.assertEqual(graph.semantic_review, [f"RG-04 · target: {expected}"])
+
     def test_grounded_count_excludes_semantic_labels_without_an_attribute(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
@@ -95,7 +131,7 @@ class CivilSemanticCliTests(unittest.TestCase):
     def test_corpus_nd99_grounds_the_registration_event_in_its_own_version(self):
         from backend.civil_semantic_cli import DATA, scan
 
-        path = DATA / "lightrag" / "99_2022_NĐ-CP.docx"
+        path = DATA / "lightrag" / "99_2022_NĐ-CP-159372.docx"
         _, rows = scan(path, path.name, [{"id": "159372", "so_ky_hieu": "99/2022/NĐ-CP"}])
         role, = [row["values"]["semantic_role"] for row in rows if "semantic_role" in row["values"]]
         self.assertTrue(role["value"].endswith("ghi, cập nhật nội dung đăng ký vào Sổ địa chính"))
@@ -126,11 +162,25 @@ class CivilSemanticCliTests(unittest.TestCase):
             )
             output = root / "results"
             stats, _ = run(corpus, catalog, output)
-            nodes = {node["path"]: node for node in json.loads((output / "nodes.json").read_text())}
-            relations = json.loads((output / "relations.json").read_text())
+            nodes = {node["path"]: node for node in json.loads((output / "nodes.json").read_text(encoding="utf-8"))}
+            relations = json.loads((output / "relations.json").read_text(encoding="utf-8"))
 
         self.assertEqual(stats["files_passed"], 2)
         self.assertEqual(nodes["known.docx"]["relation_status"], "NO_RELATION_FOUND")
         self.assertEqual(nodes["unknown.docx"]["relation_status"], "INSUFFICIENT_DATA")
         self.assertEqual(nodes["unknown.docx"]["relation_reason"], "DOCUMENT_NUMBER_UNRESOLVED")
         self.assertEqual(relations["corpus_snapshot_sha256"], stats["corpus_snapshot_sha256"])
+
+    def test_pinned_HCI_cases_reopen_both_endpoints(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from backend.civil_semantic_cli import DATA, DEFAULT_FIXTURE, run
+
+        with TemporaryDirectory() as temp:
+            _, cases = run(DATA / "lightrag", DATA / "ung_vien_dan_su.csv",
+                           Path(temp) / "results", DEFAULT_FIXTURE)
+        self.assertEqual({item["case"]: item["passed"] for item in cases},
+                         {"RG-04": True, "RG-05": True, "RG-06": True, "BLDS-319": True})
+        impact = next(item["impact"] for item in cases if item["case"] == "RG-06")
+        self.assertEqual(impact["status"], "NO_IMPACT_SHOWN")
