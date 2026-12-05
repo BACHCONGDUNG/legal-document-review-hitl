@@ -13,13 +13,15 @@ import uvicorn
 
 from backend.shared_demo import create_app
 
+REQUEST_TIMEOUT_MS = 120000
+
 
 @contextmanager
-def web_server(graph, runtime):
-    app = create_app(settings={}, runtime=runtime, document_graph_path=graph)
+def web_server(graph, runtime, *, semantic_cases=None, port=0):
+    app = create_app(settings={}, runtime=runtime, document_graph_path=graph, semantic_graph_cases=semantic_cases)
     server = uvicorn.Server(uvicorn.Config(app, log_level='warning'))
     with socket.socket() as listener:
-        listener.bind(('127.0.0.1', 0))
+        listener.bind(('127.0.0.1', port))
         listener.listen()
         port = listener.getsockname()[1]
         thread = Thread(target=server.run, kwargs={'sockets': [listener]}, daemon=True)
@@ -40,13 +42,14 @@ def dot_number(value):
     return f'{value:,}'.replace(',', '.')
 
 
-def check(page, base, graph):
+def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     path = page.get_by_role('region', name='Đồ thị quan hệ văn bản pháp luật')
     canvas = path.locator('.graph-overview-canvas')
     begin = monotonic()
     page.goto(base)
     nodes, edges = len(graph['nodes']), len(graph['edges'])
     amendments = sum(edge['relation'] == 'AMENDS' for edge in graph['edges'])
+    edges += int(verify_semantic)
     assert nodes and edges and amendments
     all_edges = f'Đang hiện {dot_number(nodes)} nút · {dot_number(edges)} cạnh'
     expect(path.get_by_text(all_edges, exact=True)).to_be_visible()
@@ -61,8 +64,10 @@ def check(page, base, graph):
     """)
     painted_ms = round((monotonic() - begin) * 1000)
     path.get_by_role('button', name='Chỉ hiện nút', exact=True).click()
-    path.get_by_role('checkbox', name='Sửa đổi', exact=True).check()
-    filtered = f'Đang hiện {dot_number(nodes)} nút · {dot_number(amendments)} / {dot_number(edges)} cạnh đang hiện'
+    path.get_by_role('checkbox', name='Quan hệ trực tiếp', exact=True).check()
+    direct_edges = edges - int(verify_semantic)
+    filtered = (f'Đang hiện {dot_number(nodes)} nút · {dot_number(direct_edges)} / {dot_number(edges)} cạnh đang hiện'
+                if verify_semantic else all_edges)
     expect(path.get_by_text(filtered, exact=True)).to_be_visible()
     path.get_by_role('button', name='Hiện tất cả cạnh', exact=True).click()
     expect(path.get_by_text(all_edges, exact=True)).to_be_visible()
@@ -76,27 +81,115 @@ def check(page, base, graph):
     path.locator('.graph-results').get_by_role(
         'button', name=re.compile(r'^08\/2014\/TT-BTP ·')).click()
     path.get_by_role('button', name='Xem bằng chứng quanh nút').click()
-    path.get_by_role('button', name='Sửa đổi · 05/2011/TT-BTP', exact=True).press('Enter')
+    path.get_by_role('button', name='Quan hệ trực tiếp · 05/2011/TT-BTP', exact=True).press('Enter')
+    expect(path.locator('.graph-evidence')).to_contain_text('Sửa đổi')
     expect(path.locator('.graph-evidence')).to_contain_text('dataset:56666 · block:22')
     expect(path.locator('.graph-evidence')).to_contain_text('1. Sửa đổi khoản 2 Điều 2 như sau:')
+
+    if verify_semantic:
+        path.get_by_role('button', name='Toàn bộ đồ thị').click()
+        path.get_by_label('Tìm theo số hiệu hoặc tên văn bản').fill('99/2022/NĐ-CP')
+        path.get_by_role('button', name='Tìm văn bản', exact=True).click()
+        path.locator('.graph-results').get_by_role('button', name=re.compile(r'^99\/2022\/NĐ-CP ·')).click()
+        path.get_by_role('button', name='Xem bằng chứng quanh nút').click()
+        semantic_filter = path.get_by_role('checkbox', name='Quan hệ ngữ nghĩa', exact=True)
+        semantic_edge = path.locator('.graph-edge').filter(has_text='Quan hệ ngữ nghĩa')
+        expect(semantic_edge).to_have_count(1)
+        semantic_filter.uncheck()
+        expect(semantic_edge).to_have_count(0)
+        expect(path.locator('.graph-edge').first).to_be_visible()
+        semantic_filter.check()
+        direct_filter = path.get_by_role('checkbox', name='Quan hệ trực tiếp', exact=True)
+        direct_filter.uncheck()
+        expect(path.locator('.graph-edge')).to_have_count(1)
+        expect(semantic_edge).to_be_visible()
+        direct_filter.check()
+        expect(path.locator('.graph-edge').nth(1)).to_be_visible()
+        path.locator('.graph-network').screenshot(path=evidence_dir / 'rg04-do-thi.png')
+        semantic_edge.click()
+        evidence = path.locator('.graph-evidence')
+        expect(evidence).to_contain_text('dataset:159372 · block:60')
+        expect(evidence).to_contain_text('dataset:147004 · block:121')
+        expect(evidence).to_contain_text('Điều 6 · Khoản 1 · Điểm a')
+        expect(evidence).to_contain_text('Điều 23 · Khoản 2')
+        expect(evidence.locator('blockquote')).to_have_count(2)
+        evidence.screenshot(path=evidence_dir / 'rg04-hai-dau.png')
 
     page.get_by_label('Chọn bộ dữ liệu mẫu').select_option('case_02')
     page.get_by_role('button', name='Nạp file mẫu', exact=False).click()
     page.get_by_role('button', name='Tìm văn bản gốc', exact=True).click()
-    expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible()
+    expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible(timeout=REQUEST_TIMEOUT_MS)
     expect(page.locator('#report-items')).to_contain_text('Khoản 5 Điều 16')
+    expect(page.locator('#report-items')).to_contain_text('V1 · Nội dung trước sửa đổi')
+    expect(page.locator('#report-items')).to_contain_text('Phân tích ý nghĩa')
+    expect(page.locator('#report-items')).to_contain_text('Phân loại & mức tác động')
+    expect(page.locator('#report-items')).to_contain_text('Bằng chứng nhận định')
+    expect(page.locator('#report-issues')).to_contain_text('LOCAL_BASELINE_ONLY')
+    expect(page.locator('#target-lookup label.file-button')).to_have_count(0)
+    page.locator('#report-items .semantic-change details').first.click()
+    page.locator('#report-items article.result-card > details').click()
+    page.locator('#results').screenshot(path=evidence_dir / 'tuananh-s-case02-report.png')
+
+    amendment_152 = Path(__file__).resolve().parents[2] / 'data/legal-dataset-study/data/lightrag/152_2024_NĐ-CP-171896.docx'
+    page.locator('#s-file').set_input_files(amendment_152)
+    page.get_by_role('button', name='Tìm văn bản gốc', exact=True).click()
+    card_62 = page.locator('#target-lookup .result-card').filter(
+        has=page.get_by_role('heading', name='62/2015/NĐ-CP', exact=True))
+    expect(card_62.locator('.selection-reason')).to_contain_text('đã được sửa đổi, bổ sung', timeout=REQUEST_TIMEOUT_MS)
+    expect(card_62.locator('.selection-reason')).to_contain_text('chưa hợp nhất')
+    expect(card_62.get_by_role('button', name='Dùng phiên bản này').first).to_be_visible()
+    expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_hidden()
+    card_62.screenshot(path=evidence_dir / 'v1-152-2024.png')
+
+    amendment = Path(__file__).resolve().parents[2] / 'data/legal-dataset-study/data/lightrag/01_2017_NĐ-CP-119683.docx'
+    page.locator('#s-file').set_input_files(amendment)
+    page.get_by_role('button', name='Tìm văn bản gốc', exact=True).click()
+    targets = page.locator('#target-lookup')
+    targets.wait_for(state='visible', timeout=REQUEST_TIMEOUT_MS)
+    cards = targets.locator('.result-card')
+    by_number = {card.locator('h4').inner_text(): card for card in cards.all()}
+    candidate, missing = by_number['43/2014/NĐ-CP'], by_number['44/2014/NĐ-CP']
+    expect(candidate).to_contain_text('43/2014/NĐ-CP', timeout=REQUEST_TIMEOUT_MS)
+    expect(candidate).to_contain_text('Có bản ứng viên. Hãy xác nhận đúng phiên bản trước khi đối chiếu.',
+                                      timeout=REQUEST_TIMEOUT_MS)
+    expect(candidate.locator('.selection-reason')).to_contain_text('43/2014/NĐ-CP')
+    expect(missing.locator('.selection-reason')).to_contain_text('44/2014/NĐ-CP')
+    expect(missing.locator('.selection-reason')).not_to_contain_text('43/2014/NĐ-CP')
+    expect(candidate.get_by_role('button', name='Dùng phiên bản này').first).to_be_visible(timeout=REQUEST_TIMEOUT_MS)
+    expect(candidate.locator('label.file-button')).to_contain_text(
+        'Nộp V1 khác cho 43/2014/NĐ-CP', timeout=REQUEST_TIMEOUT_MS)
+    expect(missing).to_contain_text('Kho chưa có V1 cho đích này. Hãy bổ sung file nếu có.',
+                                    timeout=REQUEST_TIMEOUT_MS)
+    expect(missing.locator('label.file-button')).to_contain_text(
+        'Bổ sung V1 cho 44/2014/NĐ-CP', timeout=REQUEST_TIMEOUT_MS)
+    expect(by_number['47/2014/NĐ-CP']).to_contain_text(
+        'Kho chưa có V1 cho đích này. Hãy bổ sung file nếu có.')
+    page.locator('#target-lookup').screenshot(path=evidence_dir / 'tuananh-s-multi-target-missing-v1.png')
+
+    candidate.get_by_role('button', name='Dùng phiên bản này').first.click()
+    expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible(timeout=REQUEST_TIMEOUT_MS)
+    expect(page.locator('#report-items')).not_to_be_empty(timeout=REQUEST_TIMEOUT_MS)
+    expect(candidate).to_contain_text('Đã có báo cáo', timeout=REQUEST_TIMEOUT_MS)
+    expect(missing).to_contain_text('Kho chưa có V1 cho đích này. Hãy bổ sung file nếu có.',
+                                    timeout=REQUEST_TIMEOUT_MS)
     return dict(nodes=nodes, edges=edges, first_paint_ms=painted_ms,
-                sample_s='case_02', verified_source='dataset:56666 · block:22')
+                sample_s='case_02', verified_source='dataset:56666 · block:22',
+                multi_target_s='01_2017_NĐ-CP', retained_target='43/2014/NĐ-CP',
+                missing_v1_targets=['44/2014/NĐ-CP','47/2014/NĐ-CP'],
+                screenshots=['tuananh-s-case02-report.png','tuananh-s-multi-target-missing-v1.png'])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--graph-file', type=Path, required=True)
     parser.add_argument('--output-dir', type=Path, required=True)
+    parser.add_argument('--semantic-cases', type=Path)
+    parser.add_argument('--port', type=int, default=0)
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     graph = json.loads(args.graph_file.read_text(encoding='utf-8'))
-    with web_server(args.graph_file, args.output_dir / 'runtime') as base, sync_playwright() as playwright:
+    with web_server(args.graph_file, args.output_dir / 'runtime', semantic_cases=args.semantic_cases,
+                    port=args.port) as base, sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         context = browser.new_context()
         context.tracing.start(screenshots=True, snapshots=True)
@@ -104,7 +197,7 @@ def main():
         page_errors = []
         page.on('pageerror', lambda error: page_errors.append(str(error)))
         try:
-            result = check(page, base, graph)
+            result = check(page, base, graph, args.output_dir, verify_semantic=bool(args.semantic_cases))
             if page_errors:
                 raise AssertionError(page_errors)
         except Exception:
@@ -115,7 +208,7 @@ def main():
             context.tracing.stop()
             summary = json.dumps(result, ensure_ascii=False)
             (args.output_dir / 'web-summary.json').write_text(summary + '\n', encoding='utf-8')
-            print(summary)
+            print(summary.encode('ascii', 'backslashreplace').decode('ascii'))
         finally:
             browser.close()
 

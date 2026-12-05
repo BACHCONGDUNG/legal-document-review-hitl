@@ -171,7 +171,8 @@ def relate(documents):
             if role:
                 endpoint = {**row, "number": document["number"],
                             "version_sha256": document["version_sha256"], "path": document["path"],
-                            "source_url": document.get("source_url")}
+                            "source_url": document.get("source_url"),
+                            "identity_review": document.get("identity_review")}
                 roles.setdefault(role["code"], []).append(endpoint)
 
     decisions = []
@@ -181,7 +182,10 @@ def relate(documents):
             for target in roles.get(role, []):
                 conditions = [row for row in roles.get("contract_effective", [])
                               if row["document_id"] == target["document_id"]]
-                if role == "uses_escrow_time":
+                if any(not (end["document_id"].startswith("dataset:") and end["version_sha256"])
+                       or end["identity_review"] for end in (source, target)):
+                    status, reason = "NEEDS_REVIEW", "Chưa xác minh định danh hoặc bản chụp ở hai đầu cạnh."
+                elif role == "uses_escrow_time":
                     status = "REJECTED"
                     reason = ("Cùng đề cập hiệu lực đối kháng. Khoản về ký quỹ dùng mốc gửi tài sản "
                               "vào tài khoản phong tỏa, khác mốc đăng ký quyền sử dụng đất.")
@@ -208,6 +212,9 @@ def verify_change(edge, change):
     """Check only the supplied amendment instruction against this edge's source."""
     if edge["status"] != "SUPPORTED" or edge["source"]["document_id"] != change["target_id"]:
         return {"status": "NEEDS_REVIEW", "reason": "Chưa xác minh được liên kết với đích sửa."}
+    if (change.get("target_version_sha256") is not None
+            and change["target_version_sha256"] != edge["source"].get("version_sha256")):
+        return {"status": "NEEDS_REVIEW", "reason": "Bản chụp V1 không khớp cạnh ngữ nghĩa."}
     if (change.get("kind") == "RENAME_ONLY" and change["evidence"].get("quote")
             and change.get("article") and edge["source"].get("article")):
         if str(change["article"]) != edge["source"]["article"]:

@@ -335,6 +335,7 @@ function renderTargets() {
       : target.status === 'NEEDS_V1' ? 'Kho chưa có V1 cho đích này. Hãy bổ sung file nếu có.'
       : 'Có bản ứng viên. Hãy xác nhận đúng phiên bản trước khi đối chiếu.';
     card.append(node('p',status));
+    if (target.selection_reason) card.append(node('p', target.selection_reason, 'source selection-reason'));
     if (target.error) card.append(node('p',target.error,'report-issue error'));
     sourceInstructions(card,target.instructions);
     if (target.report) card.append(selectTargetAction('Xem báo cáo đích này',()=>showReport(target.report)));
@@ -345,18 +346,23 @@ function renderTargets() {
         selectTargetAction('Dùng phiên bản này',()=>runRequest(signal=>compareTarget(target,candidate,null,signal))));
       card.append(row);
     }
-    const upload = node('input');
-    upload.type = 'file';
-    upload.accept = '.docx,.pdf';
-    upload.dataset.lookupAction = '';
-    upload.setAttribute('aria-label',`Bổ sung V1 cho ${target.document_number}`);
-    upload.addEventListener('change',()=>{
-      const file = upload.files[0];
-      if (file) runRequest(signal=>compareTarget(target,null,file,signal));
-    });
-    const uploadLabel = node('label','Bổ sung V1 cho đích này ');
-    uploadLabel.append(upload);
-    card.append(uploadLabel);
+    if (target.status === 'NEEDS_V1' || target.status === 'NEEDS_CONFIRMATION') {
+      const upload = node('input');
+      upload.type = 'file';
+      upload.accept = '.docx,.pdf';
+      upload.dataset.lookupAction = '';
+      upload.setAttribute('aria-label',`Bổ sung V1 cho ${target.document_number}`);
+      upload.addEventListener('change',()=>{
+        const file = upload.files[0];
+        if (file) runRequest(signal=>compareTarget(target,null,file,signal));
+      });
+      const label = target.status === 'NEEDS_V1'
+        ? `Bổ sung V1 cho ${target.document_number}`
+        : `Nộp V1 khác cho ${target.document_number}`;
+      const uploadLabel = node('label',label,'secondary file-button');
+      uploadLabel.append(upload);
+      card.append(uploadLabel);
+    }
     panel.append(card);
   }
   if (state.lookup.unresolved.length) {

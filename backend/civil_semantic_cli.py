@@ -11,32 +11,56 @@ from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
 from .app.context.civil_semantic_graph import extract_attributes, relate, verify_change
+from .app.document_processing.document_number import normalize_document_number
 from .app.document_processing.parser.legal_structure_parser import parse_docx
 
-DATA = Path("data/legal-dataset-study/data")
-DEFAULT_FIXTURE = Path("data/semantic-relation-cases/sources.json")
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "data/legal-dataset-study/data"
+DEFAULT_FIXTURE = ROOT / Path("data/semantic-relation-cases/sources.json")
 
 
 def write_json(path, payload):
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def read_catalog(path):
+def normalized_number(value):
+    try:
+        return normalize_document_number(value) if value else None
+    except ValueError:
+        return None
+
+
+def read_catalog(path, corpus):
     if path is None:
-        return {}
+        return {}, set()
     matches = defaultdict(list)
+    numbers = defaultdict(set)
+    ids = Counter()
     with path.open(encoding="utf-8-sig", newline="") as stream:
         for row in csv.DictReader(stream):
+            number = normalized_number(row.get("so_ky_hieu"))
+            if number and row.get("id"):
+                numbers[number].add(row["id"])
             if row.get("download_status") == "success" and row.get("download_path"):
-                matches[normalize("NFC", Path(row["download_path"]).name)].append(row)
-    return matches
+                relative = Path(row["download_path"])
+                candidates = [(ROOT / relative).resolve(), (corpus / relative).resolve()]
+                files = {p for p in candidates if p.is_relative_to(corpus) and p.is_file()}
+                if len(files) != 1:
+                    continue
+                matches[files.pop()].append(row)
+                ids[row.get("id")] += 1
+    ambiguous = {key for key, values in numbers.items() if len(values) > 1}
+    for records in matches.values():
+        if any(ids[row.get("id")] > 1 for row in records):
+            ambiguous.update(normalized_number(row.get("so_ky_hieu")) for row in records)
+    return matches, ambiguous
 
 
 def scan(path, display_path, metadata):
-    row = metadata[0] if len(metadata) == 1 else {}
+    row = metadata[0] if len(metadata) == 1 and metadata[0].get("id") else {}
     doc_id = f"dataset:{row['id']}" if row else f"file:{display_path}"
     node = {
-        "document_id": doc_id, "number": row.get("so_ky_hieu"),
+        "document_id": doc_id, "number": normalized_number(row.get("so_ky_hieu")),
         "title": row.get("title") or path.stem,
         "source_url": row.get("source_url"), "path": display_path,
         "metadata_status": ("MATCHED" if row else "AMBIGUOUS" if metadata else "MISSING"),
@@ -64,7 +88,7 @@ def scan(path, display_path, metadata):
     return node, attrs
 
 
-def validate_cases(decisions, case_sources, corpus):
+def validate_cases(decisions, fixture, corpus):
     """Check the recorded cases using the source documents of this corpus run."""
     def decision(number, article, clause):
         matches = [
@@ -86,10 +110,20 @@ def validate_cases(decisions, case_sources, corpus):
     no_direct_reference = not (
         contains_reference(positive["source"], "21/2021") or contains_reference(positive["target"], "99/2022")
     )
-    fixture = json.loads(case_sources.read_text(encoding="utf-8"))
+    for record in (positive, negative, mortgage):
+        for endpoint in (record["source"], record["target"], *record["context_evidence"]):
+            path = corpus / endpoint["path"]
+            if sha256(path.read_bytes()).hexdigest() != endpoint["version_sha256"]:
+                raise ValueError("CASE_SNAPSHOT_CHANGED")
+            tree = parse_docx(path, endpoint["document_id"])
+            block = next(b for b in tree["source_blocks"] if b["source_ref"] == endpoint["source_ref"])
+            if block["text"][endpoint["start"]:endpoint["end"]] != endpoint["quote"]:
+                raise ValueError("CASE_SOURCE_QUOTE_MISMATCH")
     change = fixture["change"]
     if change.get("target_number") != positive["source"]["number"]:
         raise ValueError("Số hiệu văn bản được sửa trong RG-06 không khớp với nguồn của cạnh.")
+    if change["target_version_sha256"] != positive["source"]["version_sha256"]:
+        raise ValueError("CHANGE_FIXTURE_SNAPSHOT_MISMATCH")
     change = {**change, "target_id": positive["source_id"]}
     impact = verify_change(positive, change)
     return [
@@ -104,6 +138,7 @@ def validate_cases(decisions, case_sources, corpus):
 
 
 def run(corpus, catalog_path, output, case_sources=None):
+    corpus = corpus.resolve()
     if not corpus.is_dir():
         raise ValueError(f"Không tìm thấy thư mục DOCX: {corpus}")
     paths = sorted(
@@ -112,7 +147,19 @@ def run(corpus, catalog_path, output, case_sources=None):
     )
     if not paths:
         raise ValueError(f"Không tìm thấy tệp DOCX: {corpus}")
-    catalog = read_catalog(catalog_path)
+    catalog, ambiguous_numbers = read_catalog(catalog_path, corpus)
+    fixture = json.loads(case_sources.read_text(encoding="utf-8")) if case_sources else None
+    expected = {}
+    if fixture:
+        for entry in fixture["documents"]:
+            path = (corpus / entry["path"]).resolve()
+            rows = catalog.get(path, [])
+            if (len(rows) != 1 or rows[0]["id"] != entry["id"]
+                    or normalized_number(rows[0]["so_ky_hieu"]) != entry["number"]
+                    or sha256(path.read_bytes()).hexdigest() != entry["sha256"]):
+                raise ValueError(f"CASE_SOURCE_ID_OR_SNAPSHOT_MISMATCH: {entry['path']}")
+            expected[path] = entry
+        paths = sorted(expected)
     output.mkdir(parents=True, exist_ok=False)
     statuses, field_counts = Counter(), Counter()
     nodes, role_docs = [], []
@@ -121,7 +168,9 @@ def run(corpus, catalog_path, output, case_sources=None):
     with (output / "attributes.jsonl").open("w", encoding="utf-8") as stream:
         for path in paths:
             relative = normalize("NFC", path.relative_to(corpus).as_posix())
-            node, attrs = scan(path, relative, catalog.get(normalize("NFC", path.name), []))
+            node, attrs = scan(path, relative, catalog.get(path.resolve(), []))
+            if node["number"] in ambiguous_numbers:
+                node["identity_review"] = "AMBIGUOUS_CATALOG_IDENTITY"
             nodes.append(node)
             snapshot.update(json.dumps([relative, node["version_sha256"]]).encode())
             statuses[node["status"]] += 1
@@ -167,7 +216,7 @@ def run(corpus, catalog_path, output, case_sources=None):
     write_json(output / "nodes.json", nodes)
     write_json(output / "relations.json", {**output_metadata, "edges": edges, "other_decisions": other})
     write_json(output / "statistics.json", stats)
-    cases = validate_cases(decisions, case_sources, corpus) if case_sources else []
+    cases = validate_cases(decisions, fixture, corpus) if fixture else []
     if cases:
         write_json(output / "cases.json", cases)
     return stats, cases

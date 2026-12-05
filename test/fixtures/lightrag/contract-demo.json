@@ -142,7 +142,7 @@
   "registry": [
     {
       "comparison_id": "lightrag-synthetic-demo",
-      "file_source": "hci_2a6d1caff57b3afe292e50b049a55b3a5322b1faae31ac6522f281ff4893673c.txt",
+      "file_source": "HCI_2a6d1caff57b3afe292e50b049a55b3a5322b1faae31ac6522f281ff4893673c.txt",
       "document_id": "v1",
       "role": "BASE",
       "version": "fixture-version-1",
@@ -152,7 +152,7 @@
     },
     {
       "comparison_id": "lightrag-synthetic-demo",
-      "file_source": "hci_5ce254b748af3a9ad4212fce4d457fa1a969ab2d50c94c9f7bd09e4dcd2fef65.txt",
+      "file_source": "HCI_5ce254b748af3a9ad4212fce4d457fa1a969ab2d50c94c9f7bd09e4dcd2fef65.txt",
       "document_id": "s",
       "role": "AMENDMENT",
       "version": "fixture-version-1",
@@ -162,7 +162,7 @@
     },
     {
       "comparison_id": "lightrag-synthetic-demo",
-      "file_source": "hci_105c032538951159ceb6369e962fc6a9cc03ef4aaddca31d41042c2df41a997e.txt",
+      "file_source": "HCI_105c032538951159ceb6369e962fc6a9cc03ef4aaddca31d41042c2df41a997e.txt",
       "document_id": "ref_1",
       "role": "REFERENCE",
       "version": "fixture-version-1",
@@ -172,7 +172,7 @@
     },
     {
       "comparison_id": "lightrag-synthetic-demo",
-      "file_source": "hci_bf0d0538defe02de939874fd93a670f28b1cb69d8d6c0a1eba479d9b1b82def5.txt",
+      "file_source": "HCI_bf0d0538defe02de939874fd93a670f28b1cb69d8d6c0a1eba479d9b1b82def5.txt",
       "document_id": "ref_2",
       "role": "REFERENCE",
       "version": "fixture-version-2",
@@ -193,7 +193,7 @@
         "version": "fixture-version-1"
       },
       {
-        "id": "hci_2a6d1caff57b3afe292e50b049a55b3a5322b1faae31ac6522f281ff4893673c.txt",
+        "id": "HCI_2a6d1caff57b3afe292e50b049a55b3a5322b1faae31ac6522f281ff4893673c.txt",
         "type": "SourceBlock",
         "document_id": "v1",
         "source_refs": [
@@ -210,7 +210,7 @@
         "version": "fixture-version-1"
       },
       {
-        "id": "hci_5ce254b748af3a9ad4212fce4d457fa1a969ab2d50c94c9f7bd09e4dcd2fef65.txt",
+        "id": "HCI_5ce254b748af3a9ad4212fce4d457fa1a969ab2d50c94c9f7bd09e4dcd2fef65.txt",
         "type": "SourceBlock",
         "document_id": "s",
         "source_refs": [
@@ -227,7 +227,7 @@
         "version": "fixture-version-1"
       },
       {
-        "id": "hci_105c032538951159ceb6369e962fc6a9cc03ef4aaddca31d41042c2df41a997e.txt",
+        "id": "HCI_105c032538951159ceb6369e962fc6a9cc03ef4aaddca31d41042c2df41a997e.txt",
         "type": "SourceBlock",
         "document_id": "ref_1",
         "source_refs": [
@@ -244,7 +244,7 @@
         "version": "fixture-version-2"
       },
       {
-        "id": "hci_bf0d0538defe02de939874fd93a670f28b1cb69d8d6c0a1eba479d9b1b82def5.txt",
+        "id": "HCI_bf0d0538defe02de939874fd93a670f28b1cb69d8d6c0a1eba479d9b1b82def5.txt",
         "type": "SourceBlock",
         "document_id": "ref_2",
         "source_refs": [
@@ -256,28 +256,28 @@
     "edges": [
       {
         "source": "document_c0a756ca6748bf459053466ebacc2002dd367bbbdba994a7a8ef329a6fd4bf9d",
-        "target": "hci_2a6d1caff57b3afe292e50b049a55b3a5322b1faae31ac6522f281ff4893673c.txt",
+        "target": "HCI_2a6d1caff57b3afe292e50b049a55b3a5322b1faae31ac6522f281ff4893673c.txt",
         "type": "HAS_SOURCE_BLOCK",
         "basis": "PROJECT_SOURCE",
         "inferred": false
       },
       {
         "source": "document_cc773b5f440edc6c3f0a663edc9ef4f97bf1a40ba72d343ac4ce725f63142906",
-        "target": "hci_5ce254b748af3a9ad4212fce4d457fa1a969ab2d50c94c9f7bd09e4dcd2fef65.txt",
+        "target": "HCI_5ce254b748af3a9ad4212fce4d457fa1a969ab2d50c94c9f7bd09e4dcd2fef65.txt",
         "type": "HAS_SOURCE_BLOCK",
         "basis": "PROJECT_SOURCE",
         "inferred": false
       },
       {
         "source": "document_c40d8b626e1d43df782ea2de6e0824915f0adedf908c6e89eae07584c3fad88c",
-        "target": "hci_105c032538951159ceb6369e962fc6a9cc03ef4aaddca31d41042c2df41a997e.txt",
+        "target": "HCI_105c032538951159ceb6369e962fc6a9cc03ef4aaddca31d41042c2df41a997e.txt",
         "type": "HAS_SOURCE_BLOCK",
         "basis": "PROJECT_SOURCE",
         "inferred": false
       },
       {
         "source": "document_fe6224f6214c4a1876aafd0d1abfa7d0e6f014dd046503e96926c558cb5ef198",
-        "target": "hci_bf0d0538defe02de939874fd93a670f28b1cb69d8d6c0a1eba479d9b1b82def5.txt",
+        "target": "HCI_bf0d0538defe02de939874fd93a670f28b1cb69d8d6c0a1eba479d9b1b82def5.txt",
         "type": "HAS_SOURCE_BLOCK",
         "basis": "PROJECT_SOURCE",
         "inferred": false
@@ -364,25 +364,25 @@
     "raw_retrieval": {
       "chunks": [
         {
-          "file_path": "hci_2a6d1caff57b3afe292e50b049a55b3a5322b1faae31ac6522f281ff4893673c.txt",
+          "file_path": "HCI_2a6d1caff57b3afe292e50b049a55b3a5322b1faae31ac6522f281ff4893673c.txt",
           "content": "HCI_SOURCE {\"comparison\": \"lightrag-synthetic-demo\", \"document_id\": \"v1\", \"role\": \"BASE\", \"version\": \"fixture-version-1\", \"source_ref\": \"block:1\"}\nDoanh nghiệp phải nộp báo cáo trong 30 ngày.",
           "chunk_id": "chunk-0",
           "reference_id": "0"
         },
         {
-          "file_path": "hci_5ce254b748af3a9ad4212fce4d457fa1a969ab2d50c94c9f7bd09e4dcd2fef65.txt",
+          "file_path": "HCI_5ce254b748af3a9ad4212fce4d457fa1a969ab2d50c94c9f7bd09e4dcd2fef65.txt",
           "content": "HCI_SOURCE {\"comparison\": \"lightrag-synthetic-demo\", \"document_id\": \"s\", \"role\": \"AMENDMENT\", \"version\": \"fixture-version-1\", \"source_ref\": \"block:1\"}\nThay cụm từ “30 ngày” bằng cụm từ “15 ngày” tại Điều 1.",
           "chunk_id": "chunk-1",
           "reference_id": "1"
         },
         {
-          "file_path": "hci_105c032538951159ceb6369e962fc6a9cc03ef4aaddca31d41042c2df41a997e.txt",
+          "file_path": "HCI_105c032538951159ceb6369e962fc6a9cc03ef4aaddca31d41042c2df41a997e.txt",
           "content": "HCI_SOURCE {\"comparison\": \"lightrag-synthetic-demo\", \"document_id\": \"ref_1\", \"role\": \"REFERENCE\", \"version\": \"fixture-version-1\", \"source_ref\": \"block:1\"}\nĐịnh nghĩa báo cáo dùng trong ví dụ giả định.",
           "chunk_id": "chunk-2",
           "reference_id": "2"
         },
         {
-          "file_path": "hci_bf0d0538defe02de939874fd93a670f28b1cb69d8d6c0a1eba479d9b1b82def5.txt",
+          "file_path": "HCI_bf0d0538defe02de939874fd93a670f28b1cb69d8d6c0a1eba479d9b1b82def5.txt",
           "content": "HCI_SOURCE {\"comparison\": \"lightrag-synthetic-demo\", \"document_id\": \"ref_2\", \"role\": \"REFERENCE\", \"version\": \"fixture-version-2\", \"source_ref\": \"block:1\"}\nĐịnh nghĩa báo cáo dùng trong ví dụ giả định.",
           "chunk_id": "chunk-3",
           "reference_id": "3"

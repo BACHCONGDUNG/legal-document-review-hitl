@@ -4,9 +4,9 @@
 
 **Cập nhật web chung:** xem [shared-web-demo.md](shared-web-demo.md). CLI bên dưới vẫn dành cho một lượt kiểm chứng độc lập; web chung có lifecycle riêng cho corpus metadata và từng comparison. Không dùng CLI cleanup để dọn kho chung.
 
-Xem [README triển khai LightRAG](../deploy/lightrag/README.md) để chuẩn bị môi trường HCI.
+Bản làm việc `ducanh/context-integration`, nền main `161e601` sau PR #11. Phần CLI đã push ở d103c46; phần web chung và cập nhật main được mô tả tại [shared-web-demo.md](shared-web-demo.md). Không nhập code Explorer chưa commit từ nhánh riêng và không thay API/schema/validator cũ. Tài liệu này hướng dẫn điểm nối Context, không phải bảng giao việc.
 
-Đã có bộ nhận dữ liệu ca nguồn, runner Context và CLI chạy một LightRAG Server thật qua HTTP trong container riêng. Runner dùng client HTTP, registry nguồn, chunk builder và bước truy xuất Context trong backend HCI. Không làm thay Parser, tìm V1, dựng trước/sau, Semantic hoặc Scorer. CLI chỉ chạy sau khi đã có AmendmentItem và V1 được giải quyết; không phải endpoint chỉ S.
+Đã có bộ nhận dữ liệu ca nguồn, runner Context và CLI chạy một LightRAG Server thật qua HTTP trong container riêng. Tái sử dụng client, registry, chunk builder và điểm ghép query từ PR #7. Không làm thay Parser, tìm V1, dựng trước/sau, Semantic hoặc Scorer. CLI chỉ chạy sau khi đã có AmendmentItem và V1 được giải quyết; không phải endpoint chỉ S.
 
 ## Đầu vào và đầu ra
 
@@ -23,7 +23,7 @@ Xem [README triển khai LightRAG](../deploy/lightrag/README.md) để chuẩn b
 | amendment | AmendmentItem có trước/sau đủ căn cứ; trước có bằng chứng V1; QUOTED phải có nguyên văn S. Không tự dựng khi thiếu V1 |
 | candidate_query | Tùy chọn, truy xuất ứng viên B; không xác nhận tác động |
 
-Hai dataset được chấp nhận là th1nhng0/vietnamese-legal-documents (chính) và vohuutridung/vietnamese-legal-documents (bổ sung). Chưa tự tải hoặc trộn dataset. Dũng bàn giao nguồn/phiên bản đã xác minh, cùng adapter nội dung HTML/Markdown sang blocks; không giả DOCX để qua kiểm tra. Kiểu file/source locator từ dataset phải được review với hợp đồng nguồn hiện có trước khi nối toàn Pipeline.
+Hai dataset được chấp nhận là th1nhng0/vietnamese-legal-documents (chính) và vohuutridung/vietnamese-legal-documents (bổ sung). Chưa tự tải hoặc trộn dataset. Thọ cần bàn giao nguồn/phiên bản đã xác minh, cùng adapter nội dung HTML/Markdown sang blocks; không giả DOCX để qua kiểm tra. Kiểu file/source locator từ dataset phải được review với hợp đồng nguồn hiện có trước khi nối toàn Pipeline.
 
 `ContextCase.from_dict()` kiểm tra ID/phiên bản, digest nguyên văn, vai trò, vị trí và bằng chứng. `content_digest(document)` tính SHA-256 trên JSON canonical của blocks (UTF-8, sort_keys, separators không khoảng trắng). Nhãn version là căn cước bên giao cung cấp; code không tự xác minh hiệu lực pháp lý.
 
@@ -45,26 +45,6 @@ python -m backend.context_cli --mode contract --input test/fixtures/context_case
 ```
 
 Contract mode dùng HTTP double có nhãn, không phải LightRAG. Real mode không tự fallback sang double.
-
-## Nạp toàn bộ thư mục DOCX theo batch
-
-`python -m backend.corpus_cli --root <thu-muc-docx>` là luồng riêng cho corpus, không thay CLI kiểm thử một ContextCase ở trên. Lệnh duyệt DOCX đệ quy, tạo snapshot từ đường dẫn tương đối và SHA-256, phân tích `source_blocks`, ghép các block liền kề trong giới hạn cấu hình, rồi index theo batch. Mỗi file giữ `document_id` ổn định, version theo digest và vị trí `block:N`; parser/chunk error được lưu riêng theo file.
-
-Manifest và client ledger ở `runtime/lightrag/corpus-jobs/`. Chạy lại với cùng root, snapshot, workspace và batch size sẽ bỏ qua file đã index và tiếp tục batch chưa hoàn tất. Nếu mất xác nhận POST, ledger dừng với trạng thái chưa rõ để tránh gửi lặp. Chỉ dùng workspace/volume riêng, bền vững của Compose; không gọi cleanup của CLI Context hoặc xóa volume của corpus.
-
-```powershell
-$env:HCI_LIGHTRAG_URL = 'http://127.0.0.1:9622'
-$env:HCI_LIGHTRAG_WORKSPACE = 'hci_civil_corpus'
-$env:HCI_LIGHTRAG_API_KEY = '<cùng khóa server trong deploy/lightrag/.env>'
-$env:HCI_LIGHTRAG_MAX_CHUNKS = '100'
-python -m backend.corpus_cli --root data/legal-dataset-study/data/lightrag `
-  --batch-size 100 --budget 86400 `
-  --query 'Tìm quy định về nghĩa vụ lưu hồ sơ'
-```
-
-Mặc định lệnh ghi manifest, báo cáo lượt chạy và batch ledger dưới `runtime/lightrag/corpus-jobs/<workspace>`. `WORKSPACE`/`LIGHTRAG_API_KEY` trong file server `.env` phải khớp `HCI_LIGHTRAG_WORKSPACE`/`HCI_LIGHTRAG_API_KEY` của CLI. Nạp corpus gửi văn bản tới provider/model đã chọn và có thể dùng quota hoặc phát sinh phí. Báo cáo ghi code commit, snapshot, upstream commit, số file theo trạng thái, số source segment, query, số văn bản/batch khác nhau trong kết quả và trích dẫn đã đối chiếu lại với DOCX. Provider/model label có thể ghi bằng `HCI_LIGHTRAG_PROVIDER_LABEL` và `HCI_LIGHTRAG_MODEL_LABEL`; không ghi credential.
-
-Chế độ mock chỉ kiểm tra hợp đồng, khả năng resume và source mapping. Nó không chứng minh throughput, mức bao phủ hay chất lượng retrieval của provider thật. Nghiệm thu vẫn cần chạy trên kho thật và review danh sách nguồn/kết quả.
 
 ## Chạy LightRAG thật
 
@@ -96,15 +76,63 @@ Khi ghép runner, bên Pipeline quản lý một client/registry trong phạm vi
 - Storage/ledger demo giữ ở runtime/lightrag để audit, được Git bỏ qua. Không coi giữ storage này là đã có kho dùng chung bền vững. Không tự dùng lại endpoint/ledger cũ.
 - Khóa chỉ được ghi vào file env tạm cho Docker rồi xóa file đó; Docker vẫn giữ environment của container tới khi container được xóa. Không xuất key ra report/log của ứng dụng.
 
+## Bằng chứng chạy thật ngày 22/11/2026
+
+[Báo cáo lưu](../data/demo-results/context-handoff-synthetic-live.json) là REAL_LIGHTRAG_HTTP trên dữ liệu SYNTHETIC; không phải mock và không phải ca pháp luật thật.
+
+| Nội dung | Quan sát |
+| --- | --- |
+| Upstream | v1.5.7, commit 28ff1b05f2ac3f3e6fa14dd2cd33656579bd0c9c; image ID ghi trong report |
+| Provider local | Native Gemini, model và embedding thực tế ghi trong report; chưa chọn thay nhóm |
+| Nguồn | Ba tài liệu giả định V1, S, B; cùng filename để kiểm chứng định danh độc lập |
+| Index | Khoảng 11,7 giây ở lượt thành công |
+| Query ngữ cảnh | Khoảng 2,0 giây; 3 bằng chứng có mapping nguồn, không có issue |
+| Query ứng viên B | Có ref_1 trong kết quả, đồng thời có V1/S; không tính tất cả kết quả là B chịu tác động |
+| KG thực tế | 5 node, 3 cạnh. Audit phát hiện node nhãn Điều 1 gắn nguồn ở nhiều tài liệu; ghi là khả năng gộp, không dùng node đó làm căn cước điều khoản |
+| Cleanup | Không có issue; container dành riêng được dừng/xóa. Chưa kiểm chứng hai server thật đồng thời trong đợt này |
+| Lượt đầu | Context thành công nhưng query B gặp lỗi dịch vụ HTTP; report có ghi nhận lượt lỗi. Lượt sau chạy lại thành công sau bổ sung retry query giới hạn |
+
+Graph nguồn của dự án giữ định danh document/role/version riêng. KG upstream có thể gộp tên giống nhau hoặc trích sai loại entity; audit KHÔNG sửa hoặc xác nhận các quan hệ pháp lý. Graph_source_audit trong artifact được tính từ raw graph đã lưu, không phải một lượt gọi provider mới.
+
+Bật/tắt retrieval trên cùng nguồn được lưu trong disabled/enabled: bản tắt không có evidence bổ sung; bản bật có evidence đã kiểm tra. Có thời gian và tùy chọn lặp, chưa đo độ chính xác pháp lý, chưa có gold hoặc ngưỡng nghiệm thu. Không lấy ba bằng chứng/ca giả định làm kết luận về chất lượng RAG trên dataset dân sự.
+
 ## Đề xuất báo cáo cấp S cần review
 
 [Fixture đề xuất](../test/fixtures/context_cases/analysis_report_draft.json) có nhãn DRAFT, không được API nhập hoặc trả như hợp đồng chính thức. Bao analysis_id, corpus_snapshot_id/coverage, targets, unresolved_amendments, indirect_impacts và trạng thái/lỗi theo SRS §1.8. Mỗi target giữ ComparisonReport hiện có và source_bindings từ ID cục bộ về nguồn/phiên bản thật. Báo cáo cục bộ qua validator hiện có; lớp bao chưa có validator chính thức.
 
-Dũng, Đức Anh và Tùng Dương cần chốt kiểu dữ liệu đầy đủ, bằng chứng khi thiếu V1, mapping xuyên đích, trạng thái và định nghĩa kết quả hữu ích trước khi nối API/UI. Không thêm trường hoặc sửa nghĩa contract cũ trong đợt này.
+Dũng/Đức Anh/Tuấn Anh cần chốt kiểu dữ liệu đầy đủ, bằng chứng khi thiếu V1, mapping xuyên đích, trạng thái và định nghĩa kết quả hữu ích trước khi nối API/UI. Không thêm trường hoặc sửa nghĩa contract cũ trong đợt này.
 
 ## Phần còn chờ
 
-- Chọn ca S–V1–B có đáp án và căn cứ xác minh phiên bản từ kho DOCX. Dũng phụ trách dữ liệu, Đức Anh kiểm tra điểm nối Context.
-- Nam kiểm tra cách dùng bằng chứng trong Semantic Diff và Scorer. Tùng Dương dùng kết quả đã đối chiếu để trình bày nguồn trên UI.
-- Nạp toàn bộ kho DOCX bằng `backend.corpus_cli`, chạy retrieval trên các batch thật, ghi báo cáo kết quả và giới hạn; kiểm tra phải chạy qua Docker với provider được cấu hình.
-- Dũng review nguồn/kết quả và truy vấn mẫu trước khi coi dữ liệu corpus là phù hợp cho phân tích nghiệp vụ.
+- Tại ngày 23/11, PR #12 của Thọ ở eb13550 mới bổ sung báo cáo tiến độ, chưa có bộ nguồn/adapter/AmendmentItem dân sự bàn giao. Main đã có khảo sát metadata/HTML của Dũng qua PR #14; đây chưa phải kho chuẩn hóa hoặc ca S–V1–B đã duyệt. Cần chạy lại CLI sau khi có đầu ra thật, không coi dữ liệu khảo sát là đã nối xong Context.
+- Chưa có ca dân sự thật lấy từ hai dataset trong lần kiểm chứng này; bộ ca/gold và căn cứ chọn phiên bản cần Thọ và Dũng bàn giao/review.
+- Chưa triển khai Semantic/Scorer hay kết luận tác động B thay Ngọc Anh. Chưa nối API/UI chỉ S thay Dũng/Tuấn Anh.
+- Chưa chốt báo cáo cấp S với Dũng, chưa có môi trường kho bền vững dùng chung, chưa sửa hiện tượng gộp entity của upstream.
+
+## Kiểm thử local của đợt bàn giao
+
+| Nhóm | Kết quả |
+| --- | --- |
+| Parser/Adapter | 10 đạt |
+| Schema | 49 đạt, 2 expected failures đã biết |
+| Context | 58 đạt, 2 kiểm thử hai chế độ server cũ skipped; 27 ca mới không gọi provider |
+| Demo DOCX/API | 30 đạt |
+| Handoff | 8 đạt |
+
+Tổng 159 ca: 155 đạt, 2 expected failures và 2 skipped. Các nhóm không bị sửa đã chạy cùng lần hồi quy; sau bổ sung chặn registry/client/phiên bản chỉ chạy lại Context, các ca đều đạt. CLI real được chạy độc lập với ca giả định như bảng bằng chứng phía trên; không đổi skipped thành passed hoặc gọi mock là server thật. Không phát hiện key đang cấu hình trong các file sẽ bàn giao; liên kết file tương đối và git diff --check đạt. CI GitHub chưa chạy cho thay đổi chưa commit/push này.
+
+## Rà soát trước push ngày 23/11/2026
+
+Nhánh làm việc còn ở nền 161e601; đã kiểm tra trên bản sao main 90e16cb (sau PR #13) cộng toàn bộ thay đổi Context, không merge/reset nhánh hoặc chạm code Explorer chưa commit. Không phát hiện file thay đổi chồng lấn với main mới. Chưa commit/push trong lượt rà soát.
+
+Đã sửa và thêm hồi quy cho các trường hợp:
+- Lượt query thứ hai lỗi không còn bị che bởi lượt đầu thành công; ghi từng mẫu và tổng hợp issue, retrieval_completed chỉ đúng khi đủ các mẫu yêu cầu đều đã xác minh.
+- Registry thiếu block, khác comparison hoặc khác phiên bản bị chặn trước khi nhập/query.
+- Docker đã nhận lệnh run nhưng mất ACK vẫn được kiểm tra và dọn theo tên cùng ownership label; không xóa container khác. Chạy bằng image ID đã inspect để không phụ thuộc tag thay đổi giữa chừng.
+- Lỗi close client không ngăn dừng container sở hữu; env tạm được tạo riêng, xóa sau lệnh Docker.
+- Graph sai định dạng trả graph_issues riêng, không bị ghi nhầm thành lỗi cleanup. Số lượt/budget sai bị từ chối trước khi khởi động dịch vụ.
+- Manifest đã cập nhật bằng chứng thật ngày 22/11, không còn ghi chưa từng chạy container.
+
+Kiểm thử trên bản sao main mới: Parser/Adapter 10 đạt; Schema 49 đạt và 2 expected failures; Context 67 đạt và 2 skipped; Demo 30 đạt; Handoff 8 đạt. Tổng 168 ca: 164 đạt, 2 expected failures và 2 skipped. CLI contract với hai lượt query trả exit 0, không phải LightRAG thật. Bằng chứng provider thật phía trên vẫn là lần chạy ngày 22/11; không gọi lại Gemini trong lượt rà soát này.
+
+Các khoảng chờ dữ liệu, review contract cấp S và giới hạn KG vẫn giữ nguyên; kiểm thử không biến chúng thành chức năng đã hoàn tất.

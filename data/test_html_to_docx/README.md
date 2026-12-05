@@ -90,7 +90,3 @@ Không tải CSS/ảnh bên ngoài, không OCR, không đảm bảo khôi phục
 ## Dũng kiểm tra thủ công
 
 Mở `input.html` và `converted.docx` cạnh nhau; kiểm tra tiêu đề, thứ tự đoạn, số tiền/tỷ lệ, nhãn Điều/Khoản/Điểm và khối trích dẫn. Với case_03, khối đầu/khối ký không được giãn thành nhiều dòng trống. Ghi lại ca, trang/đoạn và lỗi thấy được để sửa tiếp.
-
-
-## Kiểm chứng trên HCI
-Các file converted.docx và converted.report.json được tạo lại từ input.html trên HCI. Đường dẫn trong report dùng đường dẫn tương đối từ repo root. Hash trong report kiểm chứng đúng file đầu vào và đầu ra tương ứng.

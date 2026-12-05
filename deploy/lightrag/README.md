@@ -54,7 +54,7 @@ Giữ Compose workspace và volume để dữ liệu đã index còn sau khi kh�
 
 ```powershell
 $env:HCI_LIGHTRAG_URL = 'http://127.0.0.1:9622'
-$env:HCI_LIGHTRAG_WORKSPACE = 'hci_civil_corpus'
+$env:HCI_LIGHTRAG_WORKSPACE = 'HCI_civil_corpus'
 $env:HCI_LIGHTRAG_API_KEY = '<cùng khóa server trong deploy/lightrag/.env>'
 $env:HCI_LIGHTRAG_MAX_CHUNKS = '100'
 $env:HCI_LIGHTRAG_PROVIDER_LABEL = 'OpenAI'
