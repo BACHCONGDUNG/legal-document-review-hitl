@@ -1,0 +1,3556 @@
+[
+  {
+    "group": "NO_PARSED_ARTICLES",
+    "path": "01_1998_TT-NHNN17-7884.docx",
+    "document_id": "dataset:7884",
+    "snapshot": "448707ef19e0f5acd1f6192327307052aaa1883e9dd5b54e3fa020c7fddb8e75",
+    "parser_status": "FAILED",
+    "warnings": [
+      {
+        "code": "STRAIGHT_QUOTE",
+        "message": "Dòng bắt đầu bằng ngoặc kép thẳng; giữ nội dung, không tách nhãn bên trong dòng này.",
+        "source_refs": [
+          "block:5"
+        ]
+      },
+      {
+        "code": "STRAIGHT_QUOTE",
+        "message": "Dòng bắt đầu bằng ngoặc kép thẳng; giữ nội dung, không tách nhãn bên trong dòng này.",
+        "source_refs": [
+          "block:7"
+        ]
+      },
+      {
+        "code": "NO_ARTICLES",
+        "message": "Không tìm thấy Điều dạng 'Điều N.' trong thân chính.",
+        "source_refs": []
+      }
+    ],
+    "source_characters": 1554,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "actor",
+        "source_ref": "block:3",
+        "block_kind": "PARAGRAPH",
+        "value": "Hợp tác xã",
+        "start": 232,
+        "end": 242,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:4",
+        "block_kind": "PARAGRAPH",
+        "value": "Hợp tác xã",
+        "start": 144,
+        "end": 154,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:7",
+        "block_kind": "PARAGRAPH",
+        "value": "Hợp tác xã",
+        "start": 195,
+        "end": 205,
+        "status": "FOUND"
+      },
+      {
+        "field": "modality",
+        "source_ref": "block:7",
+        "block_kind": "PARAGRAPH",
+        "value": "phải",
+        "start": 150,
+        "end": 154,
+        "status": "FOUND"
+      },
+      {
+        "field": "right_or_duty",
+        "source_ref": "block:7",
+        "block_kind": "PARAGRAPH",
+        "value": "phải tiến hành chuyển đổi, đăng ký theo Luật Hợp tác xã",
+        "start": 150,
+        "end": 205,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "STRUCTURE_UNSUPPORTED",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_PARSED_ARTICLES",
+    "path": "01_2000_CT-UB-29554.docx",
+    "document_id": "dataset:29554",
+    "snapshot": "c6a41472ed147fb206da18d14e19b74755ae85aacc772bf0695b301f0faaa7bf",
+    "parser_status": "FAILED",
+    "warnings": [
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:7"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:8"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:10"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:11"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:12"
+        ]
+      },
+      {
+        "code": "NO_ARTICLES",
+        "message": "Không tìm thấy Điều dạng 'Điều N.' trong thân chính.",
+        "source_refs": []
+      }
+    ],
+    "source_characters": 4563,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "territory",
+        "source_ref": "block:3",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Lào Cai",
+        "start": 21,
+        "end": 46,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:5",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Lào Cai đã góp  phần đáng kể vào sự nghiệp phát triển kinh tế - xã hội của tỉnh",
+        "start": 122,
+        "end": 219,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:7",
+        "block_kind": "PARAGRAPH",
+        "value": "tổ chức, cá nhân",
+        "start": 30,
+        "end": 46,
+        "status": "FOUND"
+      },
+      {
+        "field": "modality",
+        "source_ref": "block:7",
+        "block_kind": "PARAGRAPH",
+        "value": "phải",
+        "start": 254,
+        "end": 258,
+        "status": "FOUND"
+      },
+      {
+        "field": "right_or_duty",
+        "source_ref": "block:7",
+        "block_kind": "PARAGRAPH",
+        "value": "phải gửi một khoản tiền tại một tổ chức tín dụng đóng trên địa bàn tỉnh Lào Cai (gọi là ký quỹ) để đảm bảo thực hiện nghĩa vụ phục hồi môi trường do hoạt động khai thác của mình gây ra (kể cả các đối tượng đã được cấp giấy phép khai thác trước ngày 01/01/2000 mà giấy phép đó vẫn còn thời hạn)",
+        "start": 254,
+        "end": 547,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "STRUCTURE_UNSUPPORTED",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_PARSED_ARTICLES",
+    "path": "01_2001_CT-TTG-23561.docx",
+    "document_id": "dataset:23561",
+    "snapshot": "8adf7b07adf14d1a612e9d345d9843902bfc5fadc30e29d8465dd50d4cd181b3",
+    "parser_status": "FAILED",
+    "warnings": [
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:8"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:10"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:15"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:17"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:18"
+        ]
+      },
+      {
+        "code": "NO_ARTICLES",
+        "message": "Không tìm thấy Điều dạng 'Điều N.' trong thân chính.",
+        "source_refs": []
+      }
+    ],
+    "source_characters": 6373,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "temporal_scope",
+        "source_ref": "block:6",
+        "block_kind": "PARAGRAPH",
+        "value": "kể từ ngày 01 tháng 4 năm 2001 để thay thế Nghị định số 31/CP ngày 18 tháng 5 năm 1996 về tổ chức và hoạt động Công chứng nhà nước",
+        "start": 125,
+        "end": 255,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:8",
+        "block_kind": "PARAGRAPH",
+        "value": "ủy ban nhân dân",
+        "start": 56,
+        "end": 71,
+        "status": "FOUND"
+      },
+      {
+        "field": "modality",
+        "source_ref": "block:8",
+        "block_kind": "PARAGRAPH",
+        "value": "phải",
+        "start": 114,
+        "end": 118,
+        "status": "FOUND"
+      },
+      {
+        "field": "right_or_duty",
+        "source_ref": "block:8",
+        "block_kind": "PARAGRAPH",
+        "value": "phải tiến hành việc rà soát các văn bản quy phạm pháp luật hiện hành do Bộ, ngành, địa phương mình ban hành và hoàn thành việc sửa đổi, bổ sung hoặc hủy bỏ các văn bản có liên quan không còn phù hợp với Nghị định mới về công chứng, chứng thực",
+        "start": 114,
+        "end": 356,
+        "status": "FOUND"
+      },
+      {
+        "field": "object",
+        "source_ref": "block:9",
+        "block_kind": "PARAGRAPH",
+        "value": "hồ sơ",
+        "start": 269,
+        "end": 274,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "STRUCTURE_UNSUPPORTED",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_PARSED_ARTICLES",
+    "path": "01_2001_TANDTC-VKSNDTC-BVHTT-80429.docx",
+    "document_id": "dataset:80429",
+    "snapshot": "2382ffca4e6c5c18547e23b97edc7e64c2247e804bd13b05fee772cf4216da2c",
+    "parser_status": "FAILED",
+    "warnings": [
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:6"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:9"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:10"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:13"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:14"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:15"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:16"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:17"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:18"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:20"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:21"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:22"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:26"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:29"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:40"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:43"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:51"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:52"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:53"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:56"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:57"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:58"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:59"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:60"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:61"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:67"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:68"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:71"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:72"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:74"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:75"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:76"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:77"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:78"
+        ]
+      },
+      {
+        "code": "NO_ARTICLES",
+        "message": "Không tìm thấy Điều dạng 'Điều N.' trong thân chính.",
+        "source_refs": []
+      }
+    ],
+    "source_characters": 22901,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "object",
+        "source_ref": "block:2",
+        "block_kind": "PARAGRAPH",
+        "value": "quyền tác giả",
+        "start": 84,
+        "end": 97,
+        "status": "FOUND"
+      },
+      {
+        "field": "object",
+        "source_ref": "block:4",
+        "block_kind": "PARAGRAPH",
+        "value": "quyền tác giả",
+        "start": 113,
+        "end": 126,
+        "status": "FOUND"
+      },
+      {
+        "field": "object",
+        "source_ref": "block:5",
+        "block_kind": "PARAGRAPH",
+        "value": "QUYỀN TÁC GIẢ",
+        "start": 85,
+        "end": 98,
+        "status": "FOUND"
+      },
+      {
+        "field": "object",
+        "source_ref": "block:6",
+        "block_kind": "PARAGRAPH",
+        "value": "quyền tác giả",
+        "start": 32,
+        "end": 45,
+        "status": "FOUND"
+      },
+      {
+        "field": "object",
+        "source_ref": "block:7",
+        "block_kind": "PARAGRAPH",
+        "value": "quyền tác giả",
+        "start": 163,
+        "end": 176,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "STRUCTURE_UNSUPPORTED",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_PARSED_ARTICLES",
+    "path": "01_2001_TTLT-BTP-BCA-TANDTC-VKSNDTC-22714.docx",
+    "document_id": "dataset:22714",
+    "snapshot": "5a12abd9f5c8e52507fd88500c324117e7a75f1071e0e8630061b946248b5e36",
+    "parser_status": "FAILED",
+    "warnings": [
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:7"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:10"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:11"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:13"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:17"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:18"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:19"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:20"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:23"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:26"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:28"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:30"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:35"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:36"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:37"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:40"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:47"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:48"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:49"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:50"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:54"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:57"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:59"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:61"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:62"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:63"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:64"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:65"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:66"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:68"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:70"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:71"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:72"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:73"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:77"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:78"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:79"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:81"
+        ]
+      },
+      {
+        "code": "NO_ARTICLES",
+        "message": "Không tìm thấy Điều dạng 'Điều N.' trong thân chính.",
+        "source_refs": []
+      }
+    ],
+    "source_characters": 17715,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "actor",
+        "source_ref": "block:6",
+        "block_kind": "PARAGRAPH",
+        "value": "Tòa án nhân dân",
+        "start": 185,
+        "end": 200,
+        "status": "FOUND"
+      },
+      {
+        "field": "condition",
+        "source_ref": "block:9",
+        "block_kind": "PARAGRAPH",
+        "value": "nếu trước đó người nào đã bị xử phạt hành chính về một trong những hành vi được liệt kê trong một điều luật nói trên, nhưng chưa hết thời hạn để được coi là chưa bị xử phạt hành chính theo quy định của pháp luật về xử lý vi phạm hành chính mà lại:",
+        "start": 67,
+        "end": 314,
+        "status": "FOUND"
+      },
+      {
+        "field": "condition",
+        "source_ref": "block:12",
+        "block_kind": "PARAGRAPH",
+        "value": "nếu quá một năm, kể từ ngày thi hành xong quyết định xử phạt hoặc từ ngày hết thời hiệu thi hành quyết định xử phạt mà không tái phạm,",
+        "start": 243,
+        "end": 377,
+        "status": "FOUND"
+      },
+      {
+        "field": "temporal_scope",
+        "source_ref": "block:12",
+        "block_kind": "PARAGRAPH",
+        "value": "kể từ ngày thi hành xong quyết định xử phạt hoặc từ ngày hết thời hiệu thi hành quyết định xử phạt mà không tái phạm",
+        "start": 260,
+        "end": 376,
+        "status": "FOUND"
+      },
+      {
+        "field": "modality",
+        "source_ref": "block:14",
+        "block_kind": "PARAGRAPH",
+        "value": "phải",
+        "start": 97,
+        "end": 101,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "STRUCTURE_UNSUPPORTED",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_PARSED_ARTICLES",
+    "path": "01_2001_TTLT-TANDTC-VKSNDTC-BTP-27879.docx",
+    "document_id": "dataset:27879",
+    "snapshot": "8699a9b08aff70216213157a5564569edb84ce8b7aaf612685a8d8a18d49c8e9",
+    "parser_status": "FAILED",
+    "warnings": [
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:7"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:8"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:19"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:20"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:27"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:28"
+        ]
+      },
+      {
+        "code": "NO_ARTICLES",
+        "message": "Không tìm thấy Điều dạng 'Điều N.' trong thân chính.",
+        "source_refs": []
+      }
+    ],
+    "source_characters": 9068,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "condition",
+        "source_ref": "block:7",
+        "block_kind": "PARAGRAPH",
+        "value": "trong trường hợp quan hệ vợ chồng được xác lập trước ngày 03/01/1987 (ngày Luật Hôn nhân và gia đình năm 1986 có hiệu lực) mà chưa đăng ký kết hôn, nếu một bên hoặc cả hai bên có yêu cầu ly hôn,",
+        "start": 67,
+        "end": 261,
+        "status": "FOUND"
+      },
+      {
+        "field": "temporal_scope",
+        "source_ref": "block:7",
+        "block_kind": "PARAGRAPH",
+        "value": "kể từ ngày xác lập (ngày họ bắt đầu chung sống với nhau như vợ chồng)",
+        "start": 559,
+        "end": 628,
+        "status": "FOUND"
+      },
+      {
+        "field": "modality",
+        "source_ref": "block:8",
+        "block_kind": "PARAGRAPH",
+        "value": "có nghĩa vụ",
+        "start": 338,
+        "end": 349,
+        "status": "FOUND"
+      },
+      {
+        "field": "right_or_duty",
+        "source_ref": "block:8",
+        "block_kind": "PARAGRAPH",
+        "value": "có nghĩa vụ đăng ký kết hôn kể từ ngày 01/01/2001 cho đến ngày 01/01/2003",
+        "start": 338,
+        "end": 411,
+        "status": "FOUND"
+      },
+      {
+        "field": "condition",
+        "source_ref": "block:8",
+        "block_kind": "PARAGRAPH",
+        "value": "trường hợp nam và nữ chung sống với nhau như vợ chồng từ ngày 03/01/1987 trở đi đến trước ngày 01/01/2001 (ngày Luật Hôn nhân và gia đình năm 2000 có hiệu lực) mà có đủ điều kiện kết hôn, nhưng chưa đăng ký kết hôn và đang chung sống với nhau như vợ chồng,",
+        "start": 11,
+        "end": 267,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "STRUCTURE_UNSUPPORTED",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_PARSED_ARTICLES",
+    "path": "01_2002_CT-UB-71613.docx",
+    "document_id": "file:01_2002_CT-UB-71613.docx",
+    "snapshot": "3f285c140b191116d90192c50e8a5af9297b6d7eb76717e2239b169c1314e8d0",
+    "parser_status": "FAILED",
+    "warnings": [
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:9"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:10"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:11"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:12"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:13"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:14"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:16"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:17"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:18"
+        ]
+      },
+      {
+        "code": "NO_ARTICLES",
+        "message": "Không tìm thấy Điều dạng 'Điều N.' trong thân chính.",
+        "source_refs": []
+      }
+    ],
+    "source_characters": 6773,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "actor",
+        "source_ref": "block:1",
+        "block_kind": "TABLE",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:2",
+        "block_kind": "PARAGRAPH",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 12,
+        "end": 27,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:5",
+        "block_kind": "PARAGRAPH",
+        "value": "cơ quan thi hành án dân sự",
+        "start": 190,
+        "end": 216,
+        "status": "FOUND"
+      },
+      {
+        "field": "modality",
+        "source_ref": "block:5",
+        "block_kind": "PARAGRAPH",
+        "value": "phải",
+        "start": 409,
+        "end": 413,
+        "status": "FOUND"
+      },
+      {
+        "field": "right_or_duty",
+        "source_ref": "block:5",
+        "block_kind": "PARAGRAPH",
+        "value": "phải thi hành án",
+        "start": 409,
+        "end": 425,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "STRUCTURE_UNSUPPORTED",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_PARSED_ARTICLES",
+    "path": "01_2002_TT-BTP-22588.docx",
+    "document_id": "dataset:22588",
+    "snapshot": "f97189e24a0b20c498a36d132d4f9ce05833e9949b3cc23c7b696b8f57de38ea",
+    "parser_status": "FAILED",
+    "warnings": [
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:10"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:15"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:35"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:39"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:41"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:42"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:43"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:44"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:45"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:46"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:47"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:48"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:49"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:50"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:54"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:56"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:57"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:58"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:85"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:90"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:95"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:99"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:105"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:106"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:107"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:110"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:114"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:115"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:116"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:117"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:121"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:125"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:126"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:128"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:159"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:161"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:164"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:167"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:173"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:174"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:175"
+        ]
+      },
+      {
+        "code": "NO_ARTICLES",
+        "message": "Không tìm thấy Điều dạng 'Điều N.' trong thân chính.",
+        "source_refs": []
+      }
+    ],
+    "source_characters": 29329,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "activity",
+        "source_ref": "block:3",
+        "block_kind": "PARAGRAPH",
+        "value": "cung cấp thông tin",
+        "start": 0,
+        "end": 18,
+        "status": "FOUND"
+      },
+      {
+        "field": "activity",
+        "source_ref": "block:8",
+        "block_kind": "PARAGRAPH",
+        "value": "cung cấp thông tin",
+        "start": 79,
+        "end": 97,
+        "status": "FOUND"
+      },
+      {
+        "field": "activity",
+        "source_ref": "block:12",
+        "block_kind": "PARAGRAPH",
+        "value": "cung cấp thông tin",
+        "start": 242,
+        "end": 260,
+        "status": "FOUND"
+      },
+      {
+        "field": "activity",
+        "source_ref": "block:13",
+        "block_kind": "PARAGRAPH",
+        "value": "cung cấp thông tin",
+        "start": 32,
+        "end": 50,
+        "status": "FOUND"
+      },
+      {
+        "field": "activity",
+        "source_ref": "block:14",
+        "block_kind": "PARAGRAPH",
+        "value": "cung cấp thông tin",
+        "start": 59,
+        "end": 77,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "STRUCTURE_UNSUPPORTED",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_PARSED_ARTICLES",
+    "path": "01_2003_NQ-HĐTP-19859.docx",
+    "document_id": "dataset:19859",
+    "snapshot": "e7b5cd928d8f1c36f8bfaf9a0e1883af31d8ace40e40fb3f6c766cf7f7b7ea35",
+    "parser_status": "FAILED",
+    "warnings": [
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:10"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:13"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:14"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:15"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:18"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:19"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:22"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:23"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:24"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:25"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:28"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:30"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:36"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:38"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:41"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:43"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:44"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:45"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:46"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:47"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:48"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:49"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:51"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:54"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:57"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:60"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:61"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:62"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:63"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:65"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:66"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:67"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:70"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:73"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:74"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:79"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:81"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:84"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:88"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:93"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:95"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:96"
+        ]
+      },
+      {
+        "code": "NO_ARTICLES",
+        "message": "Không tìm thấy Điều dạng 'Điều N.' trong thân chính.",
+        "source_refs": []
+      }
+    ],
+    "source_characters": 21640,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "modality",
+        "source_ref": "block:11",
+        "block_kind": "PARAGRAPH",
+        "value": "phải",
+        "start": 193,
+        "end": 197,
+        "status": "FOUND"
+      },
+      {
+        "field": "right_or_duty",
+        "source_ref": "block:11",
+        "block_kind": "PARAGRAPH",
+        "value": "phải được lập thành văn bản (có thể lập thành văn bản riêng hoặc ghi trong hợp đồng chính)",
+        "start": 193,
+        "end": 283,
+        "status": "FOUND"
+      },
+      {
+        "field": "condition",
+        "source_ref": "block:12",
+        "block_kind": "PARAGRAPH",
+        "value": "Trong trường hợp có tranh chấp về đặt cọc mà các bên không có thoả thuận khác về việc xử lý đặt cọc,",
+        "start": 0,
+        "end": 100,
+        "status": "FOUND"
+      },
+      {
+        "field": "activity",
+        "source_ref": "block:13",
+        "block_kind": "PARAGRAPH",
+        "value": "giao kết hợp đồng",
+        "start": 52,
+        "end": 69,
+        "status": "FOUND"
+      },
+      {
+        "field": "modality",
+        "source_ref": "block:13",
+        "block_kind": "PARAGRAPH",
+        "value": "không được",
+        "start": 244,
+        "end": 254,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "STRUCTURE_UNSUPPORTED",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_PARSED_ARTICLES",
+    "path": "01_2004_NQ-HĐTP-19469.docx",
+    "document_id": "dataset:19469",
+    "snapshot": "eb1af84d53876a297790539ff16e16ad70e3527da50beabe72ffd03e1f73385f",
+    "parser_status": "FAILED",
+    "warnings": [
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:10"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:14"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:15"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:21"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:22"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:24"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:27"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:28"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:29"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:32"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:33"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:40"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:42"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:43"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:44"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:45"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:46"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:48"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:52"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:57"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:64"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:65"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:71"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:73"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:86"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:87"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:88"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:89"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:94"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:95"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:96"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:97"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:101"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:102"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:104"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:105"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:106"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:107"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:108"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:109"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:111"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:112"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:113"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:114"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:115"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:116"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:122"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:126"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:128"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:133"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:135"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:136"
+        ]
+      },
+      {
+        "code": "ORPHAN_LABEL",
+        "message": "Gặp nhãn nhưng chưa có cấp cha phù hợp; giữ nguyên, không tự tạo cha.",
+        "source_refs": [
+          "block:137"
+        ]
+      },
+      {
+        "code": "NO_ARTICLES",
+        "message": "Không tìm thấy Điều dạng 'Điều N.' trong thân chính.",
+        "source_refs": []
+      }
+    ],
+    "source_characters": 29335,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "actor",
+        "source_ref": "block:4",
+        "block_kind": "PARAGRAPH",
+        "value": "TÒA ÁN NHÂN DÂN",
+        "start": 19,
+        "end": 34,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:5",
+        "block_kind": "PARAGRAPH",
+        "value": "Tòa án nhân dân",
+        "start": 24,
+        "end": 39,
+        "status": "FOUND"
+      },
+      {
+        "field": "activity",
+        "source_ref": "block:6",
+        "block_kind": "PARAGRAPH",
+        "value": "bồi thường thiệt hại",
+        "start": 98,
+        "end": 118,
+        "status": "FOUND"
+      },
+      {
+        "field": "activity",
+        "source_ref": "block:10",
+        "block_kind": "PARAGRAPH",
+        "value": "bồi thường thiệt hại",
+        "start": 15,
+        "end": 35,
+        "status": "FOUND"
+      },
+      {
+        "field": "activity",
+        "source_ref": "block:11",
+        "block_kind": "PARAGRAPH",
+        "value": "bồi thường thiệt hại",
+        "start": 79,
+        "end": 99,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "STRUCTURE_UNSUPPORTED",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_ATTRIBUTE_PATTERN_MATCH",
+    "path": "01_2003_QĐ-BKHCN-21744.docx",
+    "document_id": "dataset:21744",
+    "snapshot": "917bc834023c5336f62b0b0397ded2c3a12a6da346895f9f69a114f485ec0d3f",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 14695,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "temporal_scope",
+        "source_ref": "block:26",
+        "block_kind": "PARAGRAPH",
+        "value": "kể từ ngày đăng Công báo",
+        "start": 47,
+        "end": 71,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:27",
+        "block_kind": "PARAGRAPH",
+        "value": "doanh nghiệp",
+        "start": 173,
+        "end": 185,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:34",
+        "block_kind": "PARAGRAPH",
+        "value": "Doanh nghiệp",
+        "start": 2,
+        "end": 14,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:35",
+        "block_kind": "PARAGRAPH",
+        "value": "Doanh nghiệp",
+        "start": 2,
+        "end": 14,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:36",
+        "block_kind": "PARAGRAPH",
+        "value": "Doanh nghiệp",
+        "start": 2,
+        "end": 14,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_ATTRIBUTE_PATTERN_MATCH",
+    "path": "01_2007_QĐ-BNV-14578.docx",
+    "document_id": "dataset:14578",
+    "snapshot": "16f465ed06b470e725ed32aba49490140f25da7bc4421cc400fbb71464fe0f0f",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 1835,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "actor",
+        "source_ref": "block:13",
+        "block_kind": "PARAGRAPH",
+        "value": "cơ quan thi hành án dân sự",
+        "start": 112,
+        "end": 138,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:19",
+        "block_kind": "PARAGRAPH",
+        "value": "cơ quan thi hành án dân sự",
+        "start": 270,
+        "end": 296,
+        "status": "FOUND"
+      },
+      {
+        "field": "temporal_scope",
+        "source_ref": "block:20",
+        "block_kind": "PARAGRAPH",
+        "value": "kể từ ngày đăng Công báo",
+        "start": 54,
+        "end": 78,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:21",
+        "block_kind": "PARAGRAPH",
+        "value": "Ủy ban nhân dân",
+        "start": 84,
+        "end": 99,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_ATTRIBUTE_PATTERN_MATCH",
+    "path": "01_2008_QĐ-BTP-12751.docx",
+    "document_id": "dataset:12751",
+    "snapshot": "8a278fba182cd16dadd0b4823c0565792d35dc55c3a548ffcf374fcd70ddffa2",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 2281,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "temporal_scope",
+        "source_ref": "block:25",
+        "block_kind": "PARAGRAPH",
+        "value": "kể từ ngày đăng Công báo",
+        "start": 57,
+        "end": 81,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_ATTRIBUTE_PATTERN_MATCH",
+    "path": "01_2009_QĐ-UBND-42369.docx",
+    "document_id": "dataset:42369",
+    "snapshot": "4d988197fe21a2dac361838e5b4352edcf9e95c2e014e0513fee3d87d19a4dba",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 11272,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "actor",
+        "source_ref": "block:1",
+        "block_kind": "PARAGRAPH",
+        "value": "ủy ban nhân dân",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "object",
+        "source_ref": "block:13",
+        "block_kind": "PARAGRAPH",
+        "value": "nhà ở",
+        "start": 37,
+        "end": 42,
+        "status": "FOUND"
+      },
+      {
+        "field": "object",
+        "source_ref": "block:14",
+        "block_kind": "PARAGRAPH",
+        "value": "quyền sở hữu",
+        "start": 16,
+        "end": 28,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:14",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Lâm Đồng",
+        "start": 35,
+        "end": 61,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:16",
+        "block_kind": "PARAGRAPH",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_ATTRIBUTE_PATTERN_MATCH",
+    "path": "01_2013_QĐ-UBND-33808.docx",
+    "document_id": "dataset:33808",
+    "snapshot": "a4882c730106c1a4547b16b2be86e1af65486117cdd8ae2b21f4bba0f0954dba",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 1452,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "territory",
+        "source_ref": "block:2",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Điện Biên",
+        "start": 78,
+        "end": 105,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:4",
+        "block_kind": "PARAGRAPH",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "object",
+        "source_ref": "block:8",
+        "block_kind": "PARAGRAPH",
+        "value": "quyền sử dụng đất",
+        "start": 156,
+        "end": 173,
+        "status": "FOUND"
+      },
+      {
+        "field": "activity",
+        "source_ref": "block:8",
+        "block_kind": "PARAGRAPH",
+        "value": "đăng ký thế chấp",
+        "start": 139,
+        "end": 155,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:11",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Điện Biên",
+        "start": 119,
+        "end": 146,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_ATTRIBUTE_PATTERN_MATCH",
+    "path": "01_2013_QĐ-UBND-86412.docx",
+    "document_id": "dataset:86412",
+    "snapshot": "ccff127e7ed7839cec903f0e11b7edd097d7a195be3918d93c2ba8fdd991323f",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 8403,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "actor",
+        "source_ref": "block:1",
+        "block_kind": "PARAGRAPH",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:8",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Bình Thuận",
+        "start": 6,
+        "end": 34,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:10",
+        "block_kind": "PARAGRAPH",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:11",
+        "block_kind": "PARAGRAPH",
+        "value": "Hội đồng nhân dân",
+        "start": 20,
+        "end": 37,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:16",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Bình Thuận",
+        "start": 111,
+        "end": 139,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_ATTRIBUTE_PATTERN_MATCH",
+    "path": "01_2014_QĐ-UBND-35660.docx",
+    "document_id": "dataset:35660",
+    "snapshot": "c2e94e9f57b067a15ddc5f61c8b08ea2f7ffd543b614d4a5bd5865155a56754b",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 2399,
+    "before_fields": [],
+    "after_fields": [
+      "actor"
+    ],
+    "gained": [
+      {
+        "source_ref": "block:14",
+        "field": "actor",
+        "start": 141,
+        "end": 153,
+        "value": "doanh nghiệp"
+      }
+    ],
+    "excluded_pattern_evidence": [
+      {
+        "field": "actor",
+        "source_ref": "block:2",
+        "block_kind": "PARAGRAPH",
+        "value": "doanh nghiệp",
+        "start": 98,
+        "end": 110,
+        "status": "FOUND"
+      },
+      {
+        "field": "object",
+        "source_ref": "block:2",
+        "block_kind": "PARAGRAPH",
+        "value": "quyền sở hữu",
+        "start": 205,
+        "end": 217,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:2",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Tuyên Quang",
+        "start": 230,
+        "end": 259,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:5",
+        "block_kind": "PARAGRAPH",
+        "value": "Hội đồng nhân dân",
+        "start": 30,
+        "end": 47,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:6",
+        "block_kind": "PARAGRAPH",
+        "value": "Hội đồng nhân dân",
+        "start": 62,
+        "end": 79,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_ATTRIBUTE_PATTERN_MATCH",
+    "path": "01_2016_QĐ-UBND-96238.docx",
+    "document_id": "dataset:96238",
+    "snapshot": "4124bff4dd569a24140ccf714325baea1b88a18a7cc84cc953f601d302727723",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 6901,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "actor",
+        "source_ref": "block:1",
+        "block_kind": "TABLE",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:4",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Cao Bằng",
+        "start": 0,
+        "end": 26,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:6",
+        "block_kind": "PARAGRAPH",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:8",
+        "block_kind": "PARAGRAPH",
+        "value": "Hội đồng nhân dân",
+        "start": 52,
+        "end": 69,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:13",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Cao Bằng",
+        "start": 78,
+        "end": 104,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_ATTRIBUTE_PATTERN_MATCH",
+    "path": "01_2016_QĐ-UBND-97532.docx",
+    "document_id": "dataset:97532",
+    "snapshot": "39a0462c4a3d21c8940719c93066d185fd8db22d9bc0e81a4210e2d0df54d325",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 1587,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "territory",
+        "source_ref": "block:3",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Nghệ An",
+        "start": 18,
+        "end": 43,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:5",
+        "block_kind": "PARAGRAPH",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:11",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Nghệ An",
+        "start": 185,
+        "end": 210,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:13",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Nghệ An",
+        "start": 124,
+        "end": 149,
+        "status": "FOUND"
+      },
+      {
+        "field": "temporal_scope",
+        "source_ref": "block:14",
+        "block_kind": "PARAGRAPH",
+        "value": "kể từ ngày ký",
+        "start": 48,
+        "end": 61,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "NO_ATTRIBUTE_PATTERN_MATCH",
+    "path": "01_2017_QĐ-UBND-117945.docx",
+    "document_id": "dataset:117945",
+    "snapshot": "da18d7043e030fadad7cba5d28ab2f30c1f512f9ddec3ba44d2019c8ba35bfb4",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 7956,
+    "before_fields": [],
+    "after_fields": [],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "object",
+        "source_ref": "block:2",
+        "block_kind": "PARAGRAPH",
+        "value": "hồ sơ",
+        "start": 40,
+        "end": 45,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:3",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Lạng Sơn",
+        "start": 21,
+        "end": 47,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:5",
+        "block_kind": "PARAGRAPH",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "object",
+        "source_ref": "block:13",
+        "block_kind": "PARAGRAPH",
+        "value": "hồ sơ",
+        "start": 72,
+        "end": 77,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:13",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Lạng Sơn",
+        "start": 117,
+        "end": 143,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "ONE_FIELD",
+    "path": "01_1999_QĐ-BNN-7338.docx",
+    "document_id": "dataset:7338",
+    "snapshot": "118e882a5533a942da0339c3160da7e7085e838f61e17d06cdd6fb94093b1a3e",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 3346,
+    "before_fields": [
+      "temporal_scope"
+    ],
+    "after_fields": [
+      "actor",
+      "temporal_scope"
+    ],
+    "gained": [
+      {
+        "source_ref": "block:15",
+        "field": "actor",
+        "start": 15,
+        "end": 27,
+        "value": "doanh nghiệp"
+      }
+    ],
+    "excluded_pattern_evidence": [
+      {
+        "field": "actor",
+        "source_ref": "block:10",
+        "block_kind": "PARAGRAPH",
+        "value": "doanh nghiệp",
+        "start": 112,
+        "end": 124,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:27",
+        "block_kind": "PARAGRAPH",
+        "value": "doanh nghiệp",
+        "start": 475,
+        "end": 487,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "ONE_FIELD",
+    "path": "01_2006_QĐ-UBND-74178.docx",
+    "document_id": "dataset:74178",
+    "snapshot": "32d0c539c4f5c1c18b5b2b67ca4efe683647d2277c6b09958d66eeb0155aa514",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 11003,
+    "before_fields": [
+      "temporal_scope"
+    ],
+    "after_fields": [
+      "temporal_scope"
+    ],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "actor",
+        "source_ref": "block:4",
+        "block_kind": "PARAGRAPH",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:5",
+        "block_kind": "PARAGRAPH",
+        "value": "Hội đồng nhân dân",
+        "start": 20,
+        "end": 37,
+        "status": "FOUND"
+      },
+      {
+        "field": "modality",
+        "source_ref": "block:11",
+        "block_kind": "PARAGRAPH",
+        "value": "có trách nhiệm",
+        "start": 28,
+        "end": 42,
+        "status": "FOUND"
+      },
+      {
+        "field": "right_or_duty",
+        "source_ref": "block:11",
+        "block_kind": "PARAGRAPH",
+        "value": "có trách nhiệm hướng dẫn, theo dõi, đôn đốc, kiểm tra và báo cáo tình hình thực hiện Quyết định này",
+        "start": 28,
+        "end": 127,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:13",
+        "block_kind": "PARAGRAPH",
+        "value": "Ủy ban nhân dân",
+        "start": 24,
+        "end": 39,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "ONE_FIELD",
+    "path": "01_2008_QĐ-UBND-63192.docx",
+    "document_id": "dataset:63192",
+    "snapshot": "349943b9d29b8b69830502fd5f949fd78b6a95aa525f4d3c59cfe6c6cdff21c0",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 19755,
+    "before_fields": [
+      "temporal_scope"
+    ],
+    "after_fields": [
+      "temporal_scope"
+    ],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "territory",
+        "source_ref": "block:2",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Yên Bái",
+        "start": 66,
+        "end": 91,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:5",
+        "block_kind": "PARAGRAPH",
+        "value": "Hội đồng nhân dân",
+        "start": 20,
+        "end": 37,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:6",
+        "block_kind": "PARAGRAPH",
+        "value": "Hội đồng nhân dân",
+        "start": 52,
+        "end": 69,
+        "status": "FOUND"
+      },
+      {
+        "field": "object",
+        "source_ref": "block:9",
+        "block_kind": "PARAGRAPH",
+        "value": "quyền sở hữu",
+        "start": 141,
+        "end": 153,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:14",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Yên Bái",
+        "start": 98,
+        "end": 123,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "ONE_FIELD",
+    "path": "01_2010_QĐ-UBND-76738.docx",
+    "document_id": "dataset:76738",
+    "snapshot": "c88dda533502e006343523a690982729359bdbc25eb96d5e8283a4380d6d0145",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 1601,
+    "before_fields": [
+      "temporal_scope"
+    ],
+    "after_fields": [
+      "temporal_scope"
+    ],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "actor",
+        "source_ref": "block:1",
+        "block_kind": "PARAGRAPH",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:9",
+        "block_kind": "PARAGRAPH",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:10",
+        "block_kind": "PARAGRAPH",
+        "value": "Hội đồng nhân dân",
+        "start": 20,
+        "end": 37,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:11",
+        "block_kind": "PARAGRAPH",
+        "value": "Hội đồng nhân dân",
+        "start": 52,
+        "end": 69,
+        "status": "FOUND"
+      },
+      {
+        "field": "object",
+        "source_ref": "block:12",
+        "block_kind": "PARAGRAPH",
+        "value": "quyền sử dụng đất",
+        "start": 87,
+        "end": 104,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "ONE_FIELD",
+    "path": "01_2016_QĐ-UBND-96230.docx",
+    "document_id": "dataset:96230",
+    "snapshot": "5e4c66baee182be4987f9d1119f080e27eff1a56e53519db2d8f10bb3efbfc7f",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 7144,
+    "before_fields": [
+      "actor"
+    ],
+    "after_fields": [
+      "actor"
+    ],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "actor",
+        "source_ref": "block:1",
+        "block_kind": "TABLE",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:3",
+        "block_kind": "PARAGRAPH",
+        "value": "TRÊN ĐỊA BÀN TỈNH ĐẮK NÔNG",
+        "start": 77,
+        "end": 103,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:4",
+        "block_kind": "PARAGRAPH",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:11",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Đắk Nông",
+        "start": 109,
+        "end": 135,
+        "status": "FOUND"
+      },
+      {
+        "field": "temporal_scope",
+        "source_ref": "block:12",
+        "block_kind": "PARAGRAPH",
+        "value": "kể từ ngày ký ban hành",
+        "start": 56,
+        "end": 78,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "ONE_FIELD",
+    "path": "01_2019_TTLT-BCA-BQP-BTP-VKSNDTC-TANDTC-170188.docx",
+    "document_id": "dataset:170188",
+    "snapshot": "4523ec8c96c84ce812ba4aaed6ec8f306e85cc894334845156abe93fc5986dcd",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 2946,
+    "before_fields": [
+      "actor"
+    ],
+    "after_fields": [
+      "actor"
+    ],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "actor",
+        "source_ref": "block:1",
+        "block_kind": "TABLE",
+        "value": "TÒA ÁN NHÂN DÂN",
+        "start": 75,
+        "end": 90,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:2",
+        "block_kind": "PARAGRAPH",
+        "value": "Tòa án nhân dân",
+        "start": 241,
+        "end": 256,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:4",
+        "block_kind": "PARAGRAPH",
+        "value": "Tòa án nhân dân",
+        "start": 20,
+        "end": 35,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:10",
+        "block_kind": "PARAGRAPH",
+        "value": "Tòa án nhân dân",
+        "start": 122,
+        "end": 137,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:16",
+        "block_kind": "TABLE",
+        "value": "TÒA ÁN NHÂN DÂN",
+        "start": 200,
+        "end": 215,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "ONE_FIELD",
+    "path": "02_2009_QĐ-UBND-43591.docx",
+    "document_id": "dataset:43591",
+    "snapshot": "3a77d2760829b32e81692dbcb8ed32da1a073347d23aee7cc8d43a20831f893f",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 2639,
+    "before_fields": [
+      "condition"
+    ],
+    "after_fields": [
+      "condition",
+      "object"
+    ],
+    "gained": [
+      {
+        "source_ref": "block:11",
+        "field": "object",
+        "start": 65,
+        "end": 77,
+        "value": "quyền sở hữu"
+      },
+      {
+        "source_ref": "block:18",
+        "field": "object",
+        "start": 98,
+        "end": 110,
+        "value": "quyền sở hữu"
+      },
+      {
+        "source_ref": "block:21",
+        "field": "object",
+        "start": 82,
+        "end": 94,
+        "value": "quyền sở hữu"
+      }
+    ],
+    "excluded_pattern_evidence": [
+      {
+        "field": "object",
+        "source_ref": "block:2",
+        "block_kind": "PARAGRAPH",
+        "value": "quyền sở hữu",
+        "start": 39,
+        "end": 51,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:2",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tình Bình Định",
+        "start": 72,
+        "end": 99,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:3",
+        "block_kind": "PARAGRAPH",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "object",
+        "source_ref": "block:6",
+        "block_kind": "PARAGRAPH",
+        "value": "quyền sở hữu",
+        "start": 91,
+        "end": 103,
+        "status": "FOUND"
+      },
+      {
+        "field": "object",
+        "source_ref": "block:7",
+        "block_kind": "PARAGRAPH",
+        "value": "quyền sở hữu",
+        "start": 184,
+        "end": 196,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "ONE_FIELD",
+    "path": "02_2009_QĐ-UBND-61057.docx",
+    "document_id": "dataset:61057",
+    "snapshot": "6a701f2b3b4b290407e78a5f2003e43531a441b3d17f0e4e7ce323f2cdca03da",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 23110,
+    "before_fields": [
+      "temporal_scope"
+    ],
+    "after_fields": [
+      "temporal_scope"
+    ],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "territory",
+        "source_ref": "block:2",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Bình Phước",
+        "start": 84,
+        "end": 112,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:4",
+        "block_kind": "PARAGRAPH",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:6",
+        "block_kind": "PARAGRAPH",
+        "value": "Hội đồng nhân dân",
+        "start": 52,
+        "end": 69,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:12",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Bình Phước",
+        "start": 116,
+        "end": 144,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:13",
+        "block_kind": "PARAGRAPH",
+        "value": "tổ chức, cá nhân",
+        "start": 187,
+        "end": 203,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "ONE_FIELD",
+    "path": "02_2010_QĐ-UBND-44554.docx",
+    "document_id": "dataset:44554",
+    "snapshot": "38a19119314691dfa51876fb50d1be31688cef0707d05db9047f1d2610f3b9d9",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 1810,
+    "before_fields": [
+      "object"
+    ],
+    "after_fields": [
+      "actor",
+      "object"
+    ],
+    "gained": [
+      {
+        "source_ref": "block:14",
+        "field": "actor",
+        "start": 36,
+        "end": 47,
+        "value": "hộ gia đình"
+      }
+    ],
+    "excluded_pattern_evidence": [
+      {
+        "field": "territory",
+        "source_ref": "block:4",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Hà Nam",
+        "start": 10,
+        "end": 34,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:7",
+        "block_kind": "PARAGRAPH",
+        "value": "Hội đồng nhân dân",
+        "start": 20,
+        "end": 37,
+        "status": "FOUND"
+      },
+      {
+        "field": "object",
+        "source_ref": "block:13",
+        "block_kind": "PARAGRAPH",
+        "value": "bất động sản",
+        "start": 159,
+        "end": 171,
+        "status": "FOUND"
+      },
+      {
+        "field": "territory",
+        "source_ref": "block:13",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh",
+        "start": 102,
+        "end": 119,
+        "status": "FOUND"
+      },
+      {
+        "field": "temporal_scope",
+        "source_ref": "block:15",
+        "block_kind": "PARAGRAPH",
+        "value": "có hiệu lực từ ngày 18 tháng 01 năm 2010 và thay thế Quyết định số 10/2009/QĐ-UBND ngày 15 tháng 4 năm 2009",
+        "start": 23,
+        "end": 130,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  },
+  {
+    "group": "ONE_FIELD",
+    "path": "02_2012_QĐ-UBND-102319.docx",
+    "document_id": "dataset:102319",
+    "snapshot": "ad4e419c2d379b4ea410b390345af354688c1da322d1e853d69abf54e94cdb30",
+    "parser_status": "SUCCESS",
+    "warnings": [],
+    "source_characters": 5373,
+    "before_fields": [
+      "actor"
+    ],
+    "after_fields": [
+      "actor"
+    ],
+    "gained": [],
+    "excluded_pattern_evidence": [
+      {
+        "field": "territory",
+        "source_ref": "block:3",
+        "block_kind": "PARAGRAPH",
+        "value": "trên địa bàn tỉnh Ninh Thuận ban hành kèm theo",
+        "start": 13,
+        "end": 59,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:5",
+        "block_kind": "PARAGRAPH",
+        "value": "Ủy ban nhân dân",
+        "start": 4,
+        "end": 19,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:7",
+        "block_kind": "PARAGRAPH",
+        "value": "ỦY BAN NHÂN DÂN",
+        "start": 0,
+        "end": 15,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:8",
+        "block_kind": "PARAGRAPH",
+        "value": "Hội đồng nhân dân",
+        "start": 20,
+        "end": 37,
+        "status": "FOUND"
+      },
+      {
+        "field": "actor",
+        "source_ref": "block:9",
+        "block_kind": "PARAGRAPH",
+        "value": "Hội đồng nhân dân",
+        "start": 52,
+        "end": 69,
+        "status": "FOUND"
+      }
+    ],
+    "diagnosis": "EXCLUDED_SOURCE_SCOPE",
+    "review_status": "NEEDS_HUMAN_REVIEW"
+  }
+]
