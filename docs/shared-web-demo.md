@@ -11,7 +11,7 @@ Các chức năng của web chung:
 - Từng đích có V1 được đối chiếu qua Reader/Parser → Adapter/Linker → Text Diff song song chuẩn bị chỉ mục → truy xuất Context → Semantic/Scorer quy tắc → báo cáo. Đích thiếu nguồn vẫn hiện chỉ dẫn và lý do. Trường hợp chưa đủ căn cứ phân tách một chỉ dẫn có nhiều số hiệu được giữ để kiểm tra.
 - Index/query và xem graph LightRAG thực tế trên hai bản ghi metadata Bộ luật Dân sự 2005/2015, ID `18128`, `95942`, dataset `th1nhng0/vietnamese-legal-documents`, revision `8977887f17be2defae4c5171d55562e1cde7d695`. Đây là metadata có sẵn trong main, không phải toàn văn/đáp án và chưa được xác minh tình trạng hiệu lực hiện tại. Quan hệ graph do model trích xuất chưa phải căn cứ pháp lý.
 
-Không thay schema/validator hoặc payload ComparisonReport. API phụ trợ chỉ dành cho demo, không phải hợp đồng báo cáo cấp S đã chốt.
+ComparisonReport vẫn là báo cáo từng cặp V1–S. Luồng chỉ nộp S trên demo dùng chung trả thêm báo cáo tổng hợp từ các điểm gọi riêng. Xem [luồng và hợp đồng demo cấp S](s-analysis-demo.md).
 
 ## Chuẩn bị một lần trên máy chủ
 

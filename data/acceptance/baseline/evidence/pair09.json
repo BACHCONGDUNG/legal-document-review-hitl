@@ -1,0 +1,795 @@
+{
+  "http_status": 200,
+  "body": {
+    "comparison_id": "b4a2b0a6-aa6f-43e3-9154-3f76e8400990",
+    "base_document": {
+      "document_id": "v1",
+      "role": "BASE",
+      "filename": "100_2006_NĐ-CP.docx"
+    },
+    "amendment_document": {
+      "document_id": "s",
+      "role": "AMENDMENT",
+      "filename": "85_2011_NĐ-CP.docx"
+    },
+    "reference_documents": [],
+    "status": "FAILED",
+    "results": [
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_1",
+          "operation": "ADD",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:14"
+            ],
+            "quote": "1. Bổ sung các khoản 11, 12, 13, 14 và 15 Điều 4 như sau:"
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Bổ sung các khoản 11, 12, 13, 14 và 15 Điều 4 như sau:",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:14"
+              ],
+              "quote": "1. Bổ sung các khoản 11, 12, 13, 14 và 15 Điều 4 như sau:"
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      },
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_2",
+          "operation": "AMEND",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:21"
+            ],
+            "quote": "2. Điều 10 được sửa đổi như sau:"
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Điều 10 được sửa đổi như sau:",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:21"
+              ],
+              "quote": "2. Điều 10 được sửa đổi như sau:"
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      },
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_3",
+          "operation": "ADD",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:24"
+            ],
+            "quote": "3. Bổ sung Điều 19a vào sau Điều 19:"
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Bổ sung Điều 19a vào sau Điều 19:",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:24"
+              ],
+              "quote": "3. Bổ sung Điều 19a vào sau Điều 19:"
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      },
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_4",
+          "operation": "ADD",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:31"
+            ],
+            "quote": "4. Bổ sung Điều 20a vào sau Điều 20:"
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Bổ sung Điều 20a vào sau Điều 20:",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:31"
+              ],
+              "quote": "4. Bổ sung Điều 20a vào sau Điều 20:"
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      },
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_5",
+          "operation": "AMEND",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:37"
+            ],
+            "quote": "5. Khoản 2 Điều 23 được sửa đổi như sau:"
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Khoản 2 Điều 23 được sửa đổi như sau:",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:37"
+              ],
+              "quote": "5. Khoản 2 Điều 23 được sửa đổi như sau:"
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      },
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_6",
+          "operation": "AMEND",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:39"
+            ],
+            "quote": "6. Điều 26 được sửa đổi như sau:"
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Điều 26 được sửa đổi như sau:",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:39"
+              ],
+              "quote": "6. Điều 26 được sửa đổi như sau:"
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      },
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_7",
+          "operation": "AMEND",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:44"
+            ],
+            "quote": "7. Điều 28 được sửa đổi như sau:"
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Điều 28 được sửa đổi như sau:",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:44"
+              ],
+              "quote": "7. Điều 28 được sửa đổi như sau:"
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      },
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_8",
+          "operation": "AMEND",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:49"
+            ],
+            "quote": "8. Điều 36 được sửa đổi như sau:"
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Điều 36 được sửa đổi như sau:",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:49"
+              ],
+              "quote": "8. Điều 36 được sửa đổi như sau:"
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      },
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_9",
+          "operation": "AMEND",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:54"
+            ],
+            "quote": "9. Khoản 1 Điều 37 được sửa đổi như sau:"
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Khoản 1 Điều 37 được sửa đổi như sau:",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:54"
+              ],
+              "quote": "9. Khoản 1 Điều 37 được sửa đổi như sau:"
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      },
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_10",
+          "operation": "AMEND",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:56"
+            ],
+            "quote": "10. Điểm a khoản 1 Điều 39 được sửa đổi như sau:"
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Điểm a khoản 1 Điều 39 được sửa đổi như sau:",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:56"
+              ],
+              "quote": "10. Điểm a khoản 1 Điều 39 được sửa đổi như sau:"
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      },
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_11",
+          "operation": "AMEND",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:59"
+            ],
+            "quote": "11. Điều 41 được sửa đổi như sau:"
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Điều 41 được sửa đổi như sau:",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:59"
+              ],
+              "quote": "11. Điều 41 được sửa đổi như sau:"
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      },
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_12",
+          "operation": "ADD",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:72"
+            ],
+            "quote": "12. Bổ sung Điều 45a vào sau Điều 45:"
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Bổ sung Điều 45a vào sau Điều 45:",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:72"
+              ],
+              "quote": "12. Bổ sung Điều 45a vào sau Điều 45:"
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      },
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_13",
+          "operation": "ADD",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:82"
+            ],
+            "quote": "13. Bổ sung khoản 4 Điều 46 như sau:"
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Bổ sung khoản 4 Điều 46 như sau:",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:82"
+              ],
+              "quote": "13. Bổ sung khoản 4 Điều 46 như sau:"
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      },
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_14",
+          "operation": "AMEND",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:86"
+            ],
+            "quote": "14. Thay cụm từ “Bộ Văn hóa - Thông tin” bằng cụm từ “Bộ Văn hóa, Thể thao và Du lịch”."
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Thay cụm từ “Bộ Văn hóa - Thông tin” bằng cụm từ “Bộ Văn hóa, Thể thao và Du lịch”.",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:86"
+              ],
+              "quote": "14. Thay cụm từ “Bộ Văn hóa - Thông tin” bằng cụm từ “Bộ Văn hóa, Thể thao và Du lịch”."
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      },
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_15",
+          "operation": "AMEND",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:87"
+            ],
+            "quote": "Thay cụm từ “Sở Văn hóa - Thông tin” bằng cụm từ “Sở Văn hóa, Thể thao và Du lịch”."
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Thay cụm từ “Sở Văn hóa - Thông tin” bằng cụm từ “Sở Văn hóa, Thể thao và Du lịch”.",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:87"
+              ],
+              "quote": "Thay cụm từ “Sở Văn hóa - Thông tin” bằng cụm từ “Sở Văn hóa, Thể thao và Du lịch”."
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      },
+      {
+        "amendment": {
+          "amendment_id": "s:amendment_16",
+          "operation": "AMEND",
+          "instruction": {
+            "document_id": "s",
+            "source_refs": [
+              "block:88"
+            ],
+            "quote": "Thay cụm từ “Cục Bản quyền tác giả Văn học - Nghệ thuật” bằng cụm từ “Cục Bản quyền tác giả”."
+          },
+          "target_document": "100/2006/nđ-cp",
+          "target_locator": "Thay cụm từ “Cục Bản quyền tác giả Văn học - Nghệ thuật” bằng cụm từ “Cục Bản quyền tác giả”.",
+          "target_unit_ids": [],
+          "applicability": "UNRESOLVED",
+          "before_text": null,
+          "after_text": null,
+          "after_basis": "UNRESOLVED",
+          "evidence": [
+            {
+              "document_id": "s",
+              "source_refs": [
+                "block:88"
+              ],
+              "quote": "Thay cụm từ “Cục Bản quyền tác giả Văn học - Nghệ thuật” bằng cụm từ “Cục Bản quyền tác giả”."
+            }
+          ],
+          "effect_info": [],
+          "context": {
+            "general_context": "",
+            "evidence": [],
+            "references": []
+          },
+          "needs_review": true,
+          "review_reason": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau."
+        },
+        "text_diff": null,
+        "semantic_diff": null,
+        "scoring": null
+      }
+    ],
+    "warnings": [
+      {
+        "stage": "parser",
+        "code": "INFERRED_QUOTATION",
+        "message": "s: Nhãn tiếp diễn sau đoạn trích thiếu ngoặc mở; tách thành nội dung trích theo chỉ dẫn trước đó, cần kiểm tra ranh giới.",
+        "amendment_id": null
+      },
+      {
+        "stage": "parser",
+        "code": "INFERRED_QUOTATION",
+        "message": "s: Nhãn tiếp diễn sau đoạn trích thiếu ngoặc mở; tách thành nội dung trích theo chỉ dẫn trước đó, cần kiểm tra ranh giới.",
+        "amendment_id": null
+      },
+      {
+        "stage": "parser",
+        "code": "INFERRED_QUOTATION",
+        "message": "s: Nhãn tiếp diễn sau đoạn trích thiếu ngoặc mở; tách thành nội dung trích theo chỉ dẫn trước đó, cần kiểm tra ranh giới.",
+        "amendment_id": null
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_1"
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_2"
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_3"
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_4"
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_5"
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_6"
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_7"
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_8"
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_9"
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_10"
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_11"
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_12"
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_13"
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_14"
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_15"
+      },
+      {
+        "stage": "linker",
+        "code": "TARGET_DOCUMENT_UNRESOLVED",
+        "message": "Chưa đủ căn cứ xác minh văn bản đích là V1; giữ chỉ dẫn, không áp dụng theo số Điều trùng nhau.",
+        "amendment_id": "s:amendment_16"
+      },
+      {
+        "stage": "context",
+        "code": "LIGHTRAG_DISABLED",
+        "message": "LightRAG chưa bật; đang dùng nguồn cục bộ, không giả lập retrieval.",
+        "amendment_id": null
+      },
+      {
+        "stage": "semantic",
+        "code": "LOCAL_BASELINE_ONLY",
+        "message": "Demo quy tắc cục bộ; model chưa chọn, không tự xác nhận ngữ cảnh hoặc mức tác động.",
+        "amendment_id": null
+      },
+      {
+        "stage": "analysis",
+        "code": "NO_USABLE_ANALYSIS",
+        "message": "Đã xử lý đầu vào nhưng chưa tạo được mục phân tích dùng được; xem chỉ dẫn và lý do đi kèm. Không kết luận không có thay đổi.",
+        "amendment_id": null
+      }
+    ],
+    "errors": []
+  }
+}

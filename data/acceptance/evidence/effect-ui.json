@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "scope": "Case10 effect display only; not AC-07",
+  "browser": "installed Edge headless",
+  "page_errors": [],
+  "external_requests_blocked": [],
+  "s_sha256": "7563a8f02b6850e2e09621c467d4d2d519b9ff929217ab9db386570db16ce141",
+  "v1_sha256": "62336a97782deac81126de4d5cafc32b3b02bfda216691382ae9533c330af462",
+  "application_file_sha256": {
+    "backend/app/document_processing/amendment_linker.py": "6156aca1ed1ee608c8f5b45f834baaaed6bafe17f2a98a5612497721e9ab2f59",
+    "backend/app/document_processing/atomic_amendments.py": "f048700471f216392b5f8760276b518576c1ba30e79fa2490d111361838d5afb",
+    "backend/app/demo_runner.py": "1744bc8ae15dc9a5bcad3dc40d86218d39cf8ba5792d98a88da99f9de8ae4c53",
+    "backend/app/document_processing/effect_extractor.py": "34c97110eec8d2be821c9b0fc4d69beb4d228a08ca86edece379b2c2e26902fb",
+    "frontend/src/pages/demo.js": "5990c5d5c01a0218717025a21d6b22ff8cf2ce39096a0e5214146195ac3b6f6e"
+  },
+  "harness_sha256": "2b7bfd2fcd012444a3345d00222379108f463d596683a4c22603524ddd61d447",
+  "screenshot_sha256": "e265ae1536baeccccf376d4ac0da080e1dbbbca2cc1b79ed6fc638babeea6a40"
+}

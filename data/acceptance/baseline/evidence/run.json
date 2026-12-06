@@ -1,0 +1,16 @@
+{
+  "tested_sha": "474f74621d0cfbde0203906dd9397c27b6b3b5aa",
+  "source_suite_baseline": "474f74621d0cfbde0203906dd9397c27b6b3b5aa",
+  "python": "3.14.3 (tags/v3.14.3:323c59a, Feb  3 2026, 16:04:56) [MSC v.1944 64 bit (AMD64)]",
+  "network_attempts_blocked": [],
+  "comparison_mode": "backend.demo and backend.shared_demo with empty provider settings; real local fallback",
+  "lookup_mode": "backend.shared_demo; real endpoints with isolated source catalog",
+  "harness_sha256": "652633baeb2b921151bc98dc79dd11cedcd755acc180541d3a23c6fe5edb61db",
+  "cases_sha256": "1b04d166ca5138eb13ce3eefe670d51799019aa4a90ff7ee663790a9ee5c802e",
+  "limitations": [
+    "No live provider/LightRAG calls",
+    "No browser UI acceptance",
+    "Historical V1 legality pending independent review",
+    "No application logic changed"
+  ]
+}

@@ -19,6 +19,7 @@ from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 from . import demo
+from .s_analysis_api import add_analysis_routes
 from .main import DEADLINE_SECONDS, _save_upload
 from .app.pipeline import PipelineInputError, parse_documents
 from .app.document_processing.document_number import normalize_document_number
@@ -106,7 +107,8 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
         return {**demo.demo_config(), 'mode': 'SHARED_CONTEXT', 'lightrag_enabled': True,
                 'provider_configured': service.configured, 'model_selected': False,
                 'semantic_mode': 'LOCAL_BASELINE', 'server_key_required_in_browser': False,
-                'target_lookup_enabled': True, 'indexed_docx_enabled': indexed_corpus is not None}
+                'target_lookup_enabled': True, 's_analysis_enabled': True,
+                'indexed_docx_enabled': indexed_corpus is not None}
 
     def failure(exc):
         return HTTPException(409 if exc.code in ('DEMO_BUSY', 'CORPUS_RESTART_REQUIRED', 'SERVER_RESERVED') else 503,
@@ -138,6 +140,8 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
                                         message='Danh mục V1 đang cập nhật. Hãy tìm lại văn bản gốc.'))
                 catalog_revision, catalog_entries = current, entries
             return catalog_entries
+
+    add_analysis_routes(app, catalog, _inspect_upload)
 
     @app.post('/api/demo/targets')
     def targets(doc_s: Annotated[UploadFile, File()]):

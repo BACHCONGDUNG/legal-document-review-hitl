@@ -1,0 +1,9 @@
+{
+  "http_status": 422,
+  "body": {
+    "detail": {
+      "code": "V1_IDENTITY_MISMATCH",
+      "message": "Chưa xác minh được số hiệu của file. Hãy bổ sung bản có số hiệu 05/2011/TT-BTP."
+    }
+  }
+}
