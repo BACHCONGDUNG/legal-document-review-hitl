@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 from .app.context.civil_semantic_graph import extract_attributes, extract_block
+from .app.context.numbered_provisions import extract_numbered_attributes
 from .app.document_processing.parser.legal_structure_parser import parse_docx
 
 
@@ -34,6 +35,8 @@ def run(baseline, output, baseline_revision):
             tree = parse_docx(source_path, node["document_id"])
             before = list(old["extract_attributes"](tree, node["document_id"], node["number"]))
             after = list(extract_attributes(tree, node["document_id"], node["number"]))
+            fallback = list(extract_numbered_attributes(tree, node["document_id"]))
+            after.extend(fallback)
             def values(records):
                 return {(r["source_ref"],k,v["start"],v["end"],v["value"]) for r in records for k,v in r["values"].items() if v["status"] == "FOUND"}
             gained = sorted(values(after)-values(before))
@@ -45,7 +48,7 @@ def run(baseline, output, baseline_revision):
                     if value["status"] != "FOUND": continue
                     if not any(a <= value["start"] and value["end"] <= b for a,b in covered[block["source_ref"]]):
                         excluded.append(dict(field=field, source_ref=block["source_ref"], block_kind=block["kind"], **value))
-            reason = "STRUCTURE_UNSUPPORTED" if not tree["articles"] else "EXCLUDED_SOURCE_SCOPE" if excluded else "VOCABULARY_OR_NO_EXPLICIT_PATTERN"
+            reason = "SOURCE_BODY_SUPPORTED" if fallback else "STRUCTURE_UNSUPPORTED" if not tree["articles"] else "EXCLUDED_SOURCE_SCOPE" if excluded else "VOCABULARY_OR_NO_EXPLICIT_PATTERN"
             rows.append(dict(group=group,path=node["path"],document_id=node["document_id"],snapshot=node["version_sha256"],parser_status=tree["status"],warnings=tree["warnings"],source_characters=sum(len(b["text"]) for b in tree["source_blocks"]),before_fields=sorted({v[1] for v in values(before)}),after_fields=sorted({v[1] for v in values(after)}),gained=[dict(source_ref=v[0],field=v[1],start=v[2],end=v[3],value=v[4]) for v in gained],excluded_pattern_evidence=excluded[:5],diagnosis=reason,review_status="NEEDS_HUMAN_REVIEW"))
     output.mkdir(parents=True,exist_ok=False)
     (output/"review.json").write_text(json.dumps(rows,ensure_ascii=False,indent=2),encoding="utf-8")

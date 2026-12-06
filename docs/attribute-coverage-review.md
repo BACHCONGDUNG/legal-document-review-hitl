@@ -1,111 +1,73 @@
 # Rà soát độ phủ thuộc tính dân sự
 
-Mốc baseline: `06504d7`. Mẫu chẩn đoán gồm 10 tên file đầu tiên theo thứ tự chữ cái của từng nhóm: không nhận diện Điều, có Điều nhưng không có thuộc tính và chỉ có một loại thuộc tính. Mẫu có chủ đích, không đại diện thống kê cho toàn kho.
+## Kết quả hiện tại
 
-## Kết quả mẫu
+Bộ trích xử lý đủ 3.694 DOCX. Có 2.798 file chứa ít nhất một giá trị thuộc tính truy về nguồn (75,7%), gồm 421 file được bộ trích thân không có Điều hỗ trợ. Còn 200 file chưa hỗ trợ cấu trúc và 696 file có Điều nhưng chưa khớp mẫu. Có 110.179 bản ghi thuộc tính; 3.689 file khớp catalog, 5 file chưa khớp.
 
-30 file đã được parse lại. Mở rộng từ vựng thêm giá trị ở 4 file. 10 file không có Điều được parser nhận diện; 20 file có mẫu từ trong nguồn nhưng nằm ngoài đoạn bộ trích xét. Đây là chỉ báo phạm vi xử lý, không xác nhận nguồn đầy đủ hoặc mọi mẫu từ đều là quy định đang áp dụng.
+EXTRACTED chỉ xác nhận tìm thấy mẫu thuộc tính trong nguồn, không xác nhận bộ thuộc tính đầy đủ, hiệu lực pháp lý hoặc mối quan hệ chủ thể–hoạt động–đối tượng. Hai cạnh ngữ nghĩa và một quyết định loại giữ nguyên.
 
-| Nhóm | File | Loại thuộc tính trước → sau | Giá trị thêm |
-|---|---|---|---|
-| NO_PARSED_ARTICLES | 01_1998_TT-NHNN17-7884.docx | 0 → 0 | — |
-| NO_PARSED_ARTICLES | 01_2000_CT-UB-29554.docx | 0 → 0 | — |
-| NO_PARSED_ARTICLES | 01_2001_CT-TTG-23561.docx | 0 → 0 | — |
-| NO_PARSED_ARTICLES | 01_2001_TANDTC-VKSNDTC-BVHTT-80429.docx | 0 → 0 | — |
-| NO_PARSED_ARTICLES | 01_2001_TTLT-BTP-BCA-TANDTC-VKSNDTC-22714.docx | 0 → 0 | — |
-| NO_PARSED_ARTICLES | 01_2001_TTLT-TANDTC-VKSNDTC-BTP-27879.docx | 0 → 0 | — |
-| NO_PARSED_ARTICLES | 01_2002_CT-UB-71613.docx | 0 → 0 | — |
-| NO_PARSED_ARTICLES | 01_2002_TT-BTP-22588.docx | 0 → 0 | — |
-| NO_PARSED_ARTICLES | 01_2003_NQ-HĐTP-19859.docx | 0 → 0 | — |
-| NO_PARSED_ARTICLES | 01_2004_NQ-HĐTP-19469.docx | 0 → 0 | — |
-| NO_ATTRIBUTE_PATTERN_MATCH | 01_2003_QĐ-BKHCN-21744.docx | 0 → 0 | — |
-| NO_ATTRIBUTE_PATTERN_MATCH | 01_2007_QĐ-BNV-14578.docx | 0 → 0 | — |
-| NO_ATTRIBUTE_PATTERN_MATCH | 01_2008_QĐ-BTP-12751.docx | 0 → 0 | — |
-| NO_ATTRIBUTE_PATTERN_MATCH | 01_2009_QĐ-UBND-42369.docx | 0 → 0 | — |
-| NO_ATTRIBUTE_PATTERN_MATCH | 01_2013_QĐ-UBND-33808.docx | 0 → 0 | — |
-| NO_ATTRIBUTE_PATTERN_MATCH | 01_2013_QĐ-UBND-86412.docx | 0 → 0 | — |
-| NO_ATTRIBUTE_PATTERN_MATCH | 01_2014_QĐ-UBND-35660.docx | 0 → 1 | actor: doanh nghiệp |
-| NO_ATTRIBUTE_PATTERN_MATCH | 01_2016_QĐ-UBND-96238.docx | 0 → 0 | — |
-| NO_ATTRIBUTE_PATTERN_MATCH | 01_2016_QĐ-UBND-97532.docx | 0 → 0 | — |
-| NO_ATTRIBUTE_PATTERN_MATCH | 01_2017_QĐ-UBND-117945.docx | 0 → 0 | — |
-| ONE_FIELD | 01_1999_QĐ-BNN-7338.docx | 1 → 2 | actor: doanh nghiệp |
-| ONE_FIELD | 01_2006_QĐ-UBND-74178.docx | 1 → 1 | — |
-| ONE_FIELD | 01_2008_QĐ-UBND-63192.docx | 1 → 1 | — |
-| ONE_FIELD | 01_2010_QĐ-UBND-76738.docx | 1 → 1 | — |
-| ONE_FIELD | 01_2016_QĐ-UBND-96230.docx | 1 → 1 | — |
-| ONE_FIELD | 01_2019_TTLT-BCA-BQP-BTP-VKSNDTC-TANDTC-170188.docx | 1 → 1 | — |
-| ONE_FIELD | 02_2009_QĐ-UBND-43591.docx | 1 → 2 | object: quyền sở hữu; object: quyền sở hữu; object: quyền sở hữu |
-| ONE_FIELD | 02_2009_QĐ-UBND-61057.docx | 1 → 1 | — |
-| ONE_FIELD | 02_2010_QĐ-UBND-44554.docx | 1 → 2 | actor: hộ gia đình |
-| ONE_FIELD | 02_2012_QĐ-UBND-102319.docx | 1 → 1 | — |
+## Quy tắc phạm vi nguồn
 
-## Giới hạn và hướng xử lý
+Nhãn mục là thông tin vị trí, không phải yêu cầu pháp lý. Không yêu cầu mục 1, mục 2, nhiều mục hoặc thứ tự tăng dần. Quy tắc LEGACY_SOURCE_BODY_V2:
 
-- Không thay đổi Parser/Linker hoặc quy tắc xác nhận cạnh. Không coi cụm từ ngoài thân đã phân tích là thuộc tính được xác nhận.
-- Phân loại nguồn ngoài phạm vi thành phần mở đầu, tiêu đề, bảng, phụ lục và trích dẫn trước khi cho phép trích thêm.
-- Người review cần kiểm tra các ví dụ trong JSON; chẩn đoán tự động giữ NEEDS_HUMAN_REVIEW.
-- Một thuộc tính được tìm thấy chưa đồng nghĩa bộ thuộc tính đầy đủ. Các giá trị là cụm từ nguồn, chưa xác nhận được quan hệ chủ thể–hoạt động–đối tượng.
+- Chỉ bổ sung khi parser chung chưa có Điều. Cần tiêu đề rõ ràng của Thông tư (kể cả liên tịch, liên ngành, liên bộ), Chỉ thị hoặc Nghị quyết trong phần đầu; câu kể như “Thông tư này…” không được coi là tiêu đề.
+- Loại các dòng trích dẫn trước khi xét nhãn; kết thúc ở Nơi nhận, phụ lục và dấu hiệu phần ký. Chức danh trong lời dẫn không tự kết thúc thân.
+- Phạm vi thân bắt đầu theo nhãn thực tế: số, chữ, phần La Mã; hoặc lời dẫn rõ ràng kết thúc bằng “như sau:”, “yêu cầu:”, “quyết nghị:” và các mẫu được kiểm thử. Mục đơn hoặc đoạn không đánh số vẫn có thể được trích khi có căn cứ phạm vi này.
+- Giữ unit_label, section_label, source_line_label và scope_evidence. Không tự gán Article/Clause/Point; các trường đó là null.
+- Chỉ dẫn sửa đổi văn bản được giữ để review; thay thế tài sản hoặc bổ sung tài sản không tự bị coi là sửa đổi luật.
+- Bảng, trích dẫn, phạm vi thiếu căn cứ và các cấu trúc chưa hỗ trợ vẫn để review. Bộ trích không xác minh hiệu lực pháp lý và không tự cấp semantic_role hoặc cạnh ngữ nghĩa.
 
-## Chạy lại
+extraction_scope ghi SOURCE_BODY. Parser gốc vẫn giữ trạng thái của nó; không đổi FAILED thành SUCCESS để che việc không nhận diện Điều.
 
-```powershell
-python -m backend.civil_semantic_cli --output-dir runtime/lightrag/attribute-baseline
-python -m backend.attribute_review_cli --baseline runtime/lightrag/nam-review-20261205 --baseline-revision 06504d7 --output-dir runtime/lightrag/attribute-review-new
-python -m unittest test.context_suite.test_civil_semantic_graph -q
-```
+## Kiểm tra trước–sau
 
-Baseline nodes.json và attributes.jsonl phải được sinh bằng code tại 06504d7 với cùng corpus. Lệnh đầu chỉ dùng khi đang ở đúng baseline. Không dùng đầu ra phiên bản mới làm baseline. JSON chẩn đoán chi tiết: `data/attribute-review/review-30.json`.
+| Mốc | File được quét | File có thuộc tính | Ghi chú |
+|---|---:|---:|---|
+| Baseline 06504d7 | 3.692 | 2.361 | Hai file đường dẫn dài bị bỏ sót |
+| Sau từ vựng và đường dẫn dài | 3.694 | 2.377 | Chưa hỗ trợ thân không có Điều |
+| PR c39d34f | 3.694 | 2.727 | Quy tắc đánh số cũ |
+| Quy tắc phạm vi nguồn V2 | 3.694 | 2.798 | Không yêu cầu chuỗi 1–2 |
 
-## Đo toàn kho cùng snapshot
+Hai mốc cuối cùng dùng cùng corpus_snapshot_sha256. Trong nhóm 602 file có ứng viên: 72 file được hỗ trợ thêm, 1 file chuyển về review; tăng ròng 71. File chuyển về review là 03_2011_CT-UBND-97130.docx: tiêu đề nằm trong khối bảng, chưa có tiêu đề được bộ trích đoạn văn xác nhận. Không kết luận file đó lỗi data. Danh sách thay đổi và bằng chứng: data/attribute-review/scope-rule-changes.json.
 
-CLI quét 3.692 file ở cả hai lượt. EXTRACTED tăng từ 2.361 lên 2.375 (+14); NO_ATTRIBUTE_PATTERN_MATCH giảm từ 710 xuống 696. Số bản ghi tăng từ 86.848 lên 97.955. Hai cạnh ngữ nghĩa và một quyết định loại giữ nguyên. 621 file không có Điều chưa được xử lý bởi thay đổi từ vựng. Hai DOCX đường dẫn dài vẫn nằm ngoài phạm vi quét của CLI hiện tại.
+## Phân loại 602 nguồn có ứng viên
 
-13 kiểm thử ngữ nghĩa đạt, gồm kiểm tra từ vựng mới, offset và phủ định. Kết quả chỉ đo độ phủ mẫu nhận diện, chưa đo precision/recall bằng nhãn chuyên gia.
+| Nhóm | Số file |
+|---|---:|
+| Thân nguồn được hỗ trợ | 421 |
+| Cần rà cấu trúc khác | 141 |
+| Chỉ dẫn sửa đổi cần review | 12 |
+| Nguồn ngắn cần kiểm tra | 13 |
+| Nội dung chủ yếu trong bảng | 15 |
 
-## Nguồn ngoài thân được phân tích
+Phân loại có thứ tự ưu tiên, không phải kết luận pháp lý. 25.485 giá trị của nhóm thân nguồn đã được đối chiếu offset với nguyên văn. Mẫu 20 file đầu tiên được lưu tại data/attribute-review/structure-sample-20.json. Đây là mẫu có chủ đích, không phải bộ nhãn độc lập để đo precision/recall.
 
-CLI xuất thêm `review-candidates.json`. Mỗi ứng viên giữ ID, đường dẫn, checksum, block nguồn, region BEFORE_BODY/AFTER_BODY, nguyên văn, trường nhận diện và offset. Tất cả có trạng thái NEEDS_REVIEW và lý do OUTSIDE_PARSED_BODY. Nội dung này chưa được tính vào files_passed, field_counts hoặc dùng làm cạnh ngữ nghĩa. Người review cần phân biệt phần mở đầu, phụ lục, trích dẫn và quy định đi kèm trước khi xác nhận.
+## Bộ mẫu 30 file
 
-Điều này cho phép xem được nội dung hệ thống từng bỏ qua mà không tự biến mọi cụm từ trong nguồn thành quy định có hiệu lực. Chưa thay đổi parser chung; các khối ngoài thân chưa có định danh Điều/Khoản/Điểm được giữ nguyên tình trạng đó.
+Mỗi nhóm lấy 10 tên file đầu theo thứ tự chữ cái từ baseline: không nhận diện Điều, có Điều nhưng không có thuộc tính, và chỉ có một loại thuộc tính. 13 file có thêm giá trị; 9 file trong nhóm không có Điều được hỗ trợ bằng phạm vi nguồn, 1 file còn cần review. 20 file ở hai nhóm còn lại có mẫu từ ngoài phạm vi đang trích; chưa tự công nhận các mẫu đó. Nguồn, checksum, offset và trước–sau được lưu trong data/attribute-review/review-30.json.
 
-## Đường dẫn dài Windows
+## Ứng viên ngoài phạm vi
 
-CLI chuẩn hóa đường dẫn IO sang dạng mở rộng Windows, đồng thời dùng cùng chuẩn khi đối chiếu catalog. Có kiểm thử DOCX trong đường dẫn hơn 260 ký tự và kiểm tra ứng viên ngoài cấu trúc không làm tăng số tệp đạt hoặc số cạnh.
+CLI xuất review-candidates.json với NEEDS_REVIEW, ID, đường dẫn, checksum, block, region BEFORE_BODY/AFTER_BODY, nguyên văn và offset. Ứng viên chưa được tính vào files_passed hoặc dùng làm cạnh. Lượt cuối có 68.404 bản ghi từ 3.347 file. Cần phân biệt phần mở đầu, bảng, phụ lục và trích dẫn trước khi xác nhận.
 
-## Kết quả sau sửa đường dẫn và bổ sung ứng viên
+## Kiểm thử và tái lập
 
-Đã quét đủ 3.694/3.694 DOCX; 3.689 file khớp catalog, 5 file chưa khớp. Có 2.377 file EXTRACTED, tăng 2 file so với lượt trước nhờ đọc được đường dẫn dài. Số file không có Điều vẫn 621, không khớp thuộc tính vẫn 696. Xuất 80.344 bản ghi ứng viên từ 3.387 file. Các ứng viên có thể nằm ở phần mở đầu, phụ lục hoặc nội dung trích dẫn, không được tính là thuộc tính đã xác nhận. Số cạnh vẫn là 2. Đã kiểm tra toàn bộ offset giá trị trong bản ghi ứng viên khớp nguyên văn đi kèm.
-
-## Phân loại 602 nguồn không có Điều nhưng có ứng viên
-
-| Nhóm | Số file | Xử lý |
-|---|---:|---|
-| Thân đánh số được hỗ trợ | 350 | Trích theo nhãn mục gốc, không gán Điều/Khoản |
-| Cần rà cấu trúc khác | 199 | Giữ ứng viên để review |
-| Có chỉ dẫn sửa đổi | 25 | Chưa tự trích phần thay thế |
-| Nguồn ngắn cần kiểm tra | 13 | Chưa kết luận lỗi data chỉ theo độ dài |
-| Nội dung chủ yếu trong bảng | 15 | Giữ ứng viên, chưa suy ra cấu trúc bảng |
-
-Phân loại có thứ tự ưu tiên, không phải các kết luận pháp lý. Đã đối chiếu 20.475 giá trị với vị trí nguyên văn của bộ trích cấu trúc đánh số. Chọn 20 file đầu tiên được hỗ trợ để rà đoạn nguồn trong `data/attribute-review/structure-sample-20.json`; đây là mẫu có chủ đích, không phải đánh giá precision/recall độc lập.
-
-## Quy tắc cấu trúc đánh số
-
-- Chỉ dùng khi parser chưa nhận diện Điều, có tiêu đề Thông tư, Chỉ thị hoặc Nghị quyết và có mục 1 đứng trước mục 2.
-- Bắt đầu tại mục 1; giữ nhãn mục và phần La Mã đúng nguồn; không tự chuyển thành Điều/Khoản/Điểm.
-- Dừng tại phần ký, Nơi nhận hoặc phụ lục. Bỏ khối bảng, dòng trích dẫn và các dòng trong ngoặc kép chưa đóng.
-- Văn bản có dòng chỉ dẫn sửa đổi, bổ sung, thay thế hoặc bãi bỏ được giữ để review.
-- Thuộc tính ghi `extraction_scope=NUMBERED_BODY`; không cấp semantic_role nên không tự sinh cạnh mới.
-- Trạng thái parser gốc được giữ. EXTRACTED chỉ xác nhận có mẫu thuộc tính trong nguồn, không xác nhận hiệu lực, độ đầy đủ hay quan hệ giữa các cụm từ.
+144 kiểm thử Context đạt (5 ca bỏ qua), 17 kiểm thử Handoff đạt. Các ca RG-04, RG-05, RG-06 và BLDS-319 giữ đúng kỳ vọng. Các ca hồi quy kiểm tra mục đơn, nhãn chữ/La Mã, thân không đánh số, phụ lục/trích dẫn không kích hoạt thân, tiêu đề giả, chức danh và thay thế tài sản. Không gọi nhà cung cấp AI.
 
 ```powershell
-python -m backend.numbered_review_cli --baseline runtime/lightrag/attribute-full-extended --output-dir runtime/lightrag/numbered-review-new
-python -m unittest test.context_suite.test_numbered_provisions test.context_suite.test_civil_semantic_graph -q
+python -m backend.civil_semantic_cli --output-dir runtime/lightrag/attribute-run-new
+python -m backend.civil_semantic_cli --verify-cases --output-dir runtime/lightrag/attribute-cases-new
+python -m unittest discover -s test/context_suite -p "test_*.py" -q
+python -m unittest discover -s test/handoff_suite -p "test_*.py" -q
 ```
 
-## Kết quả cuối
+Để tái lập nhóm 30 file, cần nodes.json và attributes.jsonl sinh bằng code baseline 06504d7 với cùng corpus. Để tái lập nhóm 602 file, cần nodes.json của lượt trước hỗ trợ thân nguồn (có review_candidate_count). Các snapshot được kiểm tra trước khi dùng; thư mục đầu ra phải mới.
 
-Cùng snapshot 3.694 DOCX sau sửa đường dẫn: số file có thuộc tính tăng từ 2.377 lên 2.727 (+350), tương đương 73,8% corpus. Còn 271 file chưa hỗ trợ cấu trúc và 696 file có Điều nhưng chưa khớp mẫu. Số bản ghi thuộc tính là 107.831. Hai cạnh ngữ nghĩa và một quyết định loại giữ nguyên. Parser chung vẫn báo FAILED ở 621 file vì không có Điều; 350 file trong số đó được bộ trích riêng nhận diện NUMBERED_BODY, không sửa trạng thái parser để che giới hạn.
+```powershell
+python -m backend.attribute_review_cli --baseline <baseline-output> --baseline-revision 06504d7 --output-dir runtime/lightrag/review-30-new
+python -m backend.numbered_review_cli --baseline <pre-source-body-output> --output-dir runtime/lightrag/review-602-new
+```
 
-Phần còn lại có 70.752 bản ghi ứng viên từ 3.363 file, giữ NEEDS_REVIEW. Không dùng số ứng viên để tăng tỷ lệ đạt. 138 ca Context đạt (5 ca bỏ qua), 17 ca Handoff đạt. Bốn ca ngữ nghĩa chuẩn giữ nguyên kỳ vọng. Không gọi nhà cung cấp AI trong lượt kiểm tra này.
+## Giới hạn còn lại
 
-Phạm vi bàn giao đã hoàn thành: công cụ rà 30 file, phân loại 602 file, mẫu 20 nguồn thật, mở rộng từ vựng, hỗ trợ cấu trúc đánh số, xử lý đường dẫn dài và kiểm tra hồi quy. Chưa tuyên bố trích đầy đủ toàn corpus hoặc xác nhận hiệu lực pháp lý. Các nhóm cấu trúc khác, bảng, phần ban hành kèm theo và độ chính xác theo nhãn chuyên gia cần phiên phát triển tiếp theo.
+Các quy tắc phạm vi là heuristic có bằng chứng nguồn, chưa thay thế kiểm chứng nghiệp vụ. Chưa xử lý mọi kiểu tiêu đề, bảng hoặc quy định ban hành kèm theo. Vẫn có thể bỏ sót do cách diễn đạt, dữ liệu nguồn hoặc parser. Cần bộ nhãn độc lập trước khi tuyên bố độ chính xác. Không dùng tỷ lệ có thuộc tính làm tỷ lệ đầy đủ hoặc chính xác pháp lý.

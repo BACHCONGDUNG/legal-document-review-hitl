@@ -104,7 +104,7 @@ def scan(path, display_path, metadata):
         candidates = [r for r in review_candidates(tree) if (r["source_ref"], r["start"], r["end"]) not in covered]
         node["review_candidates"] = candidates
         node["review_candidate_count"] = len(candidates)
-        node["attribute_structure"] = "NUMBERED_BODY" if fallback else "ARTICLES" if tree["articles"] else "UNSUPPORTED"
+        node["attribute_structure"] = "SOURCE_BODY" if fallback else "ARTICLES" if tree["articles"] else "UNSUPPORTED"
         has_attribute = any(value["status"] == "FOUND" for attr in attrs for value in attr["values"].values())
         node.update(
             status="EXTRACTED" if has_attribute else "NO_GROUNDED_ATTRIBUTES",
