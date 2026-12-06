@@ -13,6 +13,7 @@ from zipfile import BadZipFile
 
 from .app.context.civil_semantic_graph import extract_attributes, extract_block, relate, verify_change
 from .app.context.numbered_provisions import extract_numbered_attributes
+from .app.context.attached_provisions import extract_attached_attributes
 from .app.document_processing.document_number import normalize_document_number
 from .app.document_processing.parser.legal_structure_parser import parse_docx
 
@@ -100,7 +101,12 @@ def scan(path, display_path, metadata):
         attrs = list(extract_attributes(tree, doc_id, node["number"]))
         fallback = list(extract_numbered_attributes(tree, doc_id))
         attrs.extend(fallback)
-        covered = {(r["source_ref"], r["start"], r["end"]) for r in fallback}
+        attached, components = extract_attached_attributes(tree, doc_id, node["number"])
+        attrs.extend(attached)
+        node["attachment_components"] = components
+        node["attached_attribute_records"] = len(attached)
+        node["attribute_scopes"] = sorted({r.get("extraction_scope", "ARTICLES") for r in attrs})
+        covered = {(r["source_ref"], r["start"], r["end"]) for r in fallback + attached}
         candidates = [r for r in review_candidates(tree) if (r["source_ref"], r["start"], r["end"]) not in covered]
         node["review_candidates"] = candidates
         node["review_candidate_count"] = len(candidates)
@@ -241,6 +247,9 @@ def run(corpus, catalog_path, output, case_sources=None):
         "failure_reasons": dict(Counter(n["reason"] for n in nodes if "reason" in n)),
         "parser_status_counts": dict(Counter(n["parser_status"] for n in nodes if "parser_status" in n)),
         "attribute_structure_counts": dict(Counter(n.get("attribute_structure", "READ_ERROR") for n in nodes)),
+        "files_with_attached_attributes": sum(n.get("attached_attribute_records", 0) > 0 for n in nodes),
+        "attached_attribute_records": sum(n.get("attached_attribute_records", 0) for n in nodes),
+        "attachment_status_counts": dict(Counter(c["status"] for n in nodes for c in n.get("attachment_components", []))),
         "metadata_status_counts": dict(Counter(n["metadata_status"] for n in nodes)),
         "corpus_attribute_records": sum(n["attributes_count"] for n in nodes),
         "field_counts": dict(sorted(field_counts.items())),

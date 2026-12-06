@@ -244,5 +244,64 @@
     },
     "review_candidate_records": 68404,
     "files_with_review_candidates": 3347
+  },
+  "after_legal_reference_attachments": {
+    "schema_version": "1.0",
+    "corpus_snapshot_sha256": "0468b96763f779ff61de1bcfc9f176aff7186fe6c390c2e0dedfe0874c83eb00",
+    "files": 3694,
+    "files_read": 3694,
+    "files_passed": 2928,
+    "status_counts": {
+      "EXTRACTED": 2928,
+      "NO_GROUNDED_ATTRIBUTES": 766
+    },
+    "failure_reasons": {
+      "NO_PARSED_ARTICLES": 200,
+      "NO_ATTRIBUTE_PATTERN_MATCH": 566
+    },
+    "parser_status_counts": {
+      "FAILED": 621,
+      "PARTIAL": 823,
+      "SUCCESS": 2250
+    },
+    "attribute_structure_counts": {
+      "SOURCE_BODY": 421,
+      "ARTICLES": 3073,
+      "UNSUPPORTED": 200
+    },
+    "files_with_attached_attributes": 219,
+    "attached_attribute_records": 17844,
+    "attachment_status_counts": {
+      "NEEDS_REVIEW": 95,
+      "SOURCE_LINKED": 221
+    },
+    "metadata_status_counts": {
+      "MATCHED": 3689,
+      "MISSING": 5
+    },
+    "corpus_attribute_records": 128023,
+    "field_counts": {
+      "activity": 14380,
+      "actor": 56727,
+      "condition": 41957,
+      "exception": 3552,
+      "modality": 40134,
+      "object": 50756,
+      "right_or_duty": 38885,
+      "semantic_role": 5,
+      "temporal_scope": 12422,
+      "territory": 5140
+    },
+    "edges": 2,
+    "other_decisions": {
+      "REJECTED": 1
+    },
+    "file_relation_counts": {
+      "NO_RELATION_FOUND": 2909,
+      "INSUFFICIENT_DATA": 782,
+      "HAS_RELATION": 3
+    },
+    "review_candidate_records": 50922,
+    "files_with_review_candidates": 3345
   }
 }
