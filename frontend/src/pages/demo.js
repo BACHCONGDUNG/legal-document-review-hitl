@@ -342,6 +342,9 @@ function renderAnalysisSummary(panel, report) {
     node('p',(labels[report.status] || report.status) + ' · ' + report.coverage.targets_with_diff
       + '/' + report.coverage.target_count + ' đích có kết quả so sánh'),
     node('p',report.coverage.catalog_candidates + ' ứng viên trong danh mục tại lúc tìm đích','source'),
+    node('p','Truy xuất ngữ cảnh: ' + ({
+      NOT_RUN: 'chưa chạy', PARTIAL: 'mới có ở một phần các đích', COMPLETE: 'đã có kết quả ở tất cả đích'
+    }[report.coverage.retrieval] || 'chưa rõ') + '.','source'),
     node('p','Tác động gián tiếp: chưa phân tích.','review-reason'));
   if (report.unresolved_amendments.length) {
     const pending = node('details');
@@ -374,6 +377,29 @@ function renderAnalysisSummary(panel, report) {
   panel.append(summary);
 }
 
+function renderTargetContext(target) {
+  const retrieval = target.retrieval;
+  const panel = node('details',undefined,'target-context');
+  panel.append(node('summary','Ngữ cảnh và đoạn nguồn của đích này'));
+  if (!retrieval?.retrieval_attempted) {
+    panel.append(node('p','Chưa truy xuất được ngữ cảnh. Báo cáo trước–sau vẫn có thể xem.'));
+  } else {
+    const items = retrieval.items || [];
+    if (!items.some(item => item.evidence.length)) {
+      panel.append(node('p','Chưa có đoạn nguồn truy xuất đã xác minh.'));
+    }
+    for (const item of items) {
+      if (item.general_context) panel.append(node('p',item.general_context));
+      renderEvidenceDetails(panel,'Nguồn · ' + item.amendment_id,item.evidence,target.source_bindings);
+      for (const issue of item.issues) addIssue(panel,issue);
+    }
+  }
+  for (const reason of retrieval?.issues || []) {
+    panel.append(node('p',reason,'source'));
+  }
+  return panel;
+}
+
 function renderTargets() {
   const panel = $('#target-lookup');
   panel.replaceChildren(node('h3','Văn bản đích tìm được từ S'));
@@ -392,7 +418,10 @@ function renderTargets() {
     if (target.selection_reason) card.append(node('p', target.selection_reason, 'source selection-reason'));
     if (target.error) card.append(node('p',target.error.message || target.error,'report-issue error'));
     sourceInstructions(card,target.instructions);
-    if (target.report) card.append(selectTargetAction('Xem báo cáo đích này',()=>showReport(target.report,{withContext:!scoped})));
+    if (target.report) {
+      card.append(selectTargetAction('Xem báo cáo đích này',()=>showReport(target.report,{withContext:!scoped})));
+      if (scoped) card.append(renderTargetContext(target));
+    }
     for (const candidate of target.candidates) {
       const row = node('div',null,'report-issue');
       row.append(node('strong',candidate.filename),

@@ -156,6 +156,23 @@ class ProcessingIssue(TypedDict):
     amendment_id: Optional[str]
 
 
+class TargetRetrievalItem(TypedDict):
+    amendment_id: str
+    general_context: str
+    evidence: list[EvidenceRef]
+    verified: bool
+    issues: list[ProcessingIssue]
+
+
+class TargetRetrieval(TypedDict):
+    comparison_id: str
+    state: Literal['NOT_RUN', 'PARTIAL', 'READY']
+    retrieval_attempted: bool
+    index_scope: Optional[str]
+    issues: list[str]
+    items: list[TargetRetrievalItem]
+
+
 class DocumentIdentity(TypedDict):
     document_id: str
     role: Literal['BASE', 'AMENDMENT', 'REFERENCE']
