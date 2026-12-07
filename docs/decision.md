@@ -1,5 +1,16 @@
 # Tài liệu HCI
 
+**Đối chiếu triển khai ngày 07/12/2026.** Main `8e5793a` đã có demo S nhiều đích, các mẫu ADD/REPEAL và ngữ cảnh LightRAG theo từng đích. Xem [trạng thái hiện tại](common-baseline.md) và [hợp đồng demo cấp S](s-analysis-demo.md). Các phân công, quyết định và kết quả mang ngày/commit tháng 11 bên dưới được đọc theo mốc lịch sử. Nghiệm thu phiên bản pháp lý, LLM và tác động gián tiếp tiếp tục theo BRD/SRS.
+
+## Quyết định thực thi được xác định qua main ngày 07/12/2026
+
+- Demo cấp S dùng ba điểm gọi POST /api/demo/analyses, GET /api/demo/analyses/{analysis_id} và POST /api/demo/analyses/{analysis_id}/targets/{target_id}. ComparisonReport tiếp tục là hợp đồng từng đích.
+- ID chỉ dẫn cấp S dựa trên vị trí nguồn; kết quả cục bộ được định danh bằng target_id và amendment_id. Binding giữ hash S, V1 và snapshot danh mục để kiểm tra khi gửi lại.
+- API cấp S và /api/compare dùng chung dịch vụ đối chiếu. Ngữ cảnh retrieval được lưu vào từng đích; cấu hình thiếu giữ kết quả cục bộ và thông báo truy xuất.
+- CLI nhập kho có manifest và cơ chế chạy tiếp. Báo cáo demo cấp S lưu trong bộ nhớ một worker; lựa chọn lưu bền của sản phẩm còn mở.
+- Chọn hoặc upload đúng file giữ historical_version_verified=false. Trích hiệu lực/chuyển tiếp cung cấp bằng chứng để rà soát.
+- Các công nghệ model/rubric và cơ chế tìm–kiểm chứng B tiếp tục cần quyết định. Màu nút hoặc độ phủ thuộc tính chưa xác nhận đúng phiên bản và tác động.
+
 Nội dung được duy trì tại [module-owner-decisions-hci.md](module-owner-decisions-hci.md).
 
 ## Bổ sung nghiệp vụ hai loại quan hệ — 27/11/2026
