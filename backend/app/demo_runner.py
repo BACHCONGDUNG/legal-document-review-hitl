@@ -6,6 +6,7 @@ LightRAG is off, explicitly reported, rather than simulated as successful.
 import os
 from copy import deepcopy
 from .document_processing.effect_extractor import extract_effect_info
+from .document_processing.target_lookup import verify_comparison_base
 from .pipeline import AnalysisOutcome, check_deadline, issue
 from .document_processing.document_adapter import adapt_documents
 from .document_processing.amendment_linker import link_amendments
@@ -52,11 +53,16 @@ def classify_demo_results(results):
 
 
 def run_demo_analysis(parsed, comparison_id, deadline, *, context_client=None, context_sink=None, pack_context_blocks=False,
-                      verified_base_number=None):
+                      verified_base_number=None, base_catalog=None, expected_base_number=None):
+    base = next(document for document in parsed if document.document.role == 'BASE')
+    amendment = next(document for document in parsed if document.document.role == 'AMENDMENT')
+    base_number = verify_comparison_base(base, amendment, base_catalog,
+                                         expected_number=expected_base_number,
+                                         verified_number=verified_base_number)
     boundary = adapt_documents(parsed)
     check_deadline(deadline)
-    items, warnings = link_amendments(boundary, verified_base_number=verified_base_number)
-    source_effects=extract_effect_info(next(p for p in parsed if p.document.role=='AMENDMENT'))
+    items, warnings = link_amendments(boundary, verified_base_number=base_number)
+    source_effects = extract_effect_info(amendment)
     for item in items:
         item['effect_info']=deepcopy(source_effects)
         validate_amendment(item,boundary.documents,boundary.clauses)

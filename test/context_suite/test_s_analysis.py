@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.document_processing.target_lookup import Candidate
 from backend.shared_demo import ROOT, create_app
+from test.demo_suite.test_web_demo import docx
 
 
 class SAnalysisTests(unittest.TestCase):
@@ -74,6 +75,59 @@ class SAnalysisTests(unittest.TestCase):
                 self.assertEqual(client.get(url).json(), final)
                 self.assertFalse(any(entry['target_id'] == entries[1].number for entry in final['errors']))
                 self.assertEqual(client.get('/api/demo/analyses/unknown').status_code, 404)
+
+
+    def test_same_number_targets_use_cited_authority_and_date_before_comparison(self):
+        folder = ROOT / 'data/legal-dataset-study/data/lightrag'
+        number = '55/2006/QĐ-UBND'
+        entries = []
+        for key, issuer, date in [(49067, 'UBND tỉnh Quảng Nam', '15/12/2006'),
+                                   (56281, 'UBND tỉnh Quảng Ngãi', '22/09/2006')]:
+            path = folder / f'55_2006_QĐ-UBND-{key}.docx'
+            entries.append(Candidate(number, path, sha256(path.read_bytes()).hexdigest(),
+                                     '', date, 'test catalog', 'History unverified', issuing_body=issuer))
+        correct, wrong = entries
+        with TemporaryDirectory() as runtime, patch('backend.shared_demo.load_catalog', return_value=entries):
+            with TestClient(create_app(settings={}, runtime=Path(runtime))) as client:
+                for citation in [
+                    ' của Ủy ban nhân dân tỉnh Quảng Nam',
+                    ' ngày 15 tháng 12 năm 2006',
+                    ' ngày 15 tháng 12 năm 2006 của UBND tỉnh Quảng Nam',
+                ]:
+                    with self.subTest(citation=citation):
+                        s = docx(f'Điều 1. Sửa đổi một số điều của Quyết định số {number}{citation}',
+                                 'Điều 1 được sửa đổi như sau:', '“Điều 1. Nội dung mới kiểm thử.”')
+                        files = {'doc_s': ('s.docx', s)}
+                        initial = client.post('/api/demo/analyses', files=files).json()
+                        target, = initial['targets']
+                        self.assertEqual([entry['id'] for entry in target['candidates']], [correct.id])
+                        endpoint = f"/api/demo/analyses/{initial['analysis_id']}/targets/{quote(number, safe='')}"
+                        wrong_files = {**files, 'doc_v1': (wrong.path.name, wrong.path.read_bytes())}
+                        rejected = client.post(endpoint, files=wrong_files).json()
+                        self.assertEqual(rejected['errors'][0]['code'], 'V1_IDENTITY_MISMATCH')
+                        self.assertEqual(rejected['coverage']['targets_with_diff'], 0)
+                        self.assertIsNone(rejected['targets'][0]['report'])
+
+                        legacy = client.post('/api/compare', files=wrong_files)
+                        self.assertEqual(legacy.status_code, 422)
+                        self.assertEqual(legacy.json()['detail']['code'], 'V1_IDENTITY_MISMATCH')
+
+                        accepted = client.post(endpoint, data={'candidate_id': correct.id},
+                            files={**files, 'doc_v1': (correct.path.name, correct.path.read_bytes())}).json()
+                        self.assertEqual(accepted['errors'], [])
+                        self.assertEqual(accepted['coverage']['targets_with_diff'], 1)
+                        self.assertEqual(accepted['targets'][0]['source_bindings']['v1']['content_sha256'],
+                                         correct.digest)
+
+                s = docx(f'Điều 1. Sửa đổi một số điều của Quyết định số {number}',
+                         'Điều 1 được sửa đổi như sau:', '“Điều 1. Nội dung mới kiểm thử.”')
+                files = {'doc_s': ('s.docx', s)}
+                initial = client.post('/api/demo/analyses', files=files).json()
+                endpoint = f"/api/demo/analyses/{initial['analysis_id']}/targets/{quote(number, safe='')}"
+                ambiguous = client.post(endpoint, data={'candidate_id': correct.id},
+                    files={**files, 'doc_v1': (correct.path.name, correct.path.read_bytes())}).json()
+                self.assertEqual(ambiguous['errors'][0]['code'], 'V1_IDENTITY_AMBIGUOUS')
+                self.assertEqual(ambiguous['coverage']['targets_with_diff'], 0)
 
 
 if __name__ == '__main__':

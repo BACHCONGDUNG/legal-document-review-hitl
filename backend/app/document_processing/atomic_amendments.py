@@ -6,16 +6,21 @@ import re
 
 LABEL = r'\d+[a-zđ]?'
 LIST = rf'{LABEL}(?:\s*(?:,|và)\s*{LABEL})*'
+ARTICLE_HEADING = re.compile(r'^[ \t]*Điều\s+(\d+[a-zđ]*)\s*[.:]', re.I | re.M)
 ACTION = re.compile(r'\b(sửa đổi|bổ sung|bãi bỏ)\s+',re.I)
 
 def plan(text, quote):
     """Return atomic (operation, locator, anchor, payload) plans or None."""
     insert=re.fullmatch(rf'Bổ sung Điều\s+({LABEL})\s+vào sau Điều\s+({LABEL})\s*:',text,re.I)
     if insert:
-        new,anchor=insert.groups()
-        if not quote:return None
-        if not re.match(rf'^Điều\s+{re.escape(new)}\s*[.:]',quote[0],re.I):return None
-        return [('ADD',(new.casefold(),None,None),(anchor.casefold(),None,None),quote[0])]
+        new, anchor = (label.casefold() for label in insert.groups())
+        if not quote:
+            return None
+        headings = list(ARTICLE_HEADING.finditer(quote[0]))
+        if (len(headings) != 1 or headings[0].start() != 0
+                or headings[0].group(1).casefold() != new):
+            return None
+        return [('ADD', (new, None, None), (anchor, None, None), quote[0])]
     # Limit to one explicit article and clause-level lists. Never split quoted
     # legal prose at commas or "và"; only parse the instruction itself.
     m=re.fullmatch(rf'(.+?)\s+Điều\s+({LABEL})\s*(?:như sau\s*:|\.)?',text,re.I)
@@ -38,7 +43,11 @@ def plan(text, quote):
     payloads={}
     if needed:
         if not quote:return None
-        value=quote[0];starts=list(re.finditer(rf'(?m)^({LABEL})\.\s+',value,re.I))
+        value = quote[0]
+        # The command names clauses, so an article heading would cross its scope.
+        if ARTICLE_HEADING.search(value):
+            return None
+        starts=list(re.finditer(rf'(?m)^({LABEL})\.\s+',value,re.I))
         if not starts or starts[0].start()!=0:return None
         labels=[m.group(1).casefold() for m in starts]
         if len(labels)!=len(set(labels)) or set(labels)!=set(needed):return None

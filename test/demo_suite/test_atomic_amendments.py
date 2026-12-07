@@ -70,4 +70,23 @@ class AtomicAmendmentTests(unittest.TestCase):
         self.assertTrue(all(r['text_diff'] is None for r in report['results']))
         self.assertTrue(all(r['amendment']['before_text'] is None for r in report['results']))
 
+
+    def test_single_added_article_rejects_another_peer_heading(self):
+        for other in ('Điều 19b. Điều khác', 'Điều 19a. Tiêu đề bị lặp'):
+            with self.subTest(other=other):
+                report = self.compare(base_docx('Điều 19. Nội dung cũ', 'Nội dung cũ.'),
+                    'Bổ sung Điều 19a vào sau Điều 19:',
+                    '“Điều 19a. Điều mới', '1. Nội dung 19a.', other, '1. Nội dung ngoài phạm vi.”')
+                result, = report['results']
+                self.assertIsNone(result['text_diff'])
+                self.assertIsNone(result['amendment']['after_text'])
+                self.assertTrue(result['amendment']['needs_review'])
+
+    def test_clause_payload_rejects_embedded_article_heading(self):
+        report = self.compare(base_docx('Điều 3. Nội dung cũ', '6. Nội dung cũ.'),
+            'Sửa đổi khoản 6 và bổ sung khoản 6a Điều 3 như sau:',
+            '“6. Nội dung sửa đổi.', '6a. Nội dung thêm.', 'Điều 4. Điều khác.”')
+        self.assertTrue(report['results'])
+        self.assertTrue(all(result['text_diff'] is None for result in report['results']))
+
 if __name__=='__main__':unittest.main()

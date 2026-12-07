@@ -37,7 +37,7 @@ def extract_effect_info(parsed):
             key=tuple(b['source_ref'] for b in selected)
             if key in seen:continue
             seen.add(key);quote='\n'.join(b['text'] for b in selected)
-            effects.append(dict(text=quote,
+            effects.append(dict(text=quote, scope='AMENDMENT_DOCUMENT',
                 applies_to=('Điều khoản chuyển tiếp của S' if is_transition else 'Hiệu lực của chính văn bản S')+'; phạm vi áp dụng cho từng thao tác chưa xác minh.',
                 evidence=[dict(document_id=parsed.document.document_id,source_refs=list(key),quote=quote)],
                 needs_review=True,review_reason='Trích từ S; chưa xác minh lịch sử V1, ngoại lệ hiệu lực hoặc điều kiện áp dụng cho từng trường hợp.'))

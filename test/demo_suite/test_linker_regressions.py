@@ -159,5 +159,25 @@ class LinkerRegressionTests(unittest.TestCase):
         self.assertIsNotNone(result['text_diff'])
 
 
+    def test_s_effect_clause_does_not_hide_verified_deadline_change(self):
+        base = base_docx('Điều 2. Thời hạn',
+                         '1. Người nộp hồ sơ phải thông báo trong thời hạn 30 ngày.')
+        amended = amendment_docx('Sửa đổi khoản 1 Điều 2 như sau:',
+            '“1. Người nộp hồ sơ phải thông báo trong thời hạn 15 ngày.”',
+            'Điều 2. Điều khoản thi hành',
+            'Thông tư này có hiệu lực từ ngày 1 tháng 1 năm 2020.')
+        result, = self.compare(base, amended)['results']
+        effect, = result['amendment']['effect_info']
+        change, = result['semantic_diff']['changes']
+        aspect, = change['aspects']
+        self.assertEqual(effect['scope'], 'AMENDMENT_DOCUMENT')
+        self.assertTrue(effect['needs_review'])
+        self.assertTrue(change['needs_review'])
+        self.assertIn(effect['review_reason'], change['review_reason'])
+        self.assertTrue(change['is_meaningful_change'])
+        self.assertEqual((aspect['field_group'], aspect['old_value'], aspect['new_value']),
+                         ('TIME_QUANTITY', '30 ngày', '15 ngày'))
+
+
 if __name__ == '__main__':
     unittest.main()

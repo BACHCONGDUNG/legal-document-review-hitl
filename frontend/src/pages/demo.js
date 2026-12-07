@@ -396,7 +396,7 @@ function renderTargets() {
     for (const candidate of target.candidates) {
       const row = node('div',null,'report-issue');
       row.append(node('strong',candidate.filename),
-        node('p',[candidate.document_date,candidate.version_note,candidate.source].filter(Boolean).join(' · '),'source'),
+        node('p',[candidate.issuing_body,candidate.document_date,candidate.version_note,candidate.source].filter(Boolean).join(' · '),'source'),
         selectTargetAction('Dùng phiên bản này',()=>runRequest(signal=>compareTarget(target,candidate,null,signal))));
       card.append(row);
     }

@@ -10,7 +10,7 @@ from fastapi import File, Form, HTTPException, Response, UploadFile
 
 from .app.demo_runner import run_demo_analysis
 from .app.document_processing.effect_extractor import extract_effect_info
-from .app.document_processing.target_lookup import base_identity, discover_targets, file_digest
+from .app.document_processing.target_lookup import discover_targets, file_digest
 from .app.pipeline import PipelineInputError, run_comparison
 from .app.s_analysis import Analysis, AnalysisStore, snapshot_id, source_binding
 from .main import DEADLINE_SECONDS, MAX_REFERENCE_FILES, _comparison_lock, _save_upload
@@ -108,15 +108,13 @@ def compare_target(analysis, target, base, amendment, references, candidate_id, 
             def analyze(parsed, comparison_id, inner_deadline):
                 def identity_catalog():
                     entries = tuple(catalog().values())
-                    return entries if snapshot_id(entries) == analysis.catalog_snapshot_id else ()
+                    if snapshot_id(entries) != analysis.catalog_snapshot_id:
+                        raise PipelineInputError('V1_CATALOG_CHANGED',
+                                                 'Danh mục V1 đã đổi. Hãy tìm lại văn bản gốc từ S.')
+                    return entries
 
-                actual = base_identity(parsed[0], identity_catalog)
-                if actual != expected:
-                    message = (f'File có số hiệu {actual}, đích yêu cầu {expected}.' if actual else
-                               f'Chưa xác minh được số hiệu của file. Hãy bổ sung bản có số hiệu {expected}.')
-                    raise PipelineInputError('V1_IDENTITY_MISMATCH', message)
                 return run_demo_analysis(parsed, comparison_id, inner_deadline,
-                                         verified_base_number=actual)
+                                         base_catalog=identity_catalog, expected_base_number=expected)
 
             report = run_comparison(documents, str(uuid4()), deadline=deadline, analysis_runner=analyze)
             bindings = {doc.document_id: source_binding(doc, digests[doc.document_id],
