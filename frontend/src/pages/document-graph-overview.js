@@ -169,6 +169,7 @@ export function createGraphOverview(container, make, request, openNeighborhood, 
     item.style.setProperty('--relation-color', color);
     const input = make('input');
     input.type = 'checkbox';
+    input.setAttribute('aria-label', label);
     input.checked = true;
     input.disabled = true;
     const count = make('span', '', 'graph-filter-count');
