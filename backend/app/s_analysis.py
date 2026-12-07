@@ -9,7 +9,8 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
-from .schemas.report_validation import validate_report
+from .schemas.contracts import TargetRetrieval
+from .schemas.report_validation import validate_payload, validate_report
 
 
 def source_binding(document, digest, source=None):
@@ -24,6 +25,29 @@ def source_binding(document, digest, source=None):
 
 def instruction_id(instruction):
     return 's:' + '+'.join(instruction['source_refs'])
+
+
+def target_retrieval(report, artifact):
+    artifact = artifact or {}
+    attempted = bool(artifact.get('retrieval_attempted'))
+    retrieval: TargetRetrieval = {
+        'comparison_id': report['comparison_id'],
+        'state': artifact['state'] if attempted else 'NOT_RUN',
+        'retrieval_attempted': attempted,
+        'index_scope': artifact.get('index_scope'),
+        'issues': artifact.get('issues', []),
+        'items': artifact.get('items', []) if attempted else [],
+    }
+    validate_payload(TargetRetrieval, retrieval)
+    # Evidence was already validated against the input in the pair runner.
+    # Check that the context projection still points to those exact items.
+    amendments = {result['amendment']['amendment_id']: result['amendment']['context']
+                  for result in report['results']}
+    for item in retrieval['items']:
+        context = amendments.get(item['amendment_id'])
+        if context is None or item['evidence'] != context['evidence']:
+            raise ValueError('Retrieval evidence is not bound to the pair report')
+    return retrieval
 
 
 @dataclass
@@ -61,7 +85,7 @@ class Analysis:
             key = found['document_number']
             target = {**found, 'target_id': key, 'lookup_status': found['status'],
                       'report': None, 'source_bindings': {}, 'version_id': None,
-                      'selection': None, 'error': self.attempt_errors.get(key)}
+                      'selection': None, 'retrieval': None, 'error': self.attempt_errors.get(key)}
             if target['error']:
                 errors.append({'target_id': key, **target['error']})
             completed = self.comparisons.get(key)
@@ -108,6 +132,11 @@ class Analysis:
                             'detail': item['review_reason'],
                         })
             targets.append(target)
+        retrievals = [target['retrieval'] or {} for target in targets]
+        retrieval_status = 'NOT_RUN'
+        if any(retrieval.get('retrieval_attempted') for retrieval in retrievals):
+            retrieval_status = ('COMPLETE' if all(retrieval.get('state') == 'READY'
+                                                  for retrieval in retrievals) else 'PARTIAL')
         return {
             'analysis_id': self.analysis_id,
             'amendment_document': self.amendment_document,
@@ -120,7 +149,7 @@ class Analysis:
                                     'FAILED' if not analyzed else
                                     'PARTIAL' if unresolved or errors or any(
                                         t['status'] != 'SUCCESS' for t in targets) else 'COMPLETE'),
-                'retrieval': 'NOT_RUN', 'indirect_analysis': 'NOT_RUN',
+                'retrieval': retrieval_status, 'indirect_analysis': 'NOT_RUN',
             },
             'targets': targets, 'unresolved_amendments': unresolved,
             'effect_info': self.effects,
@@ -133,7 +162,7 @@ class Analysis:
             'errors': errors,
         }
 
-    def save_comparison(self, target_id, report, bindings, selection):
+    def save_comparison(self, target_id, report, bindings, selection, context):
         validate_report(report)
         identities = [report['base_document'], report['amendment_document'],
                       *report['reference_documents']]
@@ -145,6 +174,7 @@ class Analysis:
         self.comparisons[target_id] = {
             'report': report, 'source_bindings': bindings,
             'selection': selection, 'version_id': bindings['v1']['version_id'],
+            'retrieval': target_retrieval(report, context),
         }
         self.attempt_errors.pop(target_id, None)
 

@@ -8,8 +8,10 @@ from urllib.parse import quote
 
 from fastapi.testclient import TestClient
 
+from backend.app.context.shared_service import SharedContextService
 from backend.app.document_processing.target_lookup import Candidate
 from backend.shared_demo import ROOT, create_app
+from test.context_suite.test_shared_demo import DoubleOwnedServer, SETTINGS
 from test.demo_suite.test_web_demo import docx
 
 
@@ -128,6 +130,95 @@ class SAnalysisTests(unittest.TestCase):
                     files={**files, 'doc_v1': (correct.path.name, correct.path.read_bytes())}).json()
                 self.assertEqual(ambiguous['errors'][0]['code'], 'V1_IDENTITY_AMBIGUOUS')
                 self.assertEqual(ambiguous['coverage']['targets_with_diff'], 0)
+
+
+
+class SAnalysisContextTests(unittest.TestCase):
+    @staticmethod
+    def sources():
+        numbers = ('01/2020/NĐ-CP', '02/2020/NĐ-CP')
+        old_texts = ('Cơ quan A phải báo cáo trong 30 ngày.', 'Bên nhận tài sản có 45 ngày để báo cáo.')
+        bases = [docx(f'Số: {number}', 'Điều 2. Thời hạn', text)
+                 for number, text in zip(numbers, old_texts)]
+        amendment = docx(
+            f'Điều 1. Sửa đổi một số điều của Nghị định số {numbers[0]}',
+            'Thay cụm từ “30 ngày” bằng “15 ngày” tại Điều 2.',
+            f'Điều 2. Sửa đổi một số điều của Nghị định số {numbers[1]}',
+            'Thay cụm từ “45 ngày” bằng “20 ngày” tại Điều 2.',
+        )
+        return numbers, old_texts, bases, amendment
+
+    def test_context_is_saved_by_target_and_wrong_v1_cannot_start_retrieval(self):
+        numbers, old_texts, bases, amendment = self.sources()
+
+        class TrackingServer(DoubleOwnedServer):
+            instances = []
+
+        with TemporaryDirectory() as runtime, patch('backend.shared_demo.load_catalog', return_value=[]):
+            service = SharedContextService(ROOT, runtime, SETTINGS, server_factory=TrackingServer)
+            with TestClient(create_app(service=service)) as client:
+                files = {'doc_s': ('s.docx', amendment)}
+                initial = client.post('/api/demo/analyses', files=files).json()
+                url = '/api/demo/analyses/' + initial['analysis_id']
+
+                def compare(index, base):
+                    response = client.post(url + '/targets/' + quote(numbers[index], safe=''),
+                        files={**files, 'doc_v1': (f'v1-{index}.docx', base)})
+                    self.assertEqual(response.status_code, 200, response.text[:500])
+                    return response.json()
+
+                first = compare(0, bases[0])
+                self.assertEqual(first['coverage']['retrieval'], 'PARTIAL')
+                self.assertIsNone(first['targets'][1]['retrieval'])
+                first_context = first['targets'][0]['retrieval']
+                self.assertEqual(first_context['state'], 'READY')
+                self.assertEqual(len(TrackingServer.instances), 1)
+
+                rejected = compare(1, bases[0])
+                self.assertEqual(rejected['errors'][0]['code'], 'V1_IDENTITY_MISMATCH')
+                self.assertEqual(len(TrackingServer.instances), 1)
+                self.assertEqual(rejected['targets'][0]['retrieval'], first_context)
+
+                final = compare(1, bases[1])
+                self.assertEqual(final['coverage']['retrieval'], 'COMPLETE')
+                self.assertEqual(final['coverage']['indirect_analysis'], 'NOT_RUN')
+                self.assertEqual(final['targets'][0]['retrieval'], first_context)
+                for index, target in enumerate(final['targets']):
+                    retrieval = target['retrieval']
+                    self.assertEqual(retrieval['comparison_id'], target['report']['comparison_id'])
+                    base_quotes = {evidence['quote'] for item in retrieval['items']
+                                   for evidence in item['evidence'] if evidence['document_id'] == 'v1'}
+                    self.assertIn(old_texts[index], base_quotes)
+                    self.assertNotIn(old_texts[1 - index], base_quotes)
+                self.assertEqual(len(TrackingServer.instances), 2)
+                self.assertTrue(all(server.finished for server in TrackingServer.instances))
+                self.assertEqual(client.get(url).json(), final)
+                self.assertNotIn(SETTINGS['GEMINI_API_KEY'], str(final))
+
+    def test_text_diff_survives_disabled_or_empty_retrieval(self):
+        numbers, _, bases, amendment = self.sources()
+
+        class EmptyServer(DoubleOwnedServer):
+            behavior = 'empty'
+            instances = []
+
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled), TemporaryDirectory() as runtime:
+                service = SharedContextService(ROOT, runtime, SETTINGS if enabled else {},
+                                               server_factory=EmptyServer)
+                with patch('backend.shared_demo.load_catalog', return_value=[]), TestClient(
+                        create_app(service=service)) as client:
+                    files = {'doc_s': ('s.docx', amendment)}
+                    initial = client.post('/api/demo/analyses', files=files).json()
+                    url = f"/api/demo/analyses/{initial['analysis_id']}/targets/{quote(numbers[0], safe='')}"
+                    response = client.post(url, files={**files, 'doc_v1': ('v1.docx', bases[0])})
+                    self.assertEqual(response.status_code, 200, response.text[:500])
+                    report = response.json()
+                    target = report['targets'][0]
+                    self.assertTrue(any(result['text_diff'] for result in target['report']['results']))
+                    self.assertEqual(report['coverage']['retrieval'], 'PARTIAL' if enabled else 'NOT_RUN')
+                    self.assertEqual(target['retrieval']['state'], 'PARTIAL' if enabled else 'NOT_RUN')
+                    self.assertFalse(any(item['evidence'] for item in target['retrieval']['items']))
 
 
 if __name__ == '__main__':

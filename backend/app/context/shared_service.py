@@ -6,14 +6,15 @@ provider work; corpus cleanup is separate from comparison cleanup.
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from functools import cache
 from pathlib import Path
 from threading import Lock
 import time
 import uuid
 
 from ..demo_runner import run_demo_analysis
-from ..document_processing.target_lookup import load_catalog
-from ..pipeline import issue
+from ..document_processing.target_lookup import load_catalog, verify_comparison_base
+from ..pipeline import check_deadline, issue
 from .owned_server import OwnedLightRAG
 from .provider_settings import provider_environment
 from .lightrag_client import RetrievalError
@@ -162,9 +163,22 @@ class SharedContextService:
         with self.state_lock:
             return deepcopy(self.comparisons.get(comparison_id))
 
-    def compare(self, parsed, comparison_id, deadline, *, catalog=None):
+    def compare(self, parsed, comparison_id, deadline, *, catalog=None, expected_base_number=None):
+        @cache
+        def comparison_catalog():
+            return tuple(catalog() if catalog is not None else load_catalog(self.root))
+
+        verified_number = None
+        if expected_base_number:
+            # Reject a wrong V1 or stale catalogue before starting a provider.
+            base = next(document for document in parsed if document.document.role == 'BASE')
+            amendment = next(document for document in parsed if document.document.role == 'AMENDMENT')
+            verified_number = verify_comparison_base(
+                base, amendment, comparison_catalog, expected_number=expected_base_number)
+            check_deadline(deadline)
+
         server = client = None
-        artifact = dict(state='FAILED', issues=[], items=[], graph=None,
+        artifact = dict(state='FAILED', issues=[], items=[], graph=None, retrieval_attempted=False,
                         index_scope='CITED_AMENDMENT_BLOCKS_AND_UPLOADED_REFERENCES')
         acquired = self.gate.acquire(blocking=False)
         try:
@@ -174,6 +188,7 @@ class SharedContextService:
             server.deadline = min(server.deadline, deadline)
             server.comparison_id = comparison_id
             client = server.start()
+            artifact['retrieval_attempted'] = client is not None
         except RetrievalError as exc:
             artifact['issues'].append(exc.code)
         except (ValueError, OSError):
@@ -190,11 +205,10 @@ class SharedContextService:
                         artifact['graph'] = graph_view(client.graph(), registry)
                     except (RetrievalError, ValueError):
                         artifact['issues'].append('GRAPH_UNAVAILABLE_OR_UNVERIFIED')
-            catalog = catalog if catalog is not None else lambda: load_catalog(self.root)
             outcome = run_demo_analysis(parsed, comparison_id, deadline,
                 context_client=client, context_sink=capture,
                 pack_context_blocks=self.settings.get('LEGAL_AI_PROVIDER') == 'groq-jina',
-                base_catalog=catalog)
+                base_catalog=comparison_catalog, verified_base_number=verified_number)
             artifact['state'] = 'READY' if artifact['items'] and all(x['verified'] for x in artifact['items']) and not artifact['issues'] else 'PARTIAL'
             for code in artifact['issues']:
                 outcome.warnings.append(issue('context', code, 'LightRAG chưa xác minh được; xem trạng thái Context.'))
