@@ -1,6 +1,8 @@
 # WORKFLOW — Quy trình làm việc, Git và kiểm thử chéo
 
-**HCI, Nhóm 6 — cập nhật 22/11/2026.** Phạm vi chỉ S, kho dân sự, nhiều đích và tác động gián tiếp là thiết kế mục tiêu. Hiện trạng mã và kết quả kiểm tra HCI được ghi tại [nền HCI](common-baseline.md). Phân công theo [module](module.md). Công việc nghiên cứu ngắn hạn được theo dõi trong tài liệu tiến độ của nhóm.
+**Đối chiếu triển khai ngày 07/12/2026.** Main `8e5793a` đã có demo S nhiều đích, các mẫu ADD/REPEAL và ngữ cảnh LightRAG theo từng đích. Xem [trạng thái hiện tại](common-baseline.md) và [hợp đồng demo cấp S](s-analysis-demo.md). Các phân công, quyết định và kết quả mang ngày/commit tháng 11 bên dưới được đọc theo mốc lịch sử. Nghiệm thu phiên bản pháp lý, LLM và tác động gián tiếp tiếp tục theo BRD/SRS.
+
+**HCI, Nhóm 6.** Phân công giữ theo [module](module.md); trạng thái triển khai mới nhất ở [nền HCI](common-baseline.md).
 
 
 **Dự án:** Legal Document Change Detection — HCI, Nhóm 6

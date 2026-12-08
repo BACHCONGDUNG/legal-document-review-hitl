@@ -1,9 +1,8 @@
 # Bảng thuật ngữ
 
-**HCI, Nhóm 6 — cập nhật 22/11/2026.** Phạm vi chỉ S, kho dân sự, nhiều đích và tác động gián tiếp là thiết kế mục tiêu. Hiện trạng mã và kết quả kiểm tra HCI được ghi tại [nền HCI](common-baseline.md). Phân công theo [module](module.md). Công việc nghiên cứu ngắn hạn được theo dõi trong tài liệu tiến độ của nhóm.
+**HCI, Nhóm 6.** Phân công giữ theo [module](module.md); trạng thái triển khai mới nhất ở [nền HCI](common-baseline.md).
 
 
-**Phạm vi thiết kế và nền chạy:** SRS mô tả mục tiêu của dự án. Đối chiếu code hiện tại và phần sau merge tại [common-baseline.md](common-baseline.md). Nền chung dùng `backend.demo:app`, DOCX, chưa bật LightRAG/model; thêm/bãi bỏ và nhiều đích chưa được demo tự áp dụng. Schema hiện có cần được đối chiếu trước khi mở rộng. Fixture 30 → 15 ngày giữ mức tác động null và report PARTIAL, không là gold ngữ nghĩa đã duyệt.
 
 | Thuật ngữ | Định nghĩa đề xuất |
 | :--- | :--- |
@@ -25,6 +24,8 @@
 
 Người dùng nộp một văn bản sửa đổi S, có thể kèm bối cảnh. Hệ thống tìm các văn bản bị sửa và phiên bản trước sửa đổi V1 trong kho VBQPPL dân sự tiếng Việt do nhóm chuẩn bị. DOCX và PDF có lớp chữ là định dạng hỗ trợ. Hệ thống dựng nội dung sau sửa đổi ở cấp quy định, phân tích thay đổi trực tiếp và tìm tác động có thể có lên quy định trong các văn bản khác.
 
+**Phạm vi thiết kế và nền chạy:** Main HCI `8e5793a` đã có demo nhận S, báo cáo nhiều đích và ngữ cảnh LightRAG theo từng đích. Xem [nền HCI](common-baseline.md). Lựa chọn phiên bản pháp lý, LLM và tác động gián tiếp tiếp tục cần hoàn thiện.
+
 Luồng xử lý mục tiêu:
 S + bối cảnh tùy chọn → Reader/Parser → Trích yêu cầu từ S → Agent truy xuất văn bản, phiên bản và quy định đích trong kho dân sự → Dựng nội dung trước/sau và chuẩn bị ngữ cảnh → Text Diff → Semantic Diff → Classifier & Scorer → Tìm và kiểm chứng tác động gián tiếp → Báo cáo cấp S. LightRAG hỗ trợ truy xuất. LLM và bộ quy tắc dân sự hỗ trợ diễn giải và chấm mức độ.
 
@@ -37,7 +38,7 @@ gọi Pipeline và trả báo cáo để giao diện hiển thị.
 
 Không triển khai Evaluator như một module/đầu việc độc lập. Kiểm thử chủ yếu do owner bên cung cấp và bên nhận tại từng điểm nối cùng thực hiện; Đức Anh điều phối tích hợp/Pipeline/API, Đức Anh điều phối kế hoạch đánh giá. Phép đo với đáp án chuẩn được thực hiện bằng kiểm thử/script trong `test/` khi cần, không mất trách nhiệm kiểm tra nghiệp vụ.
 
-Các kiểu dữ liệu mục 1.1–1.7 mô tả hợp đồng backend hiện có cho một đích. Mục 1.8 đặc tả hợp đồng cấp S cần triển khai. Các bộ kiểm tra của hợp đồng hiện có tiếp tục áp dụng ở cấp từng đích. Kiểm tra quan hệ giữa nhiều đích, văn bản và bằng chứng tác động thuộc hợp đồng cấp S.
+Các kiểu dữ liệu mục 1.1–1.7 mô tả hợp đồng backend hiện có cho một đích. Mục 1.8 đặc tả hợp đồng cấp S mục tiêu. API demo đã triển khai một phần dữ liệu và kiểm tra quan hệ nguồn; phần tác động gián tiếp và validator đầy đủ còn cần hoàn thiện. Các bộ kiểm tra của hợp đồng hiện có tiếp tục áp dụng ở cấp từng đích. Kiểm tra quan hệ giữa nhiều đích, văn bản và bằng chứng tác động thuộc hợp đồng cấp S.
 
 ## 1. Data Structures (Cấu trúc dữ liệu dùng chung)
 
@@ -377,7 +378,7 @@ Thứ tự kiểm tra: validate_payload(ExtractedDocument, document) và validat
 
 ### 1.8 Hợp đồng báo cáo cấp S
 
-Bảng mô tả dữ liệu tối thiểu cần triển khai. Tên trường dùng để đặc tả điểm nối. Hợp đồng API và validator thực thi cần được cập nhật tương ứng.
+Bảng mô tả dữ liệu tối thiểu của sản phẩm mục tiêu. API demo cấp S đã có analysis_id, snapshot danh mục, targets, source_bindings, instruction_results, unresolved_amendments và ngữ cảnh retrieval theo đích. Các bộ kiểm tra ComparisonReport vẫn áp dụng. Tác động gián tiếp, đối chiếu lịch sử phiên bản và validator cấp S đầy đủ còn cần hoàn thiện. Điểm gọi và vòng đời thực thi được ghi tại [luồng cấp S](s-analysis-demo.md).
 
 | Trường | Nội dung tối thiểu |
 |---|---|
@@ -720,7 +721,7 @@ Việc bước bắt buộc chưa hoàn tất ảnh hưởng báo cáo cấp S t
 - Reader phải trích xuất toàn bộ nội dung có thể đọc được, giữ bảng và vị trí nguồn. Tài liệu PDF được đọc trực tiếp hoặc chuyển đổi trong Reader phải giữ khả năng truy nguồn; lựa chọn công cụ không làm thay đổi hợp đồng đầu ra.
 - Không so sánh toàn diện phần mở đầu, chữ ký hoặc phụ lục; nội dung đọc được ở các phần này có thể dùng làm ngữ cảnh hoặc bằng chứng, bao gồm bảng được dẫn chiếu.
 - Không xử lý hết yêu cầu trong S hoặc phần nguồn cần thiết phải báo PARTIAL/FAILED, không báo hoàn tất toàn bộ.
-- API mục tiêu dự kiến dùng request đồng bộ, nhận S bắt buộc, bối cảnh và tài liệu bổ sung tùy chọn. API đang chạy vẫn nhận V1 + S; chưa có endpoint chỉ S. Đo thời gian truy xuất nhiều đích và tác động gián tiếp để xác nhận giới hạn vận hành trước nghiệm thu.
+- API mục tiêu dự kiến dùng request đồng bộ, nhận S bắt buộc, bối cảnh và tài liệu bổ sung tùy chọn. Demo dùng chung đã nhận S qua /api/demo/analyses và đối chiếu V1 theo từng đích; xem s-analysis-demo.md. Đo thời gian truy xuất nhiều đích và tác động gián tiếp để xác nhận giới hạn vận hành trước nghiệm thu.
 - Khi bổ sung tài liệu, giao diện gửi S và nguồn cần thiết trong lượt phân tích mới theo UI-07. Báo cáo và bằng chứng trả về có đủ dữ liệu để tiếp tục xem sau cleanup; UI-08 quy định thời điểm kết thúc phiên.
 - Không sử dụng job nền hoặc API polling trong bản đầu.
 - Giao diện hiển thị đang xử lý, ngăn gửi lặp và không tự gửi lại khi timeout.
