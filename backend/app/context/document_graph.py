@@ -21,12 +21,32 @@ _ITEM = re.compile(r'^\s*(?:\d+(?:\.\d+)*[a-zđ]?\s*[.)]|[a-zđ]\))\s+', re.I)
 _ACTIONS = {'sửa đổi': 'AMENDS', 'bổ sung': 'SUPPLEMENTS', 'bãi bỏ': 'REPEALS'}
 _ACTION = re.compile(r'^(sửa đổi|bổ sung|bãi bỏ)\b', re.I)
 _ACTION_ANY = re.compile(r'\b(?:sửa đổi|bổ sung|bãi bỏ)\b', re.I)
+_APPLICATION_EDIT = re.compile(r'^\s*,\s*(?:sửa đổi|bổ sung)\s+(?:đơn|hồ sơ)\b', re.I)
 _BASIS = re.compile(r'^căn cứ\b', re.I)
+_BASIS_DOCUMENT_WORD = re.compile(rf'\b(?:{_DOC_TYPE})\b', re.I)
+_BASIS_COORDINATOR = re.compile(r'\bvà\s*$', re.I)
+_BASIS_NESTED_CUE = re.compile(
+    r'\b(?:về\s+(?:việc\s+)?thi hành|quy định chi tiết|hướng dẫn|sửa đổi|bổ sung)\b', re.I,
+)
+_BASIS_LOCATOR_CONNECTORS = re.compile(r'(?:[\s,]|(?:và|của|các|tại)\b)*', re.I)
 _CITES = re.compile(r'\b(?:theo|quy định tại|dẫn chiếu đến)\b', re.I)
+_STANDARD_ISSUED_BY = re.compile(r'\bquy chuẩn kỹ thuật\b.*\bban hành\s+tại\b', re.I | re.S)
 _UNIT = r'\d+[a-zđ]?\b'
 _POINT = r'(?:[a-zđ]|\d+(?:\.\d+)*)\b'
-_SCOPE = re.compile(rf'\b(?:(?:Điều|khoản)\s+{_UNIT}(?:\s*(?:,|và|đến)\s*{_UNIT})*|'
-                    rf'điểm\s+{_POINT}(?:\s*(?:,|và|đến)\s*{_POINT})*)', re.I)
+_SECTION_UNIT = r'(?:\d+(?:\.\d+)*[a-zđ]?|[IVXLCDM]+(?:\.\d+)*)\b'
+_LIST_SEPARATOR = r'(?:\s*,\s*|\s+(?:và|đến)\s+)'
+_SCOPE = re.compile(
+    rf'\b(?:(?:Điều|khoản)\s+{_UNIT}(?:{_LIST_SEPARATOR}{_UNIT})*|'
+    rf'điểm\s+{_POINT}(?:{_LIST_SEPARATOR}{_POINT})*|'
+    rf'(?:Tiểu mục|(?<!danh\s)(?<!hạng\s)Mục|Phụ lục)\s+{_SECTION_UNIT}'
+    rf'(?:{_LIST_SEPARATOR}{_SECTION_UNIT})*)', re.I,
+)
+_RENUMBERING = re.compile(
+    r'(?P<separator>[,;]|\bvà\b)\s*chuyển\s+(?:điểm|khoản|Điều)\b[^;]*?'
+    r'\bthành\s+(?:điểm|khoản|Điều)\b', re.I,
+)
+_ARTICLE_REFERENCE = re.compile(rf'\bĐiều\s+{_UNIT}', re.I)
+_SHARED_ARTICLE = re.compile(rf'\bcủa\s+(Điều\s+{_UNIT})\s*[.;:]?\s*$', re.I)
 
 
 def _number(raw):
@@ -58,6 +78,42 @@ def _metadata_node(row):
 
 def _evidence(document_id, block):
     return dict(document_id=document_id, source_refs=[block['source_ref']], quote=block['text'])
+
+
+def _basis_targets(text):
+    found_basis = False
+    for entry in text.split(';'):
+        entry = entry.strip()
+        cue = _BASIS.match(entry)
+        prefix_start = cue.end() if cue else 0
+        mention = _CITATION.search(entry, prefix_start)
+        if not mention:
+            continue
+        prefix = entry[prefix_start:mention.start()]
+        if (cue and _BASIS_DOCUMENT_WORD.search(prefix)
+                and (not _BASIS_COORDINATOR.search(_SCOPE.sub('', prefix)) or _BASIS_NESTED_CUE.search(prefix))):
+            continue
+        if not cue and prefix:
+            # A locator after a numbered basis may continue that document's description.
+            if found_basis or not _BASIS_LOCATOR_CONNECTORS.fullmatch(_SCOPE.sub('', prefix)):
+                continue
+        if number := _number(mention['number']):
+            found_basis = True
+            yield number
+
+
+def _repeal_scope(text):
+    move = _RENUMBERING.search(text)
+    if not move:
+        return [match.group() for match in _SCOPE.finditer(text)]
+    revoked = text[:move.start()]
+    locators = [match.group() for match in _SCOPE.finditer(revoked)]
+    # A final article can govern both operations when neither names another article.
+    shared = _SHARED_ARTICLE.search(text, move.end())
+    if (locators and shared and move['separator'] != ';' and not _ARTICLE_REFERENCE.search(revoked)
+            and not _ARTICLE_REFERENCE.search(text, move.start(), shared.start())):
+        locators.append(shared[1])
+    return locators
 
 
 def _relations(document_id, own_number, blocks, *, track_inline_quotes=False):
@@ -112,10 +168,18 @@ def _relations(document_id, own_number, blocks, *, track_inline_quotes=False):
             action_text = boundary[action.end():cites[0][0].start() if cites else len(boundary)]
             # A collective article heading can establish scope without asserting each operation.
             collective_heading = bool(article and re.match(r'\s*,\s*bổ sung\b', action_text, re.I))
-            if _ACTION_ANY.search(action_text) and not collective_heading:
+            if (not collective_heading and not cites and not scope and _APPLICATION_EDIT.match(action_text)
+                    and not _SCOPE.search(action_text)):
+                continue
+            compound = _ACTION_ANY.search(action_text) and not collective_heading
+            if relation == 'REPEALS':
+                locators = _repeal_scope(action_text)
+                compound = compound or (not locators and _RENUMBERING.search(action_text))
+            else:
+                locators = [m.group() for m in _SCOPE.finditer(action_text)]
+            if compound:
                 yield dict(reason='COMPOUND_ACTION', evidence=[evidence], mentioned_numbers=[n for _, n in cites])
                 continue
-            locators = [m.group() for m in _SCOPE.finditer(action_text)]
             if len(cites) == 1:
                 target = cites[0][1]
             elif not cites and scope and instruction:
@@ -127,14 +191,18 @@ def _relations(document_id, own_number, blocks, *, track_inline_quotes=False):
                            mentioned_numbers=[n for _, n in cites])
                 continue
         elif _BASIS.match(boundary):
-            relation = 'BASIS'
-            if cites and not re.search(r'\b(?:Luật|Bộ luật|Nghị định|Thông tư)\b',
-                                      boundary[_BASIS.match(boundary).end():cites[0][0].start()], re.I):
-                target = cites[0][1]  # Later citations may be nested in the basis document's description.
+            targets = dict.fromkeys(number for number in _basis_targets(boundary) if number != own_number)
+            if targets:
+                for number in targets:
+                    yield dict(relation='BASIS', target_number=number, scope=None,
+                               evidence=[evidence], basis='EXPLICIT_TEXT')
+                continue
         elif len(cites) == 1 and _CITES.search(boundary[:cites[0][0].start()]):
             relation, target = 'CITES', cites[0][1]
             cue = list(_CITES.finditer(boundary[:cites[0][0].start()]))[-1]
-            locators = [m.group() for m in _SCOPE.finditer(boundary[cue.end():cites[0][0].start()])]
+            citation_scope = boundary[cue.end():cites[0][0].start()]
+            if not _STANDARD_ISSUED_BY.search(citation_scope):
+                locators = [m.group() for m in _SCOPE.finditer(citation_scope)]
         elif not cites:
             continue
         if not relation or not target or target == own_number:

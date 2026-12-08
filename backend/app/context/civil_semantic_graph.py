@@ -1,5 +1,7 @@
 """Extract source-bound phrases and link reviewed civil-law provision patterns."""
 
+from collections import defaultdict
+from datetime import date, datetime
 import re
 
 # Patterns capture only phrases present in the source. Absent values stay unknown.
@@ -39,33 +41,78 @@ PATTERNS = {
     ),
 }
 PATTERNS = {name: re.compile(r"\b" + pattern, re.IGNORECASE) for name, pattern in PATTERNS.items()}
-# Keep the vocabulary conservative. These roles use their own source spans, in
-# addition to the general attributes. Selectors bind roles to actual provisions.
+# Roles require a proposition about the event and its consequence in the same source span.
+_THIRD_PARTY_EFFECT = r"hiệu lực đối kháng với người thứ ba"
+_REGISTRATION_AT_AUTHORITY = (
+    r"\bthời điểm đăng ký tại cơ quan có thẩm quyền"
+    r"(?: theo quy định của pháp luật(?: liên quan)?)? là thời điểm "
+    rf"biện pháp bảo đảm phát sinh {_THIRD_PARTY_EFFECT}\b"
+)
+_REGISTRATION_MOMENT_END = r"thời điểm đăng ký(?: biện pháp bảo đảm| thế chấp)?(?=\s*(?:[.;]|$))"
 ROLE_PATTERNS = {
     "sets_registration_time": re.compile(
-        r"thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất[^.;]{0,150}?"
-        r"cơ quan đăng ký (?:ghi, )?cập nhật nội dung đăng ký vào (?:Sổ địa chính|Cơ sở dữ liệu)\b", re.I),
+        r"\bthời điểm có hiệu lực của (?:việc )?đăng ký(?: thế chấp| biện pháp bảo đảm)? "
+        r"đối với quyền sử dụng đất(?:, tài sản gắn liền với đất| và tài sản gắn liền với đất)? "
+        r"là thời điểm (?:cơ quan đăng ký|văn phòng đăng ký đất đai) "
+        r"(?:ghi(?:, | hoặc ))?(?:ghi|cập nhật) nội dung đăng ký vào (?:Sổ địa chính|Cơ sở dữ liệu)\b",
+        re.I,
+    ),
+    "sets_change_registration_time": re.compile(
+        r"\btrường hợp bổ sung tài sản thế chấp là quyền sử dụng đất\b[^.;]{0,160}?"
+        r"\bthì thời điểm có hiệu lực của (?:việc )?đăng ký được xác định là thời điểm "
+        r"(?:cơ quan đăng ký|văn phòng đăng ký đất đai) ghi nội dung đăng ký thay đổi vào Sổ địa chính\b",
+        re.I,
+    ),
+    "sets_legacy_registration_time": re.compile(
+        r"\btrường hợp tài sản bảo đảm là quyền sử dụng đất\b[^.;]{0,150}?"
+        r"\bthì thời điểm đăng ký giao dịch bảo đảm là thời điểm cơ quan đăng ký nhận hồ sơ đăng ký hợp lệ\b",
+        re.I,
+    ),
     "uses_registration_time": re.compile(
-        r"thời điểm đăng ký tại cơ quan có thẩm quyền.{0,100}?"
-        r"phát sinh hiệu lực đối kháng với người thứ ba|"
-        r"thế chấp tài sản phát sinh hiệu lực đối kháng với người thứ ba kể từ thời điểm đăng ký", re.I),
+        rf"{_REGISTRATION_AT_AUTHORITY}|"
+        rf"\bthế chấp (?:tài sản|quyền sử dụng đất) phát sinh {_THIRD_PARTY_EFFECT} "
+        rf"kể từ {_REGISTRATION_MOMENT_END}|"
+        rf"\btrường hợp được đăng ký thì biện pháp bảo đảm phát sinh {_THIRD_PARTY_EFFECT}"
+        rf" kể từ {_REGISTRATION_MOMENT_END}",
+        re.I,
+    ),
     "uses_escrow_time": re.compile(
-        r"hiệu lực đối kháng.{0,95}?tài sản ký quỹ được gửi vào tài khoản phong tỏa", re.I),
-    "contract_effective": re.compile(r"hợp đồng bảo đảm đã có hiệu lực pháp luật", re.I),
+        r"\bhiệu lực đối kháng[^.;]{0,95}?tài sản ký quỹ được gửi vào tài khoản phong tỏa\b", re.I),
+    "uses_possession_time": re.compile(
+        rf"\b{_THIRD_PARTY_EFFECT}[^.;]{{0,100}}?(?:kể từ|từ) thời điểm [^,.;]{{0,80}}?"
+        r"\b(?:nắm giữ|chiếm giữ) tài sản\b",
+        re.I,
+    ),
+    "uses_uncertain_registration_time": re.compile(
+        rf"\bbiện pháp bảo đảm phát sinh {_THIRD_PARTY_EFFECT} từ khi đăng ký biện pháp bảo đảm "
+        r"hoặc bên nhận bảo đảm nắm giữ hoặc chiếm giữ tài sản bảo đảm\b|"
+        rf"\b(?:cầm cố bất động sản có|bảo lưu quyền sở hữu phát sinh) {_THIRD_PARTY_EFFECT}"
+        r" kể từ thời điểm đăng ký\b",
+        re.I,
+    ),
+    "uses_legacy_registration_time": re.compile(
+        r"\bgiao dịch bảo đảm(?: đó)? có giá trị pháp lý đối với người thứ ba,?"
+        r" kể từ thời điểm đăng ký\b", re.I),
+    "contract_effective": re.compile(
+        rf"\bbiện pháp bảo đảm chỉ phát sinh {_THIRD_PARTY_EFFECT} "
+        r"trong trường hợp hợp đồng bảo đảm đã có hiệu lực pháp luật\b", re.I),
 }
-ROLE_SELECTORS = {
-    ("99/2022/NĐ-CP", "6", "1", "a"): "sets_registration_time",
-    ("21/2021/NĐ-CP", "23", "2", None): "uses_registration_time",
-    ("91/2015/QH13", "319", "2", None): "uses_registration_time",
-    ("21/2021/NĐ-CP", "23", "5", None): "uses_escrow_time",
-    ("21/2021/NĐ-CP", "23", "1", None): "contract_effective",
+_AUTHORITY_PATTERN = re.compile(_REGISTRATION_AT_AUTHORITY, re.I)
+_ROLE_NEGATION = re.compile(r"\b(?:không|chưa)(?:\s+(?:phải(?:\s+là)?|được))?\s+$", re.I)
+_INLINE_QUOTE = re.compile(r'“[^”]*(?:”|$)|"[^"]*(?:"|$)')
+_MODERN_TARGET_ROLES = (
+    "uses_registration_time", "uses_escrow_time", "uses_possession_time",
+    "uses_uncertain_registration_time",
+)
+_TARGET_ROLES_BY_SOURCE = {
+    "sets_registration_time": _MODERN_TARGET_ROLES,
+    "sets_change_registration_time": _MODERN_TARGET_ROLES,
+    "sets_legacy_registration_time": ("uses_legacy_registration_time",),
 }
-# Only verified semantic roles can be delivered as graph edges.
 RULE_ID = "LAND_SECURITY_REGISTRATION_TIME"
 NEGATED_PREFIX = re.compile(r"\bkhông\s+$", re.I)
 
-# These labels describe explicit wording. Cross-document dependencies still
-# require the provision-specific role rules above.
+# These labels describe explicit wording. The relation rule verifies the roles separately.
 SEMANTIC_RULES = {
     "DUTY": ("Quy định nghĩa vụ", r"\b(?:phải|có nghĩa vụ|có trách nhiệm)\b"),
     "RIGHT": ("Quy định quyền", r"\b(?:có quyền|được quyền)\b"),
@@ -79,8 +126,13 @@ SEMANTIC_RULES = {
 }
 ROLE_LABELS = {
     "sets_registration_time": "Xác định mốc đăng ký",
+    "sets_change_registration_time": "Xác định mốc đăng ký thay đổi tài sản thế chấp",
+    "sets_legacy_registration_time": "Xác định mốc đăng ký giao dịch bảo đảm theo bản chụp cũ",
     "uses_registration_time": "Sử dụng mốc đăng ký",
     "uses_escrow_time": "Sử dụng mốc gửi tài sản ký quỹ",
+    "uses_possession_time": "Sử dụng mốc nắm giữ hoặc chiếm giữ tài sản",
+    "uses_uncertain_registration_time": "Có mốc đăng ký, cần làm rõ phạm vi",
+    "uses_legacy_registration_time": "Sử dụng mốc đăng ký giao dịch bảo đảm theo bản chụp cũ",
     "contract_effective": "Điều kiện hiệu lực hợp đồng bảo đảm",
 }
 
@@ -120,6 +172,18 @@ def extract_block(text, offset=0):
     return attrs
 
 
+def _find_registration_role(text):
+    quoted = [(span.start(), span.end()) for span in _INLINE_QUOTE.finditer(text)]
+    for role, pattern in ROLE_PATTERNS.items():
+        for match in pattern.finditer(text):
+            if _ROLE_NEGATION.search(text, 0, match.start()):
+                continue
+            if any(match.start() < end and start < match.end() for start, end in quoted):
+                continue
+            return role, match
+    return None
+
+
 def extract_attributes(tree, document_id, number=None):
     """Use the parser's source spans and skip headings, quotes, and unsupported blocks."""
     blocks = {block["source_ref"]: block for block in tree["source_blocks"]}
@@ -133,7 +197,6 @@ def extract_attributes(tree, document_id, number=None):
             clause = node["label"]
         elif node["kind"] == "POINT":
             point = node["label"]
-        role = ROLE_SELECTORS.get((number, article, clause, point))
         for i, segment in enumerate(node["segments"]):
             if i == 0 and node["kind"] == "ARTICLE" and node.get("heading"):
                 continue
@@ -144,10 +207,11 @@ def extract_attributes(tree, document_id, number=None):
             quote = block["text"][start:end]
             attrs = extract_block(quote, start)
             labels = classify_provision(quote, start)
-            role_match = ROLE_PATTERNS[role].search(quote) if role else None
-            if role_match:
-                attrs["semantic_role"] = {**_span(role_match, start), "code": role}
-                labels.append(dict(code=role, label=ROLE_LABELS[role], **_span(role_match, start)))
+            if number and (found := _find_registration_role(quote)):
+                role, match = found
+                span = _span(match, start)
+                attrs["semantic_role"] = {**span, "code": role}
+                labels.append(dict(code=role, label=ROLE_LABELS[role], **span))
             if labels or any(value["status"] == "FOUND" for value in attrs.values()):
                 yield {
                     "id": f"{document_id}:{segment['source_ref']}:{start}:{end}",
@@ -162,45 +226,123 @@ def extract_attributes(tree, document_id, number=None):
         yield from walk(article)
 
 
+def _status_for_rule(source_role, target_role, source, target, conditions):
+    if source_role == "sets_legacy_registration_time":
+        return ("NEEDS_REVIEW", "Hai quy định dùng thuật ngữ giao dịch bảo đảm. Cần xác minh "
+                "phiên bản và thời gian áp dụng của hai bản chụp trước khi xác nhận.")
+    if target_role == "uses_escrow_time":
+        return ("REJECTED", "Khoản về ký quỹ dùng mốc gửi tài sản vào tài khoản phong tỏa, "
+                "khác mốc đăng ký quyền sử dụng đất.")
+    if target_role == "uses_possession_time":
+        return ("REJECTED", "Quy định đích dùng mốc nắm giữ hoặc chiếm giữ tài sản.")
+    if source_role == "sets_change_registration_time":
+        return ("NEEDS_REVIEW", "Nguồn chỉ đặt mốc khi bổ sung tài sản thế chấp. Cần đối chiếu "
+                "loại đăng ký, phạm vi và phiên bản áp dụng ở đích.")
+    if target_role == "uses_uncertain_registration_time":
+        return ("NEEDS_REVIEW", "Quy định đích có thêm sự kiện, loại biện pháp hoặc điều kiện. "
+                "Cần làm rõ phạm vi áp dụng đối với quyền sử dụng đất.")
+    for endpoint in (source, target):
+        exception = endpoint["values"].get("exception") or {}
+        trigger = endpoint["values"]["semantic_role"]
+        if (exception.get("status") == "FOUND"
+                and exception["start"] < trigger["end"] and trigger["start"] < exception["end"]):
+            return ("NEEDS_REVIEW", "Mốc xuất hiện trong ngoại lệ. Cần xác định quy định mà ngoại lệ giới hạn.")
+    if any(ROLE_PATTERNS[role].search(target["quote"]) for role in ("uses_escrow_time", "uses_possession_time")):
+        return ("NEEDS_REVIEW", "Đoạn đích nêu nhiều sự kiện. Cần xác định nhánh dùng mốc đăng ký.")
+    if target["point"] is not None:
+        return ("NEEDS_REVIEW", "Quy định đích nằm ở cấp Điểm. Cần đối chiếu phạm vi từ Khoản hoặc Điều cha.")
+    if _AUTHORITY_PATTERN.fullmatch(target["values"]["semantic_role"]["value"]) and not conditions:
+        return ("NEEDS_REVIEW", "Thiếu căn cứ về hiệu lực hợp đồng bảo đảm trong cùng Điều với quy định đích.")
+    return ("SUPPORTED", "Nguồn xác định thời điểm ghi nhận đăng ký đối với quyền sử dụng đất. "
+            "Đích dùng thời điểm đăng ký để xác định hiệu lực đối kháng trong phần phạm vi giao nhau.")
+
+
+def _reported_date(value):
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        try:
+            return datetime.strptime(value, "%d/%m/%Y").date()
+        except ValueError:
+            return None
+
+
+def _incompatible_dates(source, target):
+    for earlier, later in ((source, target), (target, source)):
+        end = _reported_date(earlier.get("catalog_effective_to"))
+        start = _reported_date(later.get("catalog_effective_from"))
+        if end and start and end < start:
+            return True
+    return False
+
+
 def relate(documents):
-    """Return supported edges and review decisions for the covered provision roles."""
-    roles = {}
+    """Match explicitly grounded provisions, using the pilot's direction and output format."""
+    roles = defaultdict(list)
+    document_versions = defaultdict(set)
+    documents_by_snapshot = {}
     for document in documents:
+        key = document.get("document_id"), document.get("version_sha256")
+        document_versions[document["number"]].add(key)
+        documents_by_snapshot[key] = document
         for row in document["attributes"]:
             role = row["values"].get("semantic_role")
             if role:
                 endpoint = {**row, "number": document["number"],
                             "version_sha256": document["version_sha256"], "path": document["path"],
-                            "source_url": document.get("source_url")}
+                            "source_url": document.get("source_url"),
+                            "identity_review": document.get("identity_review")}
                 roles.setdefault(role["code"], []).append(endpoint)
 
+    def identity_supported(endpoint):
+        return (endpoint["document_id"].startswith("dataset:") and endpoint["number"]
+                and endpoint["version_sha256"] and not endpoint["identity_review"]
+                and len(document_versions[endpoint["number"]]) == 1)
+
+    def article_key(endpoint):
+        return endpoint["document_id"], endpoint["version_sha256"], endpoint["article"]
+
+    def ambiguous_article(document):
+        return "DUPLICATE_ARTICLE" in document.get("parser_warnings", [])
+
+    conditions_by_article = defaultdict(list)
+    for condition in roles["contract_effective"]:
+        conditions_by_article[article_key(condition)].append(condition)
+
     decisions = []
-    for source in roles.get("sets_registration_time", []):
-        source_scope = {"asset": "quyền sử dụng đất", "event": "đăng ký biện pháp bảo đảm"}
-        for role in ("uses_registration_time", "uses_escrow_time"):
-            for target in roles.get(role, []):
-                conditions = [row for row in roles.get("contract_effective", [])
-                              if row["document_id"] == target["document_id"]]
-                if role == "uses_escrow_time":
-                    status = "REJECTED"
-                    reason = ("Cùng đề cập hiệu lực đối kháng. Khoản về ký quỹ dùng mốc gửi tài sản "
-                              "vào tài khoản phong tỏa, khác mốc đăng ký quyền sử dụng đất.")
-                elif target["number"] == "21/2021/NĐ-CP" and not conditions:
-                    status = "NEEDS_REVIEW"
-                    reason = "Thiếu căn cứ về hiệu lực hợp đồng tại khoản 1 Điều 23."
-                else:
-                    status = "SUPPORTED"
-                    reason = ("Nguồn A xác định thời điểm ghi nhận đăng ký đối với quyền sử dụng đất. "
-                              "Nguồn B dùng thời điểm đăng ký để xác định hiệu lực đối kháng; "
-                              "cạnh chỉ áp dụng cho phần giao nhau này.")
-                decisions.append({
-                    "id": f"{RULE_ID}:{source['id']}:{target['id']}",
-                    "type": "SEMANTIC", "relation": "REGISTRATION_TIME_APPLIES", "rule_id": RULE_ID,
-                    "direction": "SOURCE_SETS_EVENT_USED_BY_TARGET", "status": status, "reason": reason,
-                    "source_id": source["document_id"], "target_id": target["document_id"],
-                    "source": source, "target": target, "scope": source_scope,
-                    "context_evidence": conditions, "impact_status": "NOT_ASSESSED",
-                })
+    for source_role, target_roles in _TARGET_ROLES_BY_SOURCE.items():
+        scope = {"asset": "quyền sử dụng đất", "event": "đăng ký biện pháp bảo đảm"}
+        if source_role == "sets_legacy_registration_time":
+            scope["event"] = "đăng ký giao dịch bảo đảm"
+        elif source_role == "sets_change_registration_time":
+            scope["event"] = "đăng ký thay đổi do bổ sung tài sản thế chấp"
+        for source in roles[source_role]:
+            for target_role in target_roles:
+                for target in roles[target_role]:
+                    if source["document_id"] == target["document_id"]:
+                        continue
+                    source_doc = documents_by_snapshot[article_key(source)[:2]]
+                    target_doc = documents_by_snapshot[article_key(target)[:2]]
+                    conditions = ([] if ambiguous_article(target_doc)
+                                  else conditions_by_article.get(article_key(target), []))
+                    if not (identity_supported(source) and identity_supported(target)):
+                        status, reason = "NEEDS_REVIEW", "Chưa xác minh định danh hoặc bản chụp ở hai đầu cạnh."
+                    elif ambiguous_article(source_doc) or ambiguous_article(target_doc):
+                        status, reason = "NEEDS_REVIEW", "Có nhãn Điều trùng trong bản chụp. Cần kiểm tra lại vị trí quy định."
+                    elif _incompatible_dates(source_doc, target_doc):
+                        status, reason = "NEEDS_REVIEW", "Các khoảng thời gian trong danh mục không giao nhau."
+                    else:
+                        status, reason = _status_for_rule(source_role, target_role, source, target, conditions)
+                    decisions.append({
+                        "id": f"{RULE_ID}:{source['id']}:{target['id']}",
+                        "type": "SEMANTIC", "relation": "REGISTRATION_TIME_APPLIES", "rule_id": RULE_ID,
+                        "direction": "SOURCE_SETS_EVENT_USED_BY_TARGET", "status": status, "reason": reason,
+                        "source_id": source["document_id"], "target_id": target["document_id"],
+                        "source": source, "target": target, "scope": scope,
+                        "context_evidence": conditions, "impact_status": "NOT_ASSESSED",
+                    })
     return decisions
 
 

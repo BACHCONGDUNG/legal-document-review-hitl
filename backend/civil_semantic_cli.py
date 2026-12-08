@@ -66,10 +66,14 @@ def scan(path, display_path, metadata):
 
 def validate_cases(decisions, case_sources, corpus):
     """Check the recorded cases using the source documents of this corpus run."""
+    fixture = json.loads(case_sources.read_text(encoding="utf-8"))
+    change = fixture["change"]
+
     def decision(number, article, clause):
         matches = [
             item for item in decisions
-            if (item["target"]["number"], item["target"]["article"], item["target"]["clause"])
+            if item["source"]["number"] == change["target_number"]
+            and (item["target"]["number"], item["target"]["article"], item["target"]["clause"])
             == (number, article, clause)
         ]
         if len(matches) != 1:
@@ -86,10 +90,6 @@ def validate_cases(decisions, case_sources, corpus):
     no_direct_reference = not (
         contains_reference(positive["source"], "21/2021") or contains_reference(positive["target"], "99/2022")
     )
-    fixture = json.loads(case_sources.read_text(encoding="utf-8"))
-    change = fixture["change"]
-    if change.get("target_number") != positive["source"]["number"]:
-        raise ValueError("Số hiệu văn bản được sửa trong RG-06 không khớp với nguồn của cạnh.")
     change = {**change, "target_id": positive["source_id"]}
     impact = verify_change(positive, change)
     return [
@@ -129,8 +129,7 @@ def run(corpus, catalog_path, output, case_sources=None):
                 field_counts.update(name for name, value in attr["values"].items() if value["status"] == "FOUND")
                 stream.write(json.dumps(attr, ensure_ascii=False, separators=(",", ":")) + "\n")
             role_attrs = [attr for attr in attrs if "semantic_role" in attr["values"]]
-            if role_attrs:
-                role_docs.append({**node, "attributes": role_attrs})
+            role_docs.append({**node, "attributes": role_attrs})
 
     decisions = relate(role_docs)
     edges = [edge for edge in decisions if edge["status"] == "SUPPORTED"]
