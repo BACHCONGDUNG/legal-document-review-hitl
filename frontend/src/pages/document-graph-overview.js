@@ -1,6 +1,12 @@
 import {createGraphRenderer, relationGroups, relationStyles} from './document-graph-renderer.js';
 const spacing = 23;
 
+export function semanticCountLabel(status, count) {
+  if (status === 'PILOT') return new Intl.NumberFormat('vi-VN').format(count) + ' — dữ liệu pilot';
+  if (status === 'REVIEW_REQUIRED') return 'Cần rà soát dữ liệu';
+  return 'Chưa nạp';
+}
+
 export function arrange(nodes, edges) {
   const adjacency = nodes.map(() => new Set());
   for (const [from, to] of edges) {
@@ -163,10 +169,11 @@ export function createGraphOverview(container, make, request, openNeighborhood, 
     item.style.setProperty('--relation-color', color);
     const input = make('input');
     input.type = 'checkbox';
+    input.setAttribute('aria-label', label);
     input.checked = true;
     input.disabled = true;
     const count = make('span', '', 'graph-filter-count');
-    count.setAttribute('aria-hidden', 'true');
+    count.setAttribute('role', 'status');
     controls.push({types, input, count});
     input.addEventListener('change', () => {
       for (const type of types) {
@@ -320,7 +327,9 @@ export function createGraphOverview(container, make, request, openNeighborhood, 
       renderer = createGraphRenderer(ctx, mapCtx, layout, geometry, result.nodes);
       for (const {types, input, count} of controls) {
         input.disabled = false;
-        count.textContent = number.format(types.reduce((sum, type) => sum + renderer.edgeBuckets.get(type).length, 0));
+        const total = types.reduce((sum, type) => sum + renderer.edgeBuckets.get(type).length, 0);
+        count.textContent = types.includes('SEMANTIC')
+          ? semanticCountLabel(result.semantic_data_status, total) : number.format(total);
       }
       filters.disabled = false;
       data = result;
