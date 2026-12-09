@@ -55,6 +55,24 @@ def same_outcome(left, right):
     return all(canonical(left[key]) == canonical(right[key]) for key in ("edges", "review"))
 
 
+def direct_case_outcome(edges, reviews, nodes):
+    return {
+        "edges": [
+            {**{field: item[field] for field in
+                ("relation", "target_id", "scope", "target_resolution", "basis")},
+             "target_full_text_status": nodes[item["target_id"]]["full_text_status"],
+             "evidence_refs": [ref for piece in item["evidence"] for ref in piece["source_refs"]]}
+            for item in edges
+        ],
+        "review": [
+            {"reason": item["reason"], "relation": item.get("relation"),
+             "mentioned_numbers": item["mentioned_numbers"],
+             "candidate_dataset_ids": item.get("candidate_dataset_ids", [])}
+            for item in reviews
+        ],
+    }
+
+
 def verify_direct(root, sample, graph_dir, read_blocks):
     graph = read_json(graph_dir / "document-graph.json")
     report = read_json(graph_dir / "build-report.json")
@@ -82,21 +100,7 @@ def verify_direct(root, sample, graph_dir, read_blocks):
         for span in case["evidence"]:
             verify_span(case_id, span, blocks)
         key = identity, case["evidence"][0]["source_ref"]
-        observed = {
-            "edges": [
-                {**{field: item[field] for field in
-                    ("relation", "target_id", "scope", "target_resolution", "basis")},
-                 "target_full_text_status": nodes[item["target_id"]]["full_text_status"],
-                 "evidence_refs": [ref for piece in item["evidence"] for ref in piece["source_refs"]]}
-                for item in edges[key]
-            ],
-            "review": [
-                {"reason": item["reason"], "relation": item.get("relation"),
-                 "mentioned_numbers": item["mentioned_numbers"],
-                 "candidate_dataset_ids": item.get("candidate_dataset_ids", [])}
-                for item in reviews[key]
-            ],
-        }
+        observed = direct_case_outcome(edges[key], reviews[key], nodes)
         for item in edges[key] + reviews[key]:
             for piece in item["evidence"]:
                 quote = "\n".join(blocks[ref] for ref in piece["source_refs"])

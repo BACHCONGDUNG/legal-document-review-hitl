@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from datetime import date, datetime
+from functools import cache
 import re
 
 # Patterns capture only phrases present in the source. Absent values stay unknown.
@@ -269,13 +270,11 @@ def _reported_date(value):
             return None
 
 
-def _incompatible_dates(source, target):
-    for earlier, later in ((source, target), (target, source)):
-        end = _reported_date(earlier.get("catalog_effective_to"))
-        start = _reported_date(later.get("catalog_effective_from"))
-        if end and start and end < start:
-            return True
-    return False
+def _incompatible_periods(source_period, target_period):
+    source_start, source_end = source_period
+    target_start, target_end = target_period
+    return bool((source_end and target_start and source_end < target_start)
+                or (target_end and source_start and target_end < source_start))
 
 
 def relate(documents):
@@ -294,7 +293,7 @@ def relate(documents):
                             "version_sha256": document["version_sha256"], "path": document["path"],
                             "source_url": document.get("source_url"),
                             "identity_review": document.get("identity_review")}
-                roles.setdefault(role["code"], []).append(endpoint)
+                roles[role["code"]].append(endpoint)
 
     def identity_supported(endpoint):
         return (endpoint["document_id"].startswith("dataset:") and endpoint["number"]
@@ -307,42 +306,57 @@ def relate(documents):
     def ambiguous_article(document):
         return "DUPLICATE_ARTICLE" in document.get("parser_warnings", [])
 
+    @cache
+    def reported_period(snapshot):
+        document = documents_by_snapshot[snapshot]
+        return (_reported_date(document.get("catalog_effective_from")),
+                _reported_date(document.get("catalog_effective_to")))
+
     conditions_by_article = defaultdict(list)
     for condition in roles["contract_effective"]:
         conditions_by_article[article_key(condition)].append(condition)
 
+    @cache
+    def targets_by_group(group):
+        return [(role, target) for role in group for target in roles[role]]
+
     decisions = []
     for source_role, target_roles in _TARGET_ROLES_BY_SOURCE.items():
+        sources = roles[source_role]
+        if not sources or not (targets := targets_by_group(target_roles)):
+            continue
         scope = {"asset": "quyền sử dụng đất", "event": "đăng ký biện pháp bảo đảm"}
         if source_role == "sets_legacy_registration_time":
             scope["event"] = "đăng ký giao dịch bảo đảm"
         elif source_role == "sets_change_registration_time":
             scope["event"] = "đăng ký thay đổi do bổ sung tài sản thế chấp"
-        for source in roles[source_role]:
-            for target_role in target_roles:
-                for target in roles[target_role]:
-                    if source["document_id"] == target["document_id"]:
-                        continue
-                    source_doc = documents_by_snapshot[article_key(source)[:2]]
-                    target_doc = documents_by_snapshot[article_key(target)[:2]]
-                    conditions = ([] if ambiguous_article(target_doc)
-                                  else conditions_by_article.get(article_key(target), []))
-                    if not (identity_supported(source) and identity_supported(target)):
-                        status, reason = "NEEDS_REVIEW", "Chưa xác minh định danh hoặc bản chụp ở hai đầu cạnh."
-                    elif ambiguous_article(source_doc) or ambiguous_article(target_doc):
-                        status, reason = "NEEDS_REVIEW", "Có nhãn Điều trùng trong bản chụp. Cần kiểm tra lại vị trí quy định."
-                    elif _incompatible_dates(source_doc, target_doc):
-                        status, reason = "NEEDS_REVIEW", "Các khoảng thời gian trong danh mục không giao nhau."
-                    else:
-                        status, reason = _status_for_rule(source_role, target_role, source, target, conditions)
-                    decisions.append({
-                        "id": f"{RULE_ID}:{source['id']}:{target['id']}",
-                        "type": "SEMANTIC", "relation": "REGISTRATION_TIME_APPLIES", "rule_id": RULE_ID,
-                        "direction": "SOURCE_SETS_EVENT_USED_BY_TARGET", "status": status, "reason": reason,
-                        "source_id": source["document_id"], "target_id": target["document_id"],
-                        "source": source, "target": target, "scope": scope,
-                        "context_evidence": conditions, "impact_status": "NOT_ASSESSED",
-                    })
+        for source in sources:
+            source_snapshot = article_key(source)[:2]
+            source_valid = identity_supported(source)
+            source_ambiguous = ambiguous_article(documents_by_snapshot[source_snapshot])
+            for target_role, target in targets:
+                if source["document_id"] == target["document_id"]:
+                    continue
+                target_article = article_key(target)
+                target_snapshot = target_article[:2]
+                target_ambiguous = ambiguous_article(documents_by_snapshot[target_snapshot])
+                conditions = [] if target_ambiguous else conditions_by_article.get(target_article, [])
+                if not (source_valid and identity_supported(target)):
+                    status, reason = "NEEDS_REVIEW", "Chưa xác minh định danh hoặc bản chụp ở hai đầu cạnh."
+                elif source_ambiguous or target_ambiguous:
+                    status, reason = "NEEDS_REVIEW", "Có nhãn Điều trùng trong bản chụp. Cần kiểm tra lại vị trí quy định."
+                elif _incompatible_periods(reported_period(source_snapshot), reported_period(target_snapshot)):
+                    status, reason = "NEEDS_REVIEW", "Các khoảng thời gian trong danh mục không giao nhau."
+                else:
+                    status, reason = _status_for_rule(source_role, target_role, source, target, conditions)
+                decisions.append({
+                    "id": f"{RULE_ID}:{source['id']}:{target['id']}",
+                    "type": "SEMANTIC", "relation": "REGISTRATION_TIME_APPLIES", "rule_id": RULE_ID,
+                    "direction": "SOURCE_SETS_EVENT_USED_BY_TARGET", "status": status, "reason": reason,
+                    "source_id": source["document_id"], "target_id": target["document_id"],
+                    "source": source, "target": target, "scope": scope,
+                    "context_evidence": conditions, "impact_status": "NOT_ASSESSED",
+                })
     return decisions
 
 

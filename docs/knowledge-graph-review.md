@@ -67,6 +67,14 @@ Bộ dựng thêm 881 cạnh căn cứ, chủ yếu từ các mục độc lập
 
 ## Kiểm tra lại
 
+Chạy các kiểm thử tự động cho 16 ca quan hệ văn bản, 8 ca quan hệ ngữ nghĩa và 10 ca thuộc tính từ gốc repo. Bộ test nằm trong Context suite mà CI đang chạy, dùng `unittest` và in mã ca RV, SR hoặc AT khi có sai khác.
+
+```sh
+python -m unittest test.context_suite.test_knowledge_graph_samples -v
+```
+
+Test RV dựng kho nhỏ từ nguyên văn đã rà soát và chạy bộ dựng quan hệ thật. Test SR chạy CLI trên sáu DOCX đã ghim SHA-256, kiểm tra trạng thái và bằng chứng hai đầu. Test AT đối chiếu vị trí, nguyên văn, giá trị trích và các sai khác đã ghi trong mẫu. Với bản chưa có bộ đọc thân đánh số mục hoặc phần kèm theo, test AT-04 và AT-05 kiểm tra phạm vi nguồn và bộ trích từ chính đoạn đó. Các ca thuộc tính từng khớp một phần hoặc sai vẫn là các ca cần cải thiện độ chính xác.
+
 Chạy ở gốc bản chụp `8e5793a` với Python 3.11 trở lên. Đặt `review_workspace` thành đường dẫn tuyệt đối của checkout chứa báo cáo và hai bộ mẫu. Để tái lập kết quả sau hiệu chỉnh, áp dụng thay đổi ở `backend/app/context/document_graph.py` vào bản chụp trước khi chạy. Hai lệnh dựng cần thư mục đầu ra mới.
 
 ```sh
