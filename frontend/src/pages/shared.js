@@ -1,28 +1,39 @@
-// Team-facing UI. Only talks to our backend; never requests/stores an API key.
+// Team-facing UI for shared demo (port 8002).
+// Two modes on the same page: Phân tích văn bản sửa đổi | Sơ đồ quan hệ văn bản
+// Mode switch never reloads the page and never clears analysis state/report.
+
 import {mountDocumentGraph} from './document-graph.js';
 
 const make = (tag, text, cls) => {
   const el = document.createElement(tag);
-  if (text !== undefined) el.textContent = text;
+  if (text !== undefined && text !== null) el.textContent = String(text);
   if (cls) el.className = cls;
   return el;
 };
+
 async function request(path, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 190000);
   try {
-    const response = await fetch(path, {...options, signal:controller.signal});
+    const response = await fetch(path, {...options, signal: controller.signal});
     const text = await response.text();
     let body;
     try { body = JSON.parse(text); }
     catch { throw new Error(`HTTP ${response.status}: máy chủ trả dữ liệu không phải JSON.`); }
-    if (!response.ok) throw new Error(`${body.detail?.code || response.status}: ${body.detail?.message || 'Dịch vụ chưa sẵn sàng.'}`);
+    if (!response.ok) {
+      throw new Error(`${body.detail?.code || response.status}: ${body.detail?.message || 'Dịch vụ chưa sẵn sàng.'}`);
+    }
     return body;
   } catch (error) {
-    if (error.name === 'AbortError') throw new Error('Hết thời gian chờ. Máy chủ có thể vẫn đang xử lý; kiểm tra trạng thái trước khi gửi lại.');
+    if (error.name === 'AbortError') {
+      throw new Error('Hết thời gian chờ. Máy chủ có thể vẫn đang xử lý; kiểm tra trạng thái trước khi gửi lại.');
+    }
     throw error;
-  } finally { clearTimeout(timer); }
+  } finally {
+    clearTimeout(timer);
+  }
 }
+
 function evidenceList(parent, entries = []) {
   for (const item of entries) {
     const box = make('details');
@@ -33,49 +44,215 @@ function evidenceList(parent, entries = []) {
     parent.append(box);
   }
 }
+
 function showRetrievalSources(container, graph) {
   container.replaceChildren();
   if (!graph?.nodes?.length) return;
-  const parent=make('details');
-  parent.append(make('summary','Nguồn thực thể và liên hệ LightRAG'));
+  const parent = make('details');
+  parent.append(make('summary', 'Nguồn thực thể và liên hệ LightRAG'));
   container.append(parent);
   for (const node of graph.nodes) {
-    const detail=make('details');detail.append(make('summary',node.id),make('p',node.description));
-    evidenceList(detail,node.sources);parent.append(detail);
+    const detail = make('details');
+    detail.append(make('summary', node.id), make('p', node.description));
+    evidenceList(detail, node.sources);
+    parent.append(detail);
   }
-  const edgeDetails=make('details');edgeDetails.append(make('summary','Các cạnh và nguồn đối chiếu'));
-  for(const edge of graph.edges){edgeDetails.append(make('h4',`${edge.source} → ${edge.target}`),make('p',edge.description));evidenceList(edgeDetails,edge.sources);}
+  const edgeDetails = make('details');
+  edgeDetails.append(make('summary', 'Các cạnh và nguồn đối chiếu'));
+  for (const edge of graph.edges) {
+    edgeDetails.append(
+      make('h4', `${edge.source} → ${edge.target}`),
+      make('p', edge.description)
+    );
+    evidenceList(edgeDetails, edge.sources);
+  }
   parent.append(edgeDetails);
-  const audit=make('details');audit.append(make('summary','Kiểm tra nguồn graph và giới hạn'),make('pre',JSON.stringify(graph.audit,null,2)));parent.append(audit);
+  const audit = make('details');
+  audit.append(
+    make('summary', 'Kiểm tra nguồn graph và giới hạn'),
+    make('pre', JSON.stringify(graph.audit, null, 2))
+  );
+  parent.append(audit);
 }
 
-const config=await request('/api/demo/config');
-if(config.mode==='SHARED_CONTEXT'){
+// ---------------------------------------------------------------------------
+// Mode switcher (core requirement)
+// ---------------------------------------------------------------------------
+const MODE_ANALYSIS = 'analysis';
+const MODE_GRAPH = 'graph';
+let currentMode = MODE_ANALYSIS;
+
+function createModeBar() {
+  const bar = make('div', undefined, 'mode-bar');
+  bar.setAttribute('role', 'tablist');
+  bar.setAttribute('aria-label', 'Chế độ giao diện HCI');
+
+  const btnAnalysis = make('button', 'Phân tích văn bản sửa đổi', 'mode-btn');
+  btnAnalysis.type = 'button';
+  btnAnalysis.dataset.mode = MODE_ANALYSIS;
+  btnAnalysis.setAttribute('role', 'tab');
+  btnAnalysis.setAttribute('aria-selected', 'true');
+  btnAnalysis.id = 'mode-btn-analysis';
+
+  const btnGraph = make('button', 'Sơ đồ quan hệ văn bản', 'mode-btn');
+  btnGraph.type = 'button';
+  btnGraph.dataset.mode = MODE_GRAPH;
+  btnGraph.setAttribute('role', 'tab');
+  btnGraph.setAttribute('aria-selected', 'false');
+  btnGraph.id = 'mode-btn-graph';
+
+  bar.append(btnAnalysis, btnGraph);
+
+  function setActive(mode) {
+    currentMode = mode;
+    const isAnalysis = mode === MODE_ANALYSIS;
+    btnAnalysis.setAttribute('aria-selected', String(isAnalysis));
+    btnAnalysis.classList.toggle('active', isAnalysis);
+    btnGraph.setAttribute('aria-selected', String(!isAnalysis));
+    btnGraph.classList.toggle('active', !isAnalysis);
+
+    // Panels – keep both in DOM so state (report, selection, zoom) is preserved
+    const analysisPanel = document.getElementById('mode-panel-analysis');
+    const graphPanel = document.getElementById('mode-panel-graph');
+    if (analysisPanel) {
+      analysisPanel.hidden = !isAnalysis;
+      analysisPanel.setAttribute('aria-hidden', String(!isAnalysis));
+    }
+    if (graphPanel) {
+      graphPanel.hidden = isAnalysis;
+      graphPanel.setAttribute('aria-hidden', String(isAnalysis));
+    }
+
+    document.title = isAnalysis
+      ? 'hci · Phân tích văn bản sửa đổi'
+      : 'hci · Sơ đồ quan hệ văn bản';
+  }
+
+  btnAnalysis.addEventListener('click', () => setActive(MODE_ANALYSIS));
+  btnGraph.addEventListener('click', () => setActive(MODE_GRAPH));
+
+  bar.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setActive(currentMode === MODE_ANALYSIS ? MODE_GRAPH : MODE_ANALYSIS);
+      (currentMode === MODE_ANALYSIS ? btnAnalysis : btnGraph).focus();
+    }
+  });
+
+  window.__hciSetMode = setActive;
+  return {bar, setActive};
+}
+
+// ---------------------------------------------------------------------------
+// Bootstrap
+// ---------------------------------------------------------------------------
+const config = await request('/api/demo/config');
+
+if (config.mode === 'SHARED_CONTEXT') {
+  document.querySelector('.version').textContent = 'Demo máy chủ chung · 2 chế độ';
+
+  const {bar, setActive} = createModeBar();
+
+  const main = document.querySelector('main');
+  const intro = document.querySelector('.intro');
+  if (intro) {
+    intro.after(bar);
+  } else {
+    main.prepend(bar);
+  }
+
+  // Wrap existing analysis content into a dedicated panel
+  const analysisPanel = make('div', undefined, 'mode-panel');
+  analysisPanel.id = 'mode-panel-analysis';
+  analysisPanel.setAttribute('role', 'tabpanel');
+  analysisPanel.setAttribute('aria-labelledby', 'mode-btn-analysis');
+
+  const scope = document.querySelector('.scope');
+  const uploadSection = document.querySelector('[aria-labelledby="upload-title"]');
+  const resultsSection = document.getElementById('results');
+
+  if (scope) analysisPanel.append(scope);
+  if (uploadSection) analysisPanel.append(uploadSection);
+  if (resultsSection) analysisPanel.append(resultsSection);
+
+  bar.after(analysisPanel);
+
+  // Graph mode panel
+  const graphPanel = make('div', undefined, 'mode-panel');
+  graphPanel.id = 'mode-panel-graph';
+  graphPanel.hidden = true;
+  graphPanel.setAttribute('role', 'tabpanel');
+  graphPanel.setAttribute('aria-labelledby', 'mode-btn-graph');
+  graphPanel.setAttribute('aria-hidden', 'true');
+  analysisPanel.after(graphPanel);
+
+  if (scope) {
+    scope.replaceChildren(
+      make('strong', 'LightRAG do máy chủ quản lý'),
+      make('span',
+        'Không nhập API key trên trình duyệt. Có thể nộp S trước để tìm V1. ' +
+        'Chuyển chế độ không làm mất báo cáo đang xem. Semantic/Scorer hiện là baseline quy tắc cục bộ.')
+    );
+  }
+
+  // Mount graph then relocate into graph panel
   mountDocumentGraph(make, request);
-  document.querySelector('.version').textContent='Demo máy chủ chung';
-  const scope=document.querySelector('.scope');scope.replaceChildren(make('strong','LightRAG do máy chủ quản lý'),make('span','Không nhập API key trên trình duyệt. Có thể nộp S trước để tìm V1; truy xuất chưa tự xác nhận hiệu lực. Semantic/Scorer hiện là baseline quy tắc cục bộ.'));
-  const panel=make('section',undefined,'workspace shared-context');
+  const graphSection = document.querySelector('section.document-graph');
+  if (graphSection) {
+    graphPanel.append(graphSection);
+  }
+
+  // Corpus / LightRAG panel stays under analysis
   const indexed = config.indexed_docx_enabled;
-  const corpusTitle = indexed ? 'Truy xuất LightRAG trên kho DOCX đã nạp' : 'Truy xuất LightRAG trên metadata mẫu';
-  panel.append(make('h2', corpusTitle), make('p', indexed
-    ? 'Truy vấn chỉ mục DOCX đã nạp bằng CLI. Mở kết quả để xem đoạn nguồn và checksum.'
-    : 'Hai bản ghi Bộ luật Dân sự 2005 và 2015 từ th1nhng0. Kết quả truy xuất đi kèm vị trí nguồn.'));
-  const status=make('p','Đang đọc trạng thái…'),error=make('p','','message error');error.setAttribute('role','alert');
-  const start=make('button','Index metadata thật','primary'),refresh=make('button','Cập nhật trạng thái','secondary');
-  const sourceBox=make('div'),graphBox=make('div'),results=make('div');
-  const form=make('form'),label=make('label', indexed ? 'Câu hỏi truy xuất DOCX' : 'Câu hỏi truy xuất metadata'),input=make('textarea');
-  input.id='metadata-query';label.htmlFor=input.id;input.maxLength=8000;input.rows=3;
-  input.value=indexed ? '' : 'Bộ luật Dân sự số 91/2015/QH13 do cơ quan nào ban hành, ngày có hiệu lực ghi trong metadata là gì?';
-  const submit=make('button','Truy xuất thật','primary');submit.type='submit';
-  form.append(label,input,submit);panel.append(status,error,start,refresh,sourceBox,form,results,graphBox);
-  const metadata = make('details',undefined,'workspace shared-context');
-  metadata.append(make('summary', corpusTitle),panel);
+  const corpusTitle = indexed
+    ? 'Truy xuất LightRAG trên kho DOCX đã nạp'
+    : 'Truy xuất LightRAG trên metadata mẫu';
+
+  const panel = make('section', undefined, 'workspace shared-context');
+  panel.append(
+    make('h2', corpusTitle),
+    make('p', indexed
+      ? 'Truy vấn chỉ mục DOCX đã nạp bằng CLI. Mở kết quả để xem đoạn nguồn và checksum.'
+      : 'Hai bản ghi Bộ luật Dân sự 2005 và 2015 từ th1nhng0. Kết quả truy xuất đi kèm vị trí nguồn.')
+  );
+
+  const status = make('p', 'Đang đọc trạng thái…');
+  const error = make('p', '', 'message error');
+  error.setAttribute('role', 'alert');
+  const start = make('button', 'Index metadata thật', 'primary');
+  const refresh = make('button', 'Cập nhật trạng thái', 'secondary');
+  const sourceBox = make('div');
+  const graphBox = make('div');
+  const results = make('div');
+  const form = make('form');
+  const label = make('label', indexed ? 'Câu hỏi truy xuất DOCX' : 'Câu hỏi truy xuất metadata');
+  const input = make('textarea');
+  input.id = 'metadata-query';
+  label.htmlFor = input.id;
+  input.maxLength = 8000;
+  input.rows = 3;
+  input.value = indexed
+    ? ''
+    : 'Bộ luật Dân sự số 91/2015/QH13 do cơ quan nào ban hành, ngày có hiệu lực ghi trong metadata là gì?';
+  const submit = make('button', 'Truy xuất thật', 'primary');
+  submit.type = 'submit';
+  form.append(label, input, submit);
+  panel.append(status, error, start, refresh, sourceBox, form, results, graphBox);
+
+  const metadata = make('details', undefined, 'workspace shared-context');
+  metadata.append(make('summary', corpusTitle), panel);
   start.hidden = indexed;
-  document.querySelector('footer').before(metadata);
-  let polling=null,alive=true,operationError='';
-  function render(data){
-    status.textContent=indexed ? 'Chỉ mục DOCX do quản trị cấu hình' : `Kho: ${data.state} · nguồn: ${data.source_kind} · toàn văn: chưa nạp`;
-    error.textContent=operationError || (data.issues||[]).join(' · ');
+  analysisPanel.append(metadata);
+
+  let polling = null;
+  let alive = true;
+  let operationError = '';
+
+  function render(data) {
+    status.textContent = indexed
+      ? 'Chỉ mục DOCX do quản trị cấu hình'
+      : `Kho: ${data.state} · nguồn: ${data.source_kind} · toàn văn: chưa nạp`;
+    error.textContent = operationError || (data.issues || []).join(' · ');
     if (data.state === 'FAILED' && !operationError) {
       const hints = {
         INDEX_PROVIDER_RATE_LIMITED: 'Dịch vụ AI đã chạm hạn mức. Quản trị kiểm tra quota trước khi thử lại.',
@@ -86,45 +263,118 @@ if(config.mode==='SHARED_CONTEXT'){
       const hint = (data.issues || []).map(code => hints[code]).find(Boolean);
       error.textContent += ' — ' + (hint || 'Chưa lập được chỉ mục. Quản trị kiểm tra cấu hình dịch vụ AI.');
     }
-    start.disabled=!config.provider_configured||data.state!=='IDLE';submit.disabled=!indexed && data.state!=='READY';
-    if(!indexed && !config.provider_configured)error.textContent='Máy chủ chưa cấu hình đủ provider. Thành viên không cần nhập key trên UI.';
-    sourceBox.replaceChildren();
-    for(const [id,source] of Object.entries(data.sources||{})){
-      const d=make('details');d.append(make('summary',`${id} · ${source.metadata.title} · ID ${source.dataset_id}`),make('pre',JSON.stringify(source,null,2)));sourceBox.append(d);
+    start.disabled = !config.provider_configured || data.state !== 'IDLE';
+    submit.disabled = !indexed && data.state !== 'READY';
+    if (!indexed && !config.provider_configured) {
+      error.textContent = 'Máy chủ chưa cấu hình đủ provider. Thành viên không cần nhập key trên UI.';
     }
-    showRetrievalSources(graphBox,data.graph);
-    if(data.state==='INDEXING'&&!polling)polling=setInterval(()=>load().catch(e=>{error.textContent=e.message;}),2500);
-    if(data.state!=='INDEXING'&&polling){clearInterval(polling);polling=null;}
+    sourceBox.replaceChildren();
+    for (const [id, source] of Object.entries(data.sources || {})) {
+      const d = make('details');
+      d.append(
+        make('summary', `${id} · ${source.metadata.title} · ID ${source.dataset_id}`),
+        make('pre', JSON.stringify(source, null, 2))
+      );
+      sourceBox.append(d);
+    }
+    showRetrievalSources(graphBox, data.graph);
+    if (data.state === 'INDEXING' && !polling) {
+      polling = setInterval(() => load().catch(e => { error.textContent = e.message; }), 2500);
+    }
+    if (data.state !== 'INDEXING' && polling) {
+      clearInterval(polling);
+      polling = null;
+    }
   }
-  async function load(){if(alive)render(await request('/api/demo/corpus'));}
-  start.addEventListener('click',async()=>{start.disabled=true;operationError='';error.textContent='';try{render(await request('/api/demo/corpus/index',{method:'POST'}));}catch(e){operationError=e.message;error.textContent=e.message;await load();}});
-  refresh.addEventListener('click',()=>load().catch(e=>{error.textContent=e.message;}));
-  form.addEventListener('submit',async event=>{
-    event.preventDefault();submit.disabled=true;operationError='';error.textContent='';
-    results.replaceChildren();
-    try{const data=await request('/api/demo/corpus/query',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:input.value})});
-      results.replaceChildren(make('h3','Bằng chứng truy xuất thật — không phải kết luận tác động'));evidenceList(results,data.evidence);showRetrievalSources(graphBox,data.graph);
-    }catch(e){operationError=e.message;error.textContent=e.message;}finally{await load();}
+
+  async function load() {
+    if (alive) render(await request('/api/demo/corpus'));
+  }
+
+  start.addEventListener('click', async () => {
+    start.disabled = true;
+    operationError = '';
+    error.textContent = '';
+    try {
+      render(await request('/api/demo/corpus/index', {method: 'POST'}));
+    } catch (e) {
+      operationError = e.message;
+      error.textContent = e.message;
+      await load();
+    }
   });
-  window.addEventListener('pagehide',()=>{alive=false;if(polling)clearInterval(polling);});
-  const contextPanel=make('section',undefined,'workspace shared-context');contextPanel.hidden=true;
-  document.querySelector('#results').after(contextPanel);
+
+  refresh.addEventListener('click', () => load().catch(e => { error.textContent = e.message; }));
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    submit.disabled = true;
+    operationError = '';
+    error.textContent = '';
+    results.replaceChildren();
+    try {
+      const data = await request('/api/demo/corpus/query', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({query: input.value})
+      });
+      results.replaceChildren(make('h3', 'Bằng chứng truy xuất thật — không phải kết luận tác động'));
+      evidenceList(results, data.evidence);
+      showRetrievalSources(graphBox, data.graph);
+    } catch (e) {
+      operationError = e.message;
+      error.textContent = e.message;
+    } finally {
+      await load();
+    }
+  });
+
+  window.addEventListener('pagehide', () => {
+    alive = false;
+    if (polling) clearInterval(polling);
+  });
+
+  const contextPanel = make('section', undefined, 'workspace shared-context');
+  contextPanel.hidden = true;
+  analysisPanel.append(contextPanel);
+
   let activeComparison = null;
-  window.addEventListener('hci:clear-report',()=>{
+  window.addEventListener('hci:clear-report', () => {
     activeComparison = null;
     contextPanel.hidden = true;
   });
-  window.addEventListener('hci:report',async event=>{
+  window.addEventListener('hci:report', async event => {
     const comparison = event.detail.comparison_id;
     activeComparison = comparison;
-    contextPanel.hidden=false;contextPanel.replaceChildren(make('h2','LightRAG của lượt đối chiếu'));
-    try{const data=await request('/api/demo/contexts/'+encodeURIComponent(comparison));
+    contextPanel.hidden = false;
+    contextPanel.replaceChildren(make('h2', 'LightRAG của lượt đối chiếu'));
+    try {
+      const data = await request('/api/demo/contexts/' + encodeURIComponent(comparison));
       if (activeComparison !== comparison) return;
-      contextPanel.append(make('p',`Trạng thái: ${data.state} · phạm vi: các block được dẫn làm bằng chứng và tài liệu tham chiếu đã nộp.`));
-      if(data.issues.length)contextPanel.append(make('p',data.issues.join(' · '),'message error'));
-      for(const item of data.items){contextPanel.append(make('h3',item.amendment_id),make('p',item.verified?'Truy xuất đã kiểm tra nguồn':'Truy xuất chưa được xác minh'),make('pre',item.general_context));evidenceList(contextPanel,item.evidence);}
-      const graph=make('div');contextPanel.append(graph);showRetrievalSources(graph,data.graph);
-    }catch(e){if (activeComparison === comparison) contextPanel.append(make('p',e.message,'message error'));}
+      contextPanel.append(
+        make('p', `Trạng thái: ${data.state} · phạm vi: các block được dẫn làm bằng chứng và tài liệu tham chiếu đã nộp.`)
+      );
+      if (data.issues.length) {
+        contextPanel.append(make('p', data.issues.join(' · '), 'message error'));
+      }
+      for (const item of data.items) {
+        contextPanel.append(
+          make('h3', item.amendment_id),
+          make('p', item.verified ? 'Truy xuất đã kiểm tra nguồn' : 'Truy xuất chưa được xác minh'),
+          make('pre', item.general_context)
+        );
+        evidenceList(contextPanel, item.evidence);
+      }
+      const graph = make('div');
+      contextPanel.append(graph);
+      showRetrievalSources(graph, data.graph);
+    } catch (e) {
+      if (activeComparison === comparison) {
+        contextPanel.append(make('p', e.message, 'message error'));
+      }
+    }
   });
+
   await load();
+  setActive(MODE_ANALYSIS);
 }
