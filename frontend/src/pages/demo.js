@@ -159,6 +159,7 @@ function renderItem(result, warnings, identities, index) {
   card.append(node('blockquote',item.instruction.quote,'instruction'), node('p',sourceLabel(item.instruction,identities),'source'));
   if (item.needs_review) card.append(node('p',reviewReason(item.review_reason),'review-reason'));
   const local = warnings.filter(w=>w.amendment_id === item.amendment_id);
+  const modelResult = local.find(w=>['LLM_LIVE_RESULT','LLM_MOCK_RESULT'].includes(w.code));
   if (result.text_diff === null) {
     if (local.length) for (const warning of local) addIssue(card,warning);
     else addIssue(card,{message:item.review_reason || 'Chưa xử lý được chỉ dẫn này.',code:'NOT_ANALYZED'});
@@ -170,6 +171,7 @@ function renderItem(result, warnings, identities, index) {
     card.append(diff);
     const analysis = node('div',undefined,'analysis-grid');
     const semantic = node('div'); semantic.append(node('h4','Phân tích ý nghĩa'));
+    if (modelResult) semantic.append(node('span', modelResult.code === 'LLM_MOCK_RESULT' ? 'LLM mock' : 'LLM thật', 'badge warning'));
     const changes = result.semantic_diff?.changes || [];
     const scores = new Map((result.scoring || []).filter(entry => entry.change_id).map(entry => [entry.change_id,entry]));
     if (!changes.length) semantic.append(node('p','Chưa có kết luận ngữ nghĩa để hiển thị.'));
@@ -177,7 +179,7 @@ function renderItem(result, warnings, identities, index) {
       const changeBox = node('div',undefined,'semantic-change');
       const meaningLabel = change.is_meaningful_change === null
         ? 'Chưa biết: thiếu căn cứ'
-        : change.is_meaningful_change ? 'Có đổi nghĩa' : 'Không đổi nghĩa';
+        : (modelResult ? 'Đề xuất: ' : '') + (change.is_meaningful_change ? 'Có đổi nghĩa' : 'Không đổi nghĩa');
       changeBox.append(node('div',`${change.change_id || 'Thay đổi chưa định danh'} · ${meaningLabel}`,
         `badge ${change.is_meaningful_change === false ? '' : 'warning'}`));
       changeBox.append(node('p',change.diff_details || 'Chưa có diễn giải tổng thể.'));

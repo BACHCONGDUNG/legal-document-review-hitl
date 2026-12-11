@@ -53,7 +53,11 @@ const config=await request('/api/demo/config');
 if(config.mode==='SHARED_CONTEXT'){
   mountDocumentGraph(make, request);
   document.querySelector('.version').textContent='Demo máy chủ chung';
-  const scope=document.querySelector('.scope');scope.replaceChildren(make('strong','LightRAG do máy chủ quản lý'),make('span','Không nhập API key trên trình duyệt. Có thể nộp S trước để tìm V1; truy xuất chưa tự xác nhận hiệu lực. Semantic/Scorer hiện là baseline quy tắc cục bộ.'));
+  const semanticLabels={LLM_LIVE:'Đã cấu hình LLM thật',LLM_MOCK:'LLM mô phỏng (mock)',
+    LLM_CONFIG_MISSING:'Thiếu cấu hình LLM',LOCAL_BASELINE:'Phân tích bằng quy tắc cục bộ'};
+  const scope=document.querySelector('.scope');
+  scope.replaceChildren(make('strong',semanticLabels[config.semantic_mode]),
+    make('span','Nộp S, chọn V1 cho từng đích rồi đối chiếu. Xem nguồn và trạng thái cần kiểm tra trong báo cáo. LightRAG và LLM do máy chủ quản lý.'));
   const panel=make('section',undefined,'workspace shared-context');
   const indexed = config.indexed_docx_enabled;
   const corpusTitle = indexed ? 'Truy xuất LightRAG trên kho DOCX đã nạp' : 'Truy xuất LightRAG trên metadata mẫu';
