@@ -66,6 +66,12 @@ Lệnh kiểm thử trong phần cấu hình chạy **62 test, tất cả đạt
 
 ### Nghiệm thu còn lại
 
+#### Chạy lại live trên PR #15
+
+Đã chạy lại một lượt trên UI 8002 với Groq `openai/gpt-oss-20b`, commit ứng dụng `a345a46`. Cả hai đích trả `LLM_LIVE_RESULT`. Đích 91/2090/NĐ-CP nhận đúng `TIME_QUANTITY` (30 → 15 ngày), phủ 1/1 vùng. Bản sửa có quy tắc kiểm tra toàn cặp và sửa phân loại `WORDING` hoặc `REVIEW` sai khi nguồn chỉ thay số ngày. Đích 92/2090/NĐ-CP nhận ra điều kiện hồ sơ đầy đủ, phủ 4/4 vùng, gắn nhóm quyền/nghĩa vụ. Cả hai giữ cờ cần review. Nhận định rằng việc rút ngắn hạn sẽ tăng tốc xử lý hồ sơ là suy luận của model, chưa được đoạn nguồn xác nhận.
+
+Dữ liệu là fixture giả định `source_docx()` trong `test_llm_semantic.py`. SHA-256 của S là `0400700aca1985d331bb19c484758486340e3b1898c091ecb7f2ad1475dfac8d`. Báo cáo JSON chứa thêm SHA-256 của hai V1 và trích dẫn từng đích. Báo cáo JSON và video live được bàn giao riêng, không đính kèm vào Git. Bộ test LLM chạy 8/8 đạt. Cần Dũng review lại kết quả và bổ sung link video trên Coreach khi có nơi lưu chung.
+
 - Theo [review PR #15](https://github.com/BACHCONGDUNG/legal-document-review-hitl/pull/15), bổ sung ca kết hợp lỗi chính tả với đổi thời hạn, ca model chỉ xử lý một vùng, ca có dẫn nguồn ngữ cảnh, chỉ số nguồn sai và căn cứ ngoài nguồn. Video mock được giữ riêng để bàn giao. Cập nhật báo cáo Coreach bằng link PR và link video live sau khi nhóm có nơi lưu video.
 
 - Chốt model và bộ ca nhỏ với nhóm. Chạy `live`, lưu provider/model, SHA, phiên bản DOCX, kết quả và căn cứ từng ca. Hiện máy thiếu cấu hình và khóa provider cho lượt chạy này, nên mục nghiệm thu `live` và video `live` còn mở.
