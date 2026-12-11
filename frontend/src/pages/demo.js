@@ -385,12 +385,31 @@ function renderTargetContext(target) {
     panel.append(node('p','Chưa truy xuất được ngữ cảnh. Báo cáo trước–sau vẫn có thể xem.'));
   } else {
     const items = retrieval.items || [];
+    panel.append(node('p','Trạng thái truy xuất: ' + retrieval.state));
+    if (retrieval.index_scope === 'SELECTED_DOCX_BLOCKS_ONLY') panel.append(node('p','Nguồn khớp snapshot; độ liên quan chưa được đánh giá, ngữ cảnh chỉ gồm các đoạn đã chọn.','review-reason'));
     if (!items.some(item => item.evidence.length)) {
       panel.append(node('p','Chưa có đoạn nguồn truy xuất đã xác minh.'));
     }
     for (const item of items) {
       if (item.general_context) panel.append(node('p',item.general_context));
       renderEvidenceDetails(panel,'Nguồn · ' + item.amendment_id,item.evidence,target.source_bindings);
+      for (const binding of item.corpus_source_bindings || []) {
+        const check = node('button','Xác minh nguồn trong kho');check.type='button';
+        const verification = node('div');
+        check.addEventListener('click',async()=>{
+          verification.replaceChildren();
+          try {
+            const response = await fetch('/api/demo/corpus/evidence/' + encodeURIComponent(binding.evidence_id));
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.detail?.message || 'Không xác minh được nguồn.');
+            verification.append(node('p',data.document_id + ' · ' + data.relative_path),
+              node('p','SHA-256: ' + data.version),node('blockquote',data.quote));
+          } catch (error) { verification.append(node('p',error.message,'review-reason')); }
+        });
+        const source = node('details');
+        source.append(node('summary','Nguồn trong kho · ' + binding.corpus_document_id + ' · ' + binding.source_refs.join(', ')),check,verification);
+        panel.append(source);
+      }
       for (const issue of item.issues) addIssue(panel,issue);
     }
   }
@@ -424,6 +443,12 @@ function renderTargets() {
     }
     for (const candidate of target.candidates) {
       const row = node('div',null,'report-issue');
+      if (typeof candidate.index_snapshot_match === 'boolean') {
+        row.dataset.indexSnapshotMatch = String(candidate.index_snapshot_match);
+        row.append(node('p',candidate.index_snapshot_match
+          ? 'Khớp bản chụp trong chỉ mục mẫu; chưa xác minh phiên bản lịch sử.'
+          : 'Khác bản chụp chỉ mục mẫu; vẫn có thể đối chiếu trước–sau.','source'));
+      }
       row.append(node('strong',candidate.filename),
         node('p',[candidate.issuing_body,candidate.document_date,candidate.version_note,candidate.source].filter(Boolean).join(' · '),'source'),
         selectTargetAction('Dùng phiên bản này',()=>runRequest(signal=>compareTarget(target,candidate,null,signal))));

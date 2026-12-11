@@ -15,7 +15,7 @@ from .app.s_analysis import Analysis, AnalysisStore, snapshot_id, source_binding
 from .main import DEADLINE_SECONDS, MAX_REFERENCE_FILES, _comparison_lock, _save_upload
 
 
-def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read_context):
+def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read_context, decorate_lookup=None):
     store = AnalysisStore()
 
     @app.post('/api/demo/analyses')
@@ -25,6 +25,8 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
         def inspect(parsed):
             entries = tuple(catalog().values())
             lookup = discover_targets(parsed, entries)
+            if decorate_lookup is not None:
+                lookup = decorate_lookup(lookup)
             binding = source_binding(parsed.document, file_digest(parsed.document.path))
             return store.add(Analysis(binding, snapshot_id(entries), len(entries), lookup,
                                       extract_effect_info(parsed)))
@@ -75,7 +77,7 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
 
 
 def compare_target(analysis, target, base, amendment, references, candidate_id,
-                   catalog, compare_with_context, read_context):
+                   catalog, compare_with_context, read_context, decorate_lookup=None):
     if len(references) > MAX_REFERENCE_FILES:
         raise PipelineInputError('TOO_MANY_REFERENCES', 'Quá số file tham chiếu cho phép.')
     if not _comparison_lock.acquire(blocking=False):

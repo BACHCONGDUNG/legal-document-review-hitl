@@ -36,8 +36,15 @@ def target_retrieval(report, artifact):
         'retrieval_attempted': attempted,
         'index_scope': artifact.get('index_scope'),
         'issues': artifact.get('issues', []),
-        'items': artifact.get('items', []) if attempted else [],
+        'items': [{
+            **{key: item[key] for key in ('amendment_id', 'general_context', 'verified', 'issues')},
+            'evidence': [{key: evidence[key] for key in ('document_id', 'source_refs', 'quote')}
+                         for evidence in item['evidence']],
+            **{key: item[key] for key in ('corpus_source_bindings', 'omitted_documents') if key in item},
+        } for item in artifact.get('items', [])] if attempted else [],
     }
+    if 'relevance_status' in artifact:
+        retrieval['relevance_status'] = artifact['relevance_status']
     validate_payload(TargetRetrieval, retrieval)
     # Evidence was already validated against the input in the pair runner.
     # Check that the context projection still points to those exact items.

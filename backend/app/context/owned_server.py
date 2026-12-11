@@ -49,7 +49,7 @@ def docker(args, timeout=60):
 
 
 class OwnedLightRAG:
-    def __init__(self, directory, session_id, settings, *, budget=600):
+    def __init__(self, directory, session_id, settings, *, budget=600, groq_relay=None):
         if not re.fullmatch('[0-9a-f]{32}',session_id):
             raise ValueError('Use a fresh UUID session')
         if not 30 <= budget <= 1800:
@@ -66,6 +66,8 @@ class OwnedLightRAG:
         self.launch_attempted=False
         self.client=None
         self.image_id=None
+        self.groq_relay = groq_relay
+        self.relay_token = None
 
     def start(self):
         settings=self.settings
@@ -87,6 +89,11 @@ class OwnedLightRAG:
              'LIGHTRAG_GRAPH_STORAGE':'NetworkXStorage','LIGHTRAG_VECTOR_STORAGE':'NanoVectorDBStorage'}
         if mixed:
             env.update(groq_demo_options(env['LLM_MODEL']))
+        if mixed and self.groq_relay is not None:
+            self.relay_token = secrets.token_urlsafe(32)
+            self.groq_relay.register(self.relay_token, lambda: self.client.deadline if self.client else self.deadline,
+                                     self.session_id)
+            env.update(LLM_BINDING_HOST=self.groq_relay.docker_url, LLM_BINDING_API_KEY=self.relay_token)
         if any('\n' in str(v) or '\r' in str(v) for v in env.values()):
             raise ValueError('Multiline environment value rejected')
         self.profile = {
@@ -114,7 +121,8 @@ class OwnedLightRAG:
             raise RetrievalError('SERVER_PORT_UNVERIFIED')
         config=LightRAGConfig('http://'+address,workspace,api_key=server_key,
                               timeout=180, top_k=8, max_tokens=3000 if mixed else 6000,
-                              max_chunks=12 if mixed else 30, max_chunk_chars=2500 if mixed else 5000)
+                              max_chunks=12 if mixed else 30, max_chunk_chars=2500 if mixed else 5000,
+                              mode=settings.get('HCI_LIGHTRAG_MODE', 'naive' if mixed else 'mix'))
         self.client=LightRAGClient(config,self.comparison_id,self.directory/'leases',deadline=self.deadline)
         startup=min(self.deadline,time.monotonic()+90)
         while time.monotonic()<startup:
@@ -143,6 +151,9 @@ class OwnedLightRAG:
                 except Exception:
                     if 'CLEANUP_PENDING' not in issues:
                         issues.append('CLEANUP_PENDING')
+        if self.relay_token is not None:
+            self.groq_relay.unregister(self.relay_token)
+            self.relay_token = None
         if self.started or self.launch_attempted:
             try:
                 if not self.started:
