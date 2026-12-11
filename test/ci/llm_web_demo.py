@@ -63,9 +63,14 @@ def run(output, env_file, channel):
                 expect(items).to_contain_text('Phân tích ý nghĩa', timeout=12000)
                 if index == 0:
                     expect(items.get_by_text(label, exact=True)).to_be_visible(timeout=8000)
+                    row = next(r for r in report['targets'][0]['report']['results'] if r['text_diff'])
+                    semantic = row['semantic_diff']
+                    assert semantic['changes'][0]['is_meaningful_change'] is True
+                    assert semantic['changes'][0]['aspects'][0]['field_group'] == 'TIME_QUANTITY'
+                    assert not semantic['coverage']['unexplained_indices']
                     evidence = items.locator('summary').filter(has_text='Bằng chứng nhận định').first
                     evidence.click()
-                    expect(evidence.locator('..').locator('.evidence').get_by_text('15 ngày', exact=True)).to_be_visible()
+                    expect(evidence.locator('..')).to_contain_text('15 ngày')
                 else:
                     expect(items).to_contain_text('Cần kiểm tra')
                     expect(items).to_contain_text('hồ sơ đầy đủ')

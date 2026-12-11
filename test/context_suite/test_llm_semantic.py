@@ -138,6 +138,18 @@ class SemanticTests(unittest.TestCase):
                 self.assertIs(semantic['changes'][0]['is_meaningful_change'], None if wording else True)
                 self.assertIsNone(row['scoring'][0]['significance'])
 
+    def test_verified_deadline_overrides_wrong_wording_classification(self):
+        response = answer('TIME_QUANTITY', BEFORE[0], AFTER[0], 'WORDING')
+        with patch.object(SemanticModel, 'request', return_value=response):
+            report = self.compare([BEFORE[0]], 'Sửa đổi khoản 1 Điều 2 như sau:', f'“{AFTER[0]}”',
+                                  mode=SemanticModel.from_settings(LIVE))
+        row, = report['results']
+        change, = row['semantic_diff']['changes']
+        self.assertTrue(change['is_meaningful_change'])
+        self.assertIn('rút ngắn', change['diff_details'])
+        self.assertEqual(row['semantic_diff']['coverage']['unexplained_indices'], [])
+        self.assertIsNone(row['scoring'][0]['significance'])
+
     def test_explanation_preserves_verified_context_reference(self):
         from backend.app.change_analysis.text_diff import compute_text_diff
 

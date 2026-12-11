@@ -178,6 +178,16 @@ def project_answer(answer, item, diff, sides, documents, context=()):
     except ValueError:
         raise ModelError('LLM_INVALID_RESPONSE') from None
     op = item['operation']
+    # This rule compares the entire before/after pair with only the number
+    # removed. Both literal source sides have already been checked.
+    if op == 'AMEND' and decision.kind in {'WORDING', 'REVIEW'} and all(sides):
+        dates = deadline_values(sides[0]['quote'], sides[1]['quote'])
+        if dates is not None:
+            direction = 'rút ngắn' if int(dates[1].split()[0]) < int(dates[0].split()[0]) else 'kéo dài'
+            decision = Decision(kind='CONTENT', points=[Point(
+                group='TIME_QUANTITY', old=dates[0], new=dates[1], context_indices=[],
+                explanation=f'Đối chiếu trực tiếp hai nguồn xác nhận thời hạn thực hiện được {direction}. '
+                            'Kết luận chỉ áp dụng cho nghĩa vụ trong đoạn được sửa.')])
     if decision.kind == 'REVIEW':
         raise ModelError('LLM_INVALID_RESPONSE' if decision.points else 'LLM_REVIEW_REQUIRED')
     if not decision.points or (decision.kind == 'WORDING' and (op != 'AMEND' or len(decision.points) != 1)):
