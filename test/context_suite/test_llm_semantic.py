@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 import httpx
 
 from backend.app.change_analysis.semantic_provider import ModelError, SemanticModel
+from backend.app.change_analysis.llm_semantic import project_answer
 from backend.app.demo_runner import run_demo_analysis
 from backend.app.pipeline import DocumentInput, run_comparison
 from backend.app.schemas.report_validation import validate_report
@@ -38,8 +39,9 @@ def source_docx():
     return bases, amendment
 
 
-def answer(group, old, new, kind='CONTENT'):
-    return json.dumps({'kind': kind, 'points': [{'group': group, 'old': old, 'new': new}]})
+def answer(group, old, new, kind='CONTENT', explanation='Đề xuất thay đổi yêu cầu đối với chủ thể trong đoạn.', context=()):
+    return json.dumps({'kind': kind, 'points': [{'group': group, 'old': old, 'new': new,
+                                               'explanation': explanation, 'context_indices': list(context)}]})
 
 
 class SemanticTests(unittest.TestCase):
@@ -84,7 +86,7 @@ class SemanticTests(unittest.TestCase):
             ([BEFORE[0]], ['Bổ sung Điều 2a vào sau Điều 2:', '“Điều 2a. Bổ sung nghĩa vụ',
                             '1. Người nộp phải lưu hồ sơ.”'], 'ADD', True, 'LLM_MOCK_RESULT'),
             ([BEFORE[0]], ['Bãi bỏ khoản 1 Điều 2.'], 'REPEAL', True, 'LLM_MOCK_RESULT'),
-            ([BEFORE[0]], ['Thay cụm từ “30 ngày” bằng “15 ngày” tại Điều 2.'], 'AMEND', None, 'LLM_NEEDS_SOURCE'),
+            ([BEFORE[0]], ['Thay cụm từ “30 ngày” bằng “15 ngày” tại Điều 2.'], 'AMEND', None, 'LLM_DERIVED_UNSUPPORTED'),
         ]
         for before, commands, operation, meaning, code in cases:
             with self.subTest(operation=operation, code=code, meaning=meaning):
@@ -102,6 +104,8 @@ class SemanticTests(unittest.TestCase):
             (answer('TIME_QUANTITY', '99 ngày', '15 ngày'), 'LLM_SOURCE_REJECTED'),
             (answer('TIME_QUANTITY', 'Cơ quan', 'phải báo cáo'), 'LLM_SOURCE_REJECTED'),
             ('{malformed', 'LLM_INVALID_RESPONSE'),
+            (answer('TIME_QUANTITY', '30 ngày', '15 ngày', context=[99]), 'LLM_SOURCE_REJECTED'),
+            (answer('TIME_QUANTITY', '30 ngày', '15 ngày', explanation='Áp dụng Điều 999.'), 'LLM_SOURCE_REJECTED'),
             (ModelError('LLM_TIMEOUT'), 'LLM_TIMEOUT'),
         ]
         for reply, expected in cases:
@@ -116,6 +120,43 @@ class SemanticTests(unittest.TestCase):
                                mode=SemanticModel.from_settings({'HCI_SEMANTIC_MODE': 'live'}))
         self.assertIn('LLM_CONFIG_MISSING', [w['code'] for w in missing['warnings']])
         self.assertIsNotNone(missing['results'][0]['text_diff'])
+
+    def test_partial_content_mapping_and_mixed_wording_never_scores_low(self):
+        before = '1. Nộp đúng thởi hạn trong thời hạn 30 ngày.'
+        after = '1. Nộp đúng thời hạn trong thời hạn 15 ngày.'
+        cases = [(False, answer('TIME_QUANTITY', '30 ngày', '15 ngày')),
+                 (True, answer('TIME_QUANTITY', 'thởi hạn', 'thời hạn trong', 'WORDING')),
+                 (True, answer('TIME_QUANTITY', before, after, 'WORDING'))]
+        for wording, response in cases:
+            with self.subTest(response=response), patch.object(SemanticModel, 'request', return_value=response):
+                report = self.compare([before], 'Sửa đổi khoản 1 Điều 2 như sau:', f'“{after}”',
+                                      mode=SemanticModel.from_settings(LIVE))
+                row, = report['results']
+                semantic = row['semantic_diff']
+                self.assertTrue(semantic['coverage']['unexplained_indices'])
+                self.assertEqual(bool(semantic['coverage']['points']), not wording)
+                self.assertIs(semantic['changes'][0]['is_meaningful_change'], None if wording else True)
+                self.assertIsNone(row['scoring'][0]['significance'])
+
+    def test_explanation_preserves_verified_context_reference(self):
+        from backend.app.change_analysis.text_diff import compute_text_diff
+
+        def evidence(doc, text):
+            return dict(document_id=doc, source_refs=['block:1'], quote=text)
+
+        old, new = evidence('v1', BEFORE[0]), evidence('s', AFTER[0])
+        context = evidence('ref_1', 'Hồ sơ định kỳ được gửi đến cơ quan tiếp nhận.')
+        documents = {ref['document_id']: {'blocks': [dict(source_ref='block:1', text=ref['quote'])]}
+                     for ref in (old, new, context)}
+        item = dict(amendment_id='amend:test', operation='AMEND', before_text=BEFORE[0], after_text=AFTER[0],
+                    instruction=new, review_reason='', context={'references': []})
+        text = 'Chủ thể có ít thời gian hơn để gửi hồ sơ định kỳ đã nêu.'
+        result = project_answer(answer('TIME_QUANTITY', '30 ngày', '15 ngày', explanation=text, context=[0]),
+                                item, compute_text_diff(item), (old, new), documents, [context])
+        aspect, = result['changes'][0]['aspects']
+        self.assertIn(text, aspect['interpretation'])
+        self.assertIn(context, aspect['evidence'])
+        self.assertEqual(result['coverage']['unexplained_indices'], [])
 
     def test_two_targets_get_separate_prompts_and_keep_first_report_after_provider_error(self):
         bases, s = source_docx()
