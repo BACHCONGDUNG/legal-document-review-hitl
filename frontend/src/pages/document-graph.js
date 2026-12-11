@@ -8,7 +8,7 @@ const endpoint = '/api/demo/document-graph';
 
 export function mountDocumentGraph(make, request) {
   const panel = make('section', undefined, 'workspace document-graph');
-  const heading = make('h2', 'Đồ thị quan hệ văn bản pháp luật');
+  const heading = make('h2', 'Sơ đồ quan hệ văn bản pháp luật');
   heading.id = 'document-graph-title';
   panel.setAttribute('aria-labelledby', heading.id);
   const totals = make('p', 'Đang tải đồ thị…', 'meta');

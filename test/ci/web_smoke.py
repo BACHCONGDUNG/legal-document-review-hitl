@@ -44,10 +44,20 @@ def dot_number(value):
 
 
 def check(page, base, graph, evidence_dir, *, verify_semantic=False):
-    path = page.get_by_role('region', name='Đồ thị quan hệ văn bản pháp luật')
+    path = page.get_by_role('region', name=re.compile(r'^(Sơ đồ|Đồ thị) quan hệ văn bản pháp luật$'))
     canvas = path.locator('.graph-overview-canvas')
     begin = monotonic()
     page.goto(base)
+
+    # Kiểm tra 2 nút chuyển chế độ và mở tab "Sơ đồ quan hệ văn bản"
+    analysis_tab = page.get_by_role('tab', name='Phân tích văn bản sửa đổi', exact=True)
+    graph_tab = page.get_by_role('tab', name='Sơ đồ quan hệ văn bản', exact=True)
+    expect(analysis_tab).to_have_attribute('aria-selected', 'true')
+    expect(graph_tab).to_have_attribute('aria-selected', 'false')
+    graph_tab.click()
+    expect(graph_tab).to_have_attribute('aria-selected', 'true')
+    expect(analysis_tab).to_have_attribute('aria-selected', 'false')
+
     nodes, edges = len(graph['nodes']), len(graph['edges'])
     amendments = sum(edge['relation'] == 'AMENDS' for edge in graph['edges'])
     edges += int(verify_semantic)
@@ -115,6 +125,11 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
         expect(evidence).to_contain_text('Điều 23 · Khoản 2')
         expect(evidence.locator('blockquote')).to_have_count(2)
         evidence.screenshot(path=evidence_dir / 'rg04-hai-dau.png')
+
+    # Chuyển về tab "Phân tích văn bản sửa đổi" để chạy luồng phân tích S
+    analysis_tab.click()
+    expect(analysis_tab).to_have_attribute('aria-selected', 'true')
+    expect(path).to_be_hidden()
 
     page.get_by_label('Chọn bộ dữ liệu mẫu').select_option('case_02')
     page.get_by_role('button', name='Nạp file mẫu', exact=False).click()
@@ -184,6 +199,17 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     assert any(item['reason'] == 'MISSING_V1' for item in analysis['unresolved_amendments'])
     assert all(t['source_bindings']['s']['content_sha256'] == analysis['amendment_document']['content_sha256']
                for t in analysis['targets'] if t['report'])
+
+    # Kiểm tra chuyển sang Sơ đồ rồi quay lại Phân tích không làm mất báo cáo và đích đang xem
+    graph_tab.click()
+    expect(graph_tab).to_have_attribute('aria-selected', 'true')
+    expect(page.locator('#results')).to_be_hidden()
+    analysis_tab.click()
+    expect(analysis_tab).to_have_attribute('aria-selected', 'true')
+    expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible()
+    expect(page.locator('#report-items')).not_to_be_empty()
+    expect(page.locator('#target-lookup')).to_be_visible()
+
     return dict(nodes=nodes, edges=edges, first_paint_ms=painted_ms,
                 sample_s='case_02', verified_source='dataset:56666 · block:22',
                 multi_target_s='01_2017_NĐ-CP', retained_target='43/2014/NĐ-CP',
