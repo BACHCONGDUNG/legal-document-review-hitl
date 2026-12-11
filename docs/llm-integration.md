@@ -32,3 +32,38 @@ python -m test.ci.llm_web_demo --channel msedge --output runtime/lightrag/llm-we
 ```
 
 Script quay Edge trên cổng 8002 bằng fixture DOCX giả định và ghi checksum dữ liệu cùng báo cáo JSON. Có thể truyền `--provider-env-file deploy/lightrag/.env.semantic-llm` để chạy cùng luồng qua provider thật khi đã chốt dữ liệu và cấu hình.
+
+## Báo cáo bàn giao ngày 11/12/2026
+
+### Video UI 8002
+
+Video ghi lại commit triển khai `cefddfb66559eada7f5b4a3fc56ecdc0e439a358`. Trình tự là nộp S, tìm hai đích, chọn file V1 cho từng đích, mở giải thích và bằng chứng của thay đổi **30 → 15 ngày**, sau đó xem đích thứ hai có Text Diff và trạng thái **cần kiểm tra**. Chế độ trong video là `LLM_MOCK`. Tệp `llm-mock-ui-8002.webm` được bàn giao riêng. Link xem chung sẽ được bổ sung khi nhóm có nơi lưu video.
+
+Fixture giả định được tạo bởi `source_docx()` trong kiểm thử. S sửa hai đích `91/2090/NĐ-CP` và `92/2090/NĐ-CP`. SHA-256 của các tệp trong lượt quay:
+
+| Tệp | SHA-256 |
+| --- | --- |
+| `s-synthetic.docx` | `9f8912211c99dd4b46520e59cdf94c89d18ab8f9d65ac272acd6c4bf2d3c35de` |
+| `v1-91-synthetic.docx` | `699d7be049db0dee62a726a194e0746cab3816ac3fe7cfe85433958267c82733` |
+| `v1-92-synthetic.docx` | `82d2fa7e0ae865eb34f806bdf1c03b100e3f7e245bdfcd45f70ce1ffb356db2b` |
+
+### Kết quả từng ca
+
+Lệnh kiểm thử trong phần cấu hình chạy **62 test, tất cả đạt**. Luồng Playwright qua UI 8002 cũng hoàn tất và tạo được video.
+
+| Ca | Kết quả quan sát | Cách chạy |
+| --- | --- | --- |
+| Sửa thời hạn từ 30 thành 15 ngày | `TIME_QUANTITY`, có trích V1 và S, mức tác động chưa xác định | Mock trên UI 8002 |
+| Thay điều kiện lập biên bản | Kiểm thử hợp đồng nhận đúng `CONDITIONS_EXCEPTIONS` với hai đoạn nguồn. Trên UI, mock trả cần review và giữ Text Diff | Phản hồi model giả lập, mock trên UI 8002 |
+| Bổ sung Điều 2a | Phía trước vắng mặt, căn cứ từ chỉ dẫn và nội dung bổ sung của S, mức tác động chưa xác định | Mock qua pipeline DOCX |
+| Bãi bỏ khoản 1 | Giữ nguyên văn V1 và chỉ dẫn S, phía sau vắng mặt, mức tác động chưa xác định | Mock qua pipeline DOCX |
+| Sửa chính tả `thởi hạn` → `thời hạn` | Đề xuất chỉ đổi diễn đạt, `LOW` theo rubric, giữ cờ cần review | Mock qua pipeline DOCX |
+| Nội dung sau chỉ suy ra từ chỉ dẫn | `LLM_NEEDS_SOURCE`, còn Text Diff, cần review căn cứ | Mock qua pipeline DOCX |
+| S sửa hai đích, provider bị lỗi ở đích thứ hai | Mỗi đích nhận đúng file V1. Lỗi `429` ở đích thứ hai giữ Text Diff và báo cáo của đích thứ nhất | API cấp S với provider giả lập |
+| JSON sai, trích bịa, trích vùng không đổi, thiếu cấu hình hoặc timeout | Trả cảnh báo theo từng mục và giữ đối chiếu cục bộ | Kiểm thử hợp đồng |
+
+### Nghiệm thu còn lại
+
+- Chốt model và bộ ca nhỏ với nhóm. Chạy `live`, lưu provider/model, SHA, phiên bản DOCX, kết quả và căn cứ từng ca. Hiện máy thiếu cấu hình và khóa provider cho lượt chạy này, nên mục nghiệm thu `live` và video `live` còn mở.
+- Dũng và Đức Anh đối chiếu đúng đích, đúng nguồn, tiêu chí chấm tác động và cách trình bày trên UI. Nam kiểm tra hợp đồng định danh/vị trí cho thuộc tính và quan hệ KG trước khi cung cấp thêm ngữ cảnh.
+- Các nhận định ngữ nghĩa là đề xuất cần review. Báo cáo hiện xác nhận được luồng chạy, nguồn trích và cách xử lý thiếu dữ liệu hoặc lỗi. Chất lượng diễn giải của model thật và độ bao phủ trên văn bản thật cần đánh giá trong lượt kế tiếp.

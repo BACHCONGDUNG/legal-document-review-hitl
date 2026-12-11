@@ -80,10 +80,10 @@ def run(output, env_file, channel):
                        'source_sha256': {name: sha256(content).hexdigest() for name, content in files.items()},
                        'report': reports[-1]}
             (output / 'report.json').write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding='utf-8')
-        finally:
             context.close()
+            video.save_as(output / 'ui-8002.webm')
+        finally:
             browser.close()
-        video.save_as(output / 'ui-8002.webm')
 
 
 if __name__ == '__main__':
