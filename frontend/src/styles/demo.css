@@ -66,3 +66,45 @@ body:has(.document-graph.graph-expanded) {overflow:hidden}
 .document-graph.graph-expanded {position:fixed;inset:0;z-index:10;background:#fff;overflow:auto;margin:0;border-radius:0}
 .document-graph.graph-expanded .graph-overview-canvas {height:max(440px,calc(100dvh - 285px))}
 @media(max-width:640px){.graph-minimap{width:108px;height:76px}}
+
+/* ===== Mode switcher (HCI two-mode UI) ===== */
+.mode-bar {
+  display: flex;
+  gap: 0;
+  margin: 0 0 28px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px #152e3a08;
+}
+.mode-btn {
+  flex: 1;
+  padding: 14px 20px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.2px;
+  transition: background .15s, color .15s;
+  border-right: 1px solid var(--line);
+}
+.mode-btn:last-child { border-right: none; }
+.mode-btn:hover { background: #f0f7f5; color: var(--ink); }
+.mode-btn.active,
+.mode-btn[aria-selected="true"] {
+  background: var(--green);
+  color: white;
+}
+.mode-btn:focus-visible {
+  outline: 3px solid #54a397;
+  outline-offset: -3px;
+  z-index: 1;
+}
+.mode-panel[hidden] { display: none !important; }
+
+/* Ensure graph section fills the mode panel nicely */
+#mode-panel-graph .document-graph {
+  margin-top: 0;
+}
