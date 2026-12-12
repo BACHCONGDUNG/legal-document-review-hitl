@@ -50,7 +50,7 @@ def classify_demo_results(results):
 
 
 def run_demo_analysis(parsed, comparison_id, deadline, *, context_client=None, context_sink=None, pack_context_blocks=False,
-                      verified_base_number=None, base_catalog=None, expected_base_number=None, semantic_model=None):
+                      verified_base_number=None, base_catalog=None, expected_base_number=None, semantic_model=None, context_provider=None):
     base = next(document for document in parsed if document.document.role == 'BASE')
     amendment = next(document for document in parsed if document.document.role == 'AMENDMENT')
     base_number = verify_comparison_base(base, amendment, base_catalog,
@@ -67,11 +67,11 @@ def run_demo_analysis(parsed, comparison_id, deadline, *, context_client=None, c
         warnings.append(issue('effect','EFFECT_INFO_NOT_EXTRACTED','Chưa trích được điều khoản hiệu lực/chuyển tiếp theo mẫu hỗ trợ; không kết luận văn bản không có quy định này.'))
     context_only_review_ids = {w['amendment_id'] for w in warnings
                                if w['code'] == 'CONTEXT_NOT_CONFIRMED'}
-    if context_client is None:
+    if context_client is None and context_provider is None:
         warnings.append(issue('context', 'LIGHTRAG_DISABLED', 'LightRAG chưa bật; đang dùng nguồn cục bộ, không giả lập retrieval.'))
     if semantic_model is None or semantic_model.mode == 'LOCAL_BASELINE':
         warnings.append(issue('semantic', 'LOCAL_BASELINE_ONLY', 'Demo quy tắc cục bộ; model chưa bật, ngữ cảnh và mức tác động có thể cần review.'))
-    if context_client is None and any(p.document.role == 'REFERENCE' for p in parsed):
+    if context_client is None and context_provider is None and any(p.document.role == 'REFERENCE' for p in parsed):
         warnings.append(issue('context', 'REFERENCES_NOT_ANALYZED', 'Đã đọc tài liệu tham chiếu nhưng chưa truy xuất/đối chiếu đầy đủ; không tự xác nhận đủ ngữ cảnh.'))
     # Version labels here mean uploaded content identity only, not legal effect.
     versions = {d: 'uploaded-source' for d in boundary.documents}
@@ -93,6 +93,15 @@ def run_demo_analysis(parsed, comparison_id, deadline, *, context_client=None, c
         warnings.append(issue('context', 'RETRIEVAL_SCOPE_LIMITED',
             'LightRAG chỉ index các block bằng chứng chỉ dẫn/đích và tài liệu tham chiếu đã nộp; chưa phải toàn bộ kho pháp luật.'))
     registry = SourceRegistry(chunks, list(boundary.documents.values()))
+    prepare = lambda value: prepare_index(value, registry, context_client)
+    retrieve = lambda value, diff: build_context(value, registry, context_client, text_diff=diff)
+    if context_provider is not None:
+        if context_client is not None:
+            raise ValueError('Choose an index client or a read-only context provider')
+        prepare = lambda value: context_provider.prepare(value, registry)
+        retrieve = lambda value, diff: context_provider.retrieve(value, diff, registry)
+        warnings.append(issue('context', 'PINNED_SOURCE_SCOPE_LIMITED',
+            'Chỉ truy xuất chỉ mục đoạn nguồn đã ghim; chưa xác nhận đủ ngữ cảnh toàn văn.'))
     results = []
     model_run = SemanticRun(semantic_model, deadline)
     max_chars = int(os.getenv('HCI_DEMO_MAX_UNIT_CHARS', '12000'))
@@ -122,8 +131,8 @@ def run_demo_analysis(parsed, comparison_id, deadline, *, context_client=None, c
             results.append({'amendment': item, 'text_diff': None, 'semantic_diff': None, 'scoring': None})
             continue
         context, text, semantic = run_semantic_stage(item,
-            context_prepare=lambda value: prepare_index(value, registry, context_client),
-            context_work=lambda value, diff: build_context(value, registry, context_client, text_diff=diff),
+            context_prepare=prepare,
+            context_work=retrieve,
             text_diff=compute_text_diff,
             semantic_diff=lambda enriched, diff: detect_semantic_changes(
                 enriched, diff, review_is_context_only=(

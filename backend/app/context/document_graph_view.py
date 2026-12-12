@@ -80,6 +80,7 @@ def load_rg04(path, nodes, root):
 class DocumentGraphView:
     def __init__(self, path, *, semantic_path=None, root=None):
         graph = json.loads(path.read_text(encoding='utf-8'))
+        self.corpus_binding = graph.get('corpus_binding')
         self.nodes = {node['id']: node for node in graph['nodes']}
         self.edges = graph['edges']
         self.semantic_review = []
@@ -98,6 +99,8 @@ class DocumentGraphView:
                             semantic_review=self.semantic_review,
                             semantic_data_status=('NOT_LOADED' if semantic_path is None else
                                                   'REVIEW_REQUIRED' if self.semantic_review else 'PILOT'))
+        self.summary['semantic_edge_count'] = sum(edge['relation'] == 'SEMANTIC' for edge in self.edges)
+        self.summary['direct_edge_count'] = len(self.edges) - self.summary['semantic_edge_count']
         self.default_id = ('dataset:56666' if 'dataset:56666' in self.nodes
                            else next(iter(self.incident), next(iter(self.nodes), None)))
         self.index = [

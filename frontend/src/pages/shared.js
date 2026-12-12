@@ -202,7 +202,7 @@ if (config.mode === 'SHARED_CONTEXT') {
   }
 
   // Mount graph then relocate into graph panel
-  mountDocumentGraph(make, request);
+  mountDocumentGraph(make, request, {retrievalEnabled: config.graph_retrieval_enabled});
   const graphSection = document.querySelector('section.document-graph');
   if (graphSection) {
     graphPanel.append(graphSection);
@@ -256,7 +256,9 @@ if (config.mode === 'SHARED_CONTEXT') {
 
   function render(data) {
     status.textContent = indexed
-      ? 'Chỉ mục DOCX do quản trị cấu hình'
+      ? (data.index_scope === 'SELECTED_DOCX_BLOCKS_ONLY'
+        ? `Chỉ mục mẫu: ${data.indexed_blocks} đoạn từ ${data.source_documents} văn bản · chưa index toàn văn`
+        : 'Chỉ mục DOCX do quản trị cấu hình')
       : `Kho: ${data.state} · nguồn: ${data.source_kind} · toàn văn: chưa nạp`;
     error.textContent = operationError || (data.issues || []).join(' · ');
     if (data.state === 'FAILED' && !operationError) {
