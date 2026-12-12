@@ -187,11 +187,17 @@ if (config.mode === 'SHARED_CONTEXT') {
   analysisPanel.after(graphPanel);
 
   if (scope) {
+    const semanticLabels = {
+      LLM_LIVE: 'Đã cấu hình LLM thật',
+      LLM_MOCK: 'LLM mô phỏng (mock)',
+      LLM_CONFIG_MISSING: 'Thiếu cấu hình LLM',
+      LOCAL_BASELINE: 'Phân tích bằng quy tắc cục bộ',
+    };
     scope.replaceChildren(
-      make('strong', 'LightRAG do máy chủ quản lý'),
+      make('strong', semanticLabels[config.semantic_mode] ?? semanticLabels.LOCAL_BASELINE),
       make('span',
-        'Không nhập API key trên trình duyệt. Có thể nộp S trước để tìm V1. ' +
-        'Chuyển chế độ không làm mất báo cáo đang xem. Semantic/Scorer hiện là baseline quy tắc cục bộ.')
+        'Nộp S, chọn V1 cho từng đích rồi xem báo cáo và bằng chứng. ' +
+        'Báo cáo được giữ khi chuyển chế độ. LightRAG và LLM do máy chủ quản lý.')
     );
   }
 
