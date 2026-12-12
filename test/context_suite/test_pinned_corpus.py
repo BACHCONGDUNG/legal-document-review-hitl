@@ -80,6 +80,26 @@ class PinnedCorpusTests(unittest.TestCase):
             documents.append(DocumentInput(docid,role,source.name,source))
         return parse_documents(documents,self.path/'parsed',monotonic()+90)
 
+    def test_mock_llm_receives_pinned_context_and_keeps_report_bindings(self):
+        from backend.app.schemas.report_validation import validate_payload
+        from backend.app.schemas.contracts import TargetRetrieval
+        from backend.app.s_analysis import target_retrieval
+
+        service = PinnedContextService(self.reader, settings={'HCI_SEMANTIC_MODE': 'mock'})
+        outcome = service.compare(self.parsed(), 'pinned-llm', monotonic() + 120,
+            catalog=lambda: load_catalog(ROOT), expected_base_number='05/2011/TT-BTP')
+        self.assertTrue(any(row['semantic_diff'] and 'coverage' in row['semantic_diff']
+                            for row in outcome.results))
+        self.assertTrue(any(w['code'].startswith('LLM_') for w in outcome.warnings))
+        artifact = service.context('pinned-llm')
+        self.assertTrue(artifact['retrieval_attempted'])
+        self.assertTrue(any(item['corpus_source_bindings'] for item in artifact['items']))
+        report = {'comparison_id': 'pinned-llm', 'results': outcome.results}
+        retrieval = target_retrieval(report, artifact)
+        validate_payload(TargetRetrieval, retrieval)
+        self.assertEqual(retrieval['relevance_status'], 'NOT_ASSESSED')
+        self.assertTrue(any(item.get('corpus_source_bindings') for item in retrieval['items']))
+
     def test_context_rebinds_only_hash_matched_report_sources(self):
         parsed=self.parsed()
         outcome=self.service.compare(parsed,'report-test',monotonic()+120,

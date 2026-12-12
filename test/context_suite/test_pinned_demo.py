@@ -15,15 +15,19 @@ class PinnedDemoTests(unittest.TestCase):
    sample=Path(prepared['sample_dir']);selection=json.loads(Path(prepared['selection_file']).read_text(encoding='utf-8'))
    _,registry=prepare_pilot(sample,selection,'fresh')
    client=Double(registry);client.comparison_id='fresh';client.registry_sources=set(registry.chunks)
-   app=make_app(sample,selection,root/'enabled',client)
+   app=make_app(sample,selection,root/'enabled',client,settings={'HCI_SEMANTIC_MODE':'mock'})
    with TestClient(app) as http:
-    self.assertTrue(http.get('/api/demo/config').json()['graph_retrieval_enabled'])
+    config=http.get('/api/demo/config').json()
+    self.assertTrue(config['graph_retrieval_enabled'])
+    self.assertEqual(config['semantic_mode'],'LLM_MOCK')
+    self.assertEqual(http.get('/health').json()['semantic_mode'],'LLM_MOCK')
     response=http.post('/api/demo/document-graph/retrieve',json=dict(node_id='dataset:159372',query='đăng ký'))
     self.assertEqual(response.status_code,200)
     self.assertEqual(response.json()['relevance_status'],'NOT_ASSESSED')
    app=make_app(sample,None,root/'disabled')
    with TestClient(app) as http:
     self.assertFalse(http.get('/api/demo/config').json()['graph_retrieval_enabled'])
+    self.assertEqual(http.get('/health').json()['semantic_mode'],'LOCAL_BASELINE')
     from backend.app.context.document_graph import CORPUS_DIR
     source = next((sample / CORPUS_DIR).glob('*-56666.docx'))
     lookup = http.post('/api/demo/analyses', files={'doc_s': ('s.docx', source.read_bytes())}).json()

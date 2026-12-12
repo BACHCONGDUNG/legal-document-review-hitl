@@ -48,6 +48,7 @@ def main():
  global OUT
  parser=argparse.ArgumentParser(description=__doc__)
  parser.add_argument('--channel',default=None)
+ parser.add_argument('--semantic-mode',choices=['local','mock'],default='local')
  parser.add_argument('--output-dir',type=Path,default=OUT)
  args=parser.parse_args();OUT=args.output_dir
  OUT.mkdir(parents=True,exist_ok=True)
@@ -59,12 +60,13 @@ def main():
   browser=pw.chromium.launch(channel=args.channel,headless=True)
   try:
    for enabled in (True,False):
-    app=make_app(sample,selection,folder/('enabled' if enabled else 'disabled'),RetrievalDouble(registry) if enabled else None)
+    app=make_app(sample,selection,folder/('enabled' if enabled else 'disabled'),RetrievalDouble(registry) if enabled else None, settings={'HCI_SEMANTIC_MODE':args.semantic_mode})
     with web(app) as base:
      page=browser.new_page(viewport={'width':1440,'height':1000});errors=[]
      page.on('pageerror',lambda error:errors.append(str(error)))
      try:
       page.goto(base)
+      expect(page.locator('.scope strong')).to_contain_text('LLM mô phỏng' if args.semantic_mode=='mock' else 'quy tắc cục bộ')
       page.get_by_role('tab',name='Sơ đồ quan hệ văn bản',exact=True).click()
       if enabled:
        graph=page.get_by_role('region',name='Sơ đồ quan hệ văn bản pháp luật')
@@ -110,6 +112,9 @@ def main():
       target=next(t for t in report['targets'] if t['document_number']=='05/2011/TT-BTP')
       assert any(r['text_diff'] is not None for r in target['report']['results'])
       assert bool(target['retrieval']['retrieval_attempted'])==enabled
+      if args.semantic_mode=='mock':
+       assert any(row['semantic_diff'] and 'coverage' in row['semantic_diff'] for row in target['report']['results'])
+       assert any(w['code'].startswith('LLM_') for w in target['report']['warnings'])
       if enabled:assert target['retrieval']['relevance_status']=='NOT_ASSESSED'
       assert not errors,errors
       outcomes.append(dict(retrieval_enabled=enabled,text_diff=True,browser_errors=errors))

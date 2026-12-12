@@ -101,6 +101,8 @@ jobs:
           --output-dir "$RUNNER_TEMP/web-check"
       - name: Verify pinned graph retrieval and per-target report with and without retrieval
         run: python -m test.ci.pinned_web_smoke --output-dir "$RUNNER_TEMP/pinned-web-check"
+      - name: Verify pinned retrieval with semantic LLM mock
+        run: python -m test.ci.pinned_web_smoke --semantic-mode mock --output-dir "$RUNNER_TEMP/pinned-llm-web-check"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -113,6 +115,8 @@ jobs:
             ${{ runner.temp }}/pinned-web-check/enabled.png
             ${{ runner.temp }}/pinned-web-check/disabled.png
             ${{ runner.temp }}/pinned-web-check/failure.png
+            ${{ runner.temp }}/pinned-llm-web-check/summary.json
+            ${{ runner.temp }}/pinned-llm-web-check/failure.png
 
   corpus:
     name: Corpus integrity

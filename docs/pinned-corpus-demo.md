@@ -42,6 +42,10 @@ Không cần Docker/provider. Vẫn nộp S, chọn V1 và xem trước–sau. G
 
 Đồ thị một văn bản/một nút của dự án và đồ thị thực thể bên trong LightRAG là hai biểu diễn khác nhau. CLI không tự tạo cạnh ngữ nghĩa mới. Có thể nạp semantic cases đã được kiểm chứng qua --semantic-cases-file; chưa nghiệm thu chuỗi tác động gián tiếp S → V1 → B. Semantic diff vẫn dùng baseline hiện tại.
 
+## LLM trong luồng dùng snapshot
+
+Tệp truyền qua `--provider-env-file` có thể chứa đồng thời cấu hình LightRAG và các biến `HCI_SEMANTIC_*` theo [hướng dẫn LLM](llm-integration.md). `make_app(..., settings=...)` và dịch vụ pinned truyền cùng semantic model vào runner sau bước Context. Mặc định `local` giữ phân tích quy tắc. Chế độ `mock` dùng để kiểm tra điểm nối, chế độ `live` gọi provider đã cấu hình. `--disable-retrieval` vẫn giữ cấu hình semantic model và báo trạng thái chưa truy xuất.
+
 ## Kiểm thử tái lập
 
 ```powershell
@@ -49,6 +53,7 @@ python -m unittest test.context_suite.test_pinned_corpus test.context_suite.test
 python -m test.ci.pinned_web_smoke
 # Nếu dùng Edge trên máy Windows:
 python -m test.ci.pinned_web_smoke --channel msedge
+python -m test.ci.pinned_web_smoke --channel msedge --semantic-mode mock --output-dir runtime/lightrag/pinned-llm-contract
 ```
 
 Browser contract test chạy API/UI thật với retrieval double ghi rõ trong summary. Kiểm tra bật/tắt, trước–sau, mở đúng nguồn và gỡ xác minh cũ khi snapshot đổi. Không gọi provider, không chứng minh chất lượng model. Lượt LightRAG thật trước đây được báo cáo riêng; không cộng contract test vào kết quả retrieval thật.
