@@ -34,6 +34,7 @@ class SharedTargetLookupTests(unittest.TestCase):
             self.assertEqual(lookup.status_code, 200, lookup.text)
             target, = lookup.json()['targets']
             self.assertEqual((target['document_number'], target['status']), ('22/2019/TT-NHNN', 'AUTO_MATCH'))
+            self.assertEqual(target['cited_issuer_status'], 'RECOGNIZED')
             candidate, = target['candidates']
             response = client.get('/api/demo/targets/candidates/' + candidate['id'])
             self.assertEqual(response.status_code, 200)

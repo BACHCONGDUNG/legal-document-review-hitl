@@ -329,7 +329,8 @@ _CENTRAL_AUTHORITY = re.compile(
     r'^(?:bộ\s+(?:tư pháp|tài chính|nội vụ|công an|quốc phòng|công thương|y tế|'
     r'giáo dục và đào tạo|thông tin và truyền thông|giao thông vận tải|xây dựng|'
     r'tài nguyên và môi trường|kế hoạch và đầu tư|nông nghiệp và phát triển nông thôn)|'
-    r'ngân hàng nhà nước(?: việt nam)?|chính phủ|thủ tướng chính phủ|quốc hội|ủy ban thường vụ quốc hội)\b',
+    r'(?:thống đốc )?ngân hàng nhà nước(?: việt nam)?|'
+    r'chính phủ|thủ tướng chính phủ|quốc hội|ủy ban thường vụ quốc hội)\b',
     re.I,
 )
 
@@ -356,7 +357,8 @@ def _issuer(value):
     if local:
         return local
     match = _CENTRAL_AUTHORITY.match(' '.join(unicodedata.normalize('NFC', value).split()))
-    return match[0].casefold().removesuffix(' việt nam') if match else ''
+    # The signed title and the institution in the header refer to the same SBV issuer.
+    return match[0].casefold().removeprefix('thống đốc ').removesuffix(' việt nam') if match else ''
 
 
 def _citation_identity(number, citations):
