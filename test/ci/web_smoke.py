@@ -143,7 +143,10 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     expect(page.locator('#report-items')).to_contain_text('Phân loại & mức tác động')
     expect(page.locator('#report-items')).to_contain_text('Bằng chứng nhận định')
     expect(page.locator('#report-issues')).to_contain_text('LOCAL_BASELINE_ONLY')
-    expect(page.locator('#target-lookup label.file-button')).to_have_count(0)
+    sample_target = page.locator('#target-lookup .result-card').filter(
+        has=page.get_by_role('heading', name='22/2019/TT-NHNN', exact=True))
+    expect(sample_target.locator('label.file-button')).to_have_text('Nộp V1 khác cho 22/2019/TT-NHNN')
+    expect(sample_target.get_by_label('Bổ sung V1 cho 22/2019/TT-NHNN')).to_be_enabled()
     page.locator('#report-items .semantic-change details').first.click()
     page.locator('#report-items article.result-card > details > summary').filter(
         has_text='bằng chứng nguồn').click()
@@ -169,8 +172,8 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     by_number = {card.locator('h4').inner_text(): card for card in cards.all()}
     candidate, missing = by_number['43/2014/NĐ-CP'], by_number['44/2014/NĐ-CP']
     expect(candidate).to_contain_text('43/2014/NĐ-CP', timeout=REQUEST_TIMEOUT_MS)
-    expect(candidate).to_contain_text('Có bản ứng viên. Hãy xác nhận đúng phiên bản trước khi đối chiếu.',
-                                      timeout=REQUEST_TIMEOUT_MS)
+    expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_hidden()
+    expect(candidate).to_contain_text('Xác nhận', ignore_case=True, timeout=REQUEST_TIMEOUT_MS)
     expect(candidate.locator('.selection-reason')).to_contain_text('43/2014/NĐ-CP')
     expect(missing.locator('.selection-reason')).to_contain_text('44/2014/NĐ-CP')
     expect(missing.locator('.selection-reason')).not_to_contain_text('43/2014/NĐ-CP')
