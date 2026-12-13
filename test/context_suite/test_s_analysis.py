@@ -16,15 +16,69 @@ from test.demo_suite.test_web_demo import docx
 
 
 class SAnalysisTests(unittest.TestCase):
+    def test_upload_checks_central_authority_and_issuance_date(self):
+        number = '05/2011/TT-BTP'
+        with TemporaryDirectory() as runtime, patch('backend.shared_demo.load_catalog', return_value=[]):
+            with TestClient(create_app(settings={}, runtime=Path(runtime))) as client:
+                for citation, issuer, date, code in [
+                    (' của Bộ Tư pháp ngày 01 tháng 02 năm 2011', 'BỘ TÀI CHÍNH', '01 tháng 02 năm 2011', 'V1_IDENTITY_MISMATCH'),
+                    (' của Bộ Tư pháp ngày 01 tháng 02 năm 2011', 'BỘ TƯ PHÁP', '02 tháng 02 năm 2011', 'V1_IDENTITY_MISMATCH'),
+                    (' ngày 01 tháng 02 năm 2011', 'BỘ TƯ PHÁP', '', 'V1_IDENTITY_UNVERIFIED'),
+                    ('', 'BỘ TƯ PHÁP', '05 tháng 06 năm 2015', 'V1_ISSUED_AFTER_S'),
+                    (' của Bộ Tư pháp ngày 01 tháng 02 năm 2011', 'BỘ TƯ PHÁP', '01 tháng 02 năm 2011', None),
+                ]:
+                    with self.subTest(citation=citation, issuer=issuer, date=date):
+                        s = docx('Hà Nội, ngày 01 tháng 01 năm 2014',
+                                 f'Điều 1. Sửa đổi một số điều của Thông tư số {number}{citation}',
+                                 'Sửa đổi Điều 2 theo quy định tại Thông tư số 02/2012/TT-BTC như sau:',
+                                 '“Điều 2. Thời hạn là 15 ngày.”')
+                        header_date = [f'Hà Nội, ngày {date}'] if date else []
+                        v1 = docx(issuer, f'Số: {number}', *header_date, 'THÔNG TƯ',
+                                  'Điều 2. Thời hạn là 30 ngày.')
+                        files = {'doc_s': ('s.docx', s)}
+                        initial = client.post('/api/demo/analyses', files=files).json()
+                        self.assertEqual([item['target_id'] for item in initial['targets']], [number])
+                        endpoint = f"/api/demo/analyses/{initial['analysis_id']}/targets/{quote(number, safe='')}"
+                        # The misleading file name is irrelevant to identity.
+                        result = client.post(endpoint, files={**files, 'doc_v1': ('02_2012_TT-BTC.docx', v1)}).json()
+                        self.assertEqual([item['code'] for item in result['errors']], [code] if code else [])
+                        if not code:
+                            self.assertEqual(result['targets'][0]['source_bindings']['v1']['content_sha256'],
+                                             sha256(v1).hexdigest())
+                            self.assertFalse(result['targets'][0]['selection']['historical_version_verified'])
+
+    def test_catalog_candidate_changed_after_selection_can_retry_with_upload(self):
+        number = '05/2011/TT-BTP'
+        s = docx(f'Điều 1. Sửa đổi một số điều của Thông tư số {number}',
+                 'Thay cụm từ “30 ngày” bằng “15 ngày” tại Điều 2.')
+        v1 = docx(f'Số: {number}', 'Điều 2. Thời hạn là 30 ngày.')
+        with TemporaryDirectory() as runtime:
+            source = Path(runtime) / 'v1.docx'
+            source.write_bytes(v1)
+            entry = Candidate(number, source, sha256(v1).hexdigest(), '', '', '', '')
+            with patch('backend.shared_demo.load_catalog', return_value=[entry]):
+                with TestClient(create_app(settings={}, runtime=Path(runtime))) as client:
+                    files = {'doc_s': ('s.docx', s)}
+                    initial = client.post('/api/demo/analyses', files=files).json()
+                    endpoint = f"/api/demo/analyses/{initial['analysis_id']}/targets/{quote(number, safe='')}"
+                    source.write_bytes(b'new source')
+                    files['doc_v1'] = ('v1.docx', v1)
+                    rejected = client.post(endpoint, files=files, data={'candidate_id': entry.id}).json()
+                    self.assertEqual(rejected['errors'][0]['code'], 'V1_CANDIDATE_CHANGED')
+                    accepted = client.post(endpoint, files=files).json()
+                    self.assertEqual(accepted['coverage']['targets_with_diff'], 1)
+                    self.assertEqual(accepted['errors'], [])
+
     def test_real_two_target_run_keeps_result_after_failed_retry(self):
         raw = ROOT / 'data/raw/case_10'
         corpus = ROOT / 'data/legal-dataset-study/data/lightrag'
         source = raw / '08_2014_TT-BTP.docx'
         paths = [raw / '05_2011_TT-BTP.docx', corpus / '22_2010_TT-BTP-25860.docx']
         entries = [
-            Candidate(number, path, sha256(path.read_bytes()).hexdigest(), '', '',
-                      'test catalog', 'Historical version unverified')
-            for number, path in zip(('05/2011/TT-BTP', '22/2010/TT-BTP'), paths)
+            Candidate(number, path, sha256(path.read_bytes()).hexdigest(), '', issued,
+                      'acceptance catalog', 'Historical version unverified', issuing_body='Bộ Tư pháp')
+            for number, path, issued in zip(('05/2011/TT-BTP', '22/2010/TT-BTP'), paths,
+                                            ('2011-02-16', '2010-12-06'))
         ]
 
         def file(path):

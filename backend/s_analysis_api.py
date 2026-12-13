@@ -95,29 +95,35 @@ def compare_target(analysis, target, base, amendment, references, candidate_id,
             digests = {doc.document_id: file_digest(doc.path) for doc in documents}
             if digests['s'] != analysis.amendment_document['content_sha256']:
                 raise PipelineInputError('ANALYSIS_SOURCE_MISMATCH', 'File S đã thay đổi. Hãy tìm đích lại.')
+            if digests['s'] == digests['v1']:
+                raise PipelineInputError('V1_IS_AMENDMENT', 'File V1 trùng nội dung với file S. Hãy nộp văn bản đích.')
             expected = target['document_number']
             candidate = next((value for value in target['candidates'] if value['id'] == candidate_id), None)
-            if candidate_id and (not candidate or
-                    sha256(f"{expected}:{digests['v1']}".encode()).hexdigest() != candidate_id):
-                raise PipelineInputError('V1_CANDIDATE_CHANGED', 'File V1 không khớp ứng viên đã chọn trong lượt này.')
+            entries = catalog()
+            if candidate_id:
+                current = entries.get(candidate_id)
+                try:
+                    matches_source = current is not None and current.matches_file()
+                except OSError:
+                    matches_source = False
+                if (not candidate or not matches_source
+                        or any(candidate.get(key) != value for key, value in current.summary().items())
+                        or sha256(f"{expected}:{digests['v1']}".encode()).hexdigest() != candidate_id):
+                    raise PipelineInputError(
+                        'V1_CANDIDATE_CHANGED',
+                        'V1 trong kho đã đổi, không còn hoặc không khớp file đã chọn. Hãy thử V1 khác cho đích này.')
             selection = {
                 'kind': ('DEMO_AUTO_MATCH' if target['status'] == 'AUTO_MATCH' else 'CATALOG_SELECTED')
                         if candidate else 'UPLOADED',
                 'candidate_id': candidate_id,
                 'reason': target['selection_reason'] if candidate else 'V1 do người dùng bổ sung.',
                 'historical_version_verified': False,
+                'review_reason': 'Cần xác nhận V1 đúng phiên bản ngay trước khi áp dụng sửa đổi của S.',
             }
 
             def analyze(parsed, comparison_id, inner_deadline):
-                def identity_catalog():
-                    entries = tuple(catalog().values())
-                    if snapshot_id(entries) != analysis.catalog_snapshot_id:
-                        raise PipelineInputError('V1_CATALOG_CHANGED',
-                                                 'Danh mục V1 đã đổi. Hãy tìm lại văn bản gốc từ S.')
-                    return entries
-
                 return compare_with_context(parsed, comparison_id, inner_deadline,
-                                            source_catalog=identity_catalog, expected_base_number=expected)
+                                            source_catalog=entries.values, expected_base_number=expected)
 
             report = run_comparison(documents, str(uuid4()), deadline=deadline, analysis_runner=analyze)
             bindings = {doc.document_id: source_binding(doc, digests[doc.document_id],
