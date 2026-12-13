@@ -9,6 +9,7 @@ from zipfile import BadZipFile
 
 from .civil_semantic_graph import extract_attributes
 from .document_graph import CORPUS_DIR
+from .knowledge_graph_results import KnowledgeGraphResults
 from ..document_processing.parser.legal_structure_parser import parse_docx
 
 
@@ -17,7 +18,7 @@ def search_key(text):
     return ''.join(char for char in normalized if not unicodedata.combining(char))
 
 
-def semantic_endpoint(nodes, root, node_id, endpoint):
+def semantic_endpoint(nodes, root, node_id, endpoint, *, require_role=False):
     node = nodes.get(node_id)
     if node is None:
         raise ValueError('NODE_MISSING')
@@ -37,12 +38,20 @@ def semantic_endpoint(nodes, root, node_id, endpoint):
     except (OSError, BadZipFile, ParseError) as exc:
         raise ValueError('DOCX_UNREADABLE') from exc
     fields = ('article', 'clause', 'point', 'source_ref', 'start', 'end', 'quote')
-    if not any(all(item[field] == endpoint[field] for field in fields)
-               for item in extract_attributes(tree, node_id, node.get('number'))):
+    match = next((item for item in extract_attributes(tree, node_id, node.get('number'))
+                  if all(item[field] == endpoint[field] for field in fields)), None)
+    if match is None:
         raise ValueError('QUOTE_OR_LOCATOR_MISMATCH')
-    return {**{field: endpoint[field] for field in fields},
-            'document_id': node_id, 'source_refs': [endpoint['source_ref']],
-            'version_sha256': digest, 'path': node['source']['path']}
+    evidence = {**{field: endpoint[field] for field in fields},
+                'document_id': node_id, 'source_refs': [endpoint['source_ref']],
+                'version_sha256': digest, 'path': node['source']['path']}
+    if require_role:
+        if (not match['values'].get('semantic_role')
+                or any(endpoint.get(key) != value for key, value in match.items())):
+            raise ValueError('SEMANTIC_ROLE_MISMATCH')
+        return endpoint, evidence
+    return evidence
+
 
 
 def load_rg04(path, nodes, root):
@@ -78,14 +87,28 @@ def load_rg04(path, nodes, root):
 
 
 class DocumentGraphView:
-    def __init__(self, path, *, semantic_path=None, root=None):
+    def __init__(self, path, *, semantic_path=None, root=None, knowledge_results=None):
         graph = json.loads(path.read_text(encoding='utf-8'))
         self.corpus_binding = graph.get('corpus_binding')
         self.nodes = {node['id']: node for node in graph['nodes']}
         self.edges = graph['edges']
         self.semantic_review = []
-        if semantic_path is not None:
+        self.knowledge = None
+        semantic_status = 'NOT_LOADED'
+        if knowledge_results is not None:
+            try:
+                self.knowledge = KnowledgeGraphResults(
+                    knowledge_results, self.corpus_binding, self.nodes, root, semantic_endpoint)
+            except (OSError, KeyError, TypeError, ValueError) as error:
+                self.semantic_review = [f'Kết quả Knowledge Graph · {error}']
+                semantic_status = 'REVIEW_REQUIRED'
+            else:
+                self.edges = self.knowledge.edges + self.edges
+                self.semantic_review = self.knowledge.issues
+                semantic_status = 'REVIEW_REQUIRED' if self.semantic_review else 'CORPUS_RULES'
+        elif semantic_path is not None:
             edge, self.semantic_review = load_rg04(semantic_path, self.nodes, root)
+            semantic_status = 'REVIEW_REQUIRED' if self.semantic_review else 'PILOT'
             if edge is not None:
                 self.edges.insert(0, edge)
         self.incident = defaultdict(list)
@@ -97,8 +120,10 @@ class DocumentGraphView:
                 self.incident[node_id].append(edge)
         self.summary = dict(node_count=len(self.nodes), edge_count=len(self.edges),
                             semantic_review=self.semantic_review,
-                            semantic_data_status=('NOT_LOADED' if semantic_path is None else
-                                                  'REVIEW_REQUIRED' if self.semantic_review else 'PILOT'))
+                            semantic_data_status=semantic_status)
+        if knowledge_results is not None:
+            self.summary['knowledge_graph_status'] = 'LOADED' if self.knowledge else 'REVIEW_REQUIRED'
+            self.summary['knowledge_decision_counts'] = dict(self.knowledge.counts) if self.knowledge else {}
         self.summary['semantic_edge_count'] = sum(edge['relation'] == 'SEMANTIC' for edge in self.edges)
         self.summary['direct_edge_count'] = len(self.edges) - self.summary['semantic_edge_count']
         self.default_id = ('dataset:56666' if 'dataset:56666' in self.nodes

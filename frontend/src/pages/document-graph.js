@@ -5,6 +5,23 @@ import {relationGroups, relationStyles} from './document-graph-renderer.js';
 const labels = Object.fromEntries(Object.entries(relationStyles).map(([key, value]) => [key, value.label]));
 const statuses = {AVAILABLE:'Có toàn văn DOCX', MISSING_FULL_TEXT:'Chưa có toàn văn', READ_ERROR:'Không đọc được DOCX'};
 const endpoint = '/api/demo/document-graph';
+const attributeLabels = {
+  actor:'Chủ thể', activity:'Hành vi', object:'Đối tượng', modality:'Tính chất quy định',
+  right_or_duty:'Nội dung quyền hoặc nghĩa vụ', condition:'Điều kiện', exception:'Ngoại lệ',
+  temporal_scope:'Thời điểm hoặc thời hạn', territory:'Phạm vi địa bàn', semantic_role:'Vai trò ngữ nghĩa',
+};
+const attributeReasons = {
+  NO_PARSED_ARTICLES:'Cấu trúc nguồn chưa được hỗ trợ.',
+  NO_ATTRIBUTE_PATTERN_MATCH:'Chưa tìm thấy thuộc tính trong phạm vi quy tắc.',
+  NO_RESULT_FOR_NODE:'Chưa có kết quả trích thuộc tính cho văn bản này.',
+  MULTIPLE_UNRESOLVED_PREDICATES:'Chưa đủ căn cứ để gắn thuộc tính vào từng mệnh đề.',
+};
+
+function sourceLocator(entry) {
+  return [entry.component_id && 'Phần kèm theo ' + entry.component_id,
+    entry.unit_label && 'Mục ' + entry.unit_label, entry.article && 'Điều ' + entry.article,
+    entry.clause && 'Khoản ' + entry.clause, entry.point && 'Điểm ' + entry.point].filter(Boolean).join(' · ');
+}
 
 export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {}) {
   const panel = make('section', undefined, 'workspace document-graph');
@@ -106,15 +123,15 @@ export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {
       evidence.append(make('p', 'Đích ngoài danh mục. Số hiệu được giữ theo đoạn nguồn.', 'meta'));
     }
     const semantic = edge.relation === 'SEMANTIC';
-    if (semantic) evidence.append(make('p', edge.case_id, 'meta'), make('p', edge.explanation),
+    if (semantic) evidence.append(make('p', edge.case_id || edge.rule_id, 'meta'), make('p', edge.explanation),
       make('p', 'Quan hệ giữa hai quy định. Đánh giá tác động của một chỉ dẫn S cần đối chiếu trước–sau riêng.', 'meta'));
     else evidence.append(make('p', 'Nguồn ' + (source.source?.path || source.id), 'meta'));
     for (const [index, entry] of edge.evidence.entries()) {
       if (semantic) {
-        const locator = [entry.article && 'Điều ' + entry.article, entry.clause && 'Khoản ' + entry.clause,
-          entry.point && 'Điểm ' + entry.point].filter(Boolean).join(' · ');
-        evidence.append(make('h4', (index === 0 ? 'Đầu nguồn · ' : 'Đầu đích · ') + title(index === 0 ? source : target)),
-          make('p', locator, 'meta'), make('p', entry.path, 'meta'));
+        const side = index === 0 ? 'Đầu nguồn · ' : index === 1 ? 'Đầu đích · ' : 'Điều kiện bổ sung · ';
+        evidence.append(make('h4', side + title(index === 0 ? source : target)),
+          make('p', sourceLocator(entry), 'meta'), make('p', entry.path, 'meta'));
+        if (entry.version_sha256) evidence.append(make('p', 'SHA-256 ' + entry.version_sha256, 'meta'));
       }
       evidence.append(make('p', entry.document_id + ' · ' + entry.source_refs.join(', '), 'meta'),
         make('blockquote', entry.quote, 'instruction'));
@@ -260,6 +277,53 @@ export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {
     box.append(query,action,output);parent.append(box);
   }
 
+  function attributeControls(node, parent) {
+    const output = make('section', undefined, 'graph-attributes');
+    output.setAttribute('aria-live', 'polite');
+    const selectedRun = selectionRun;
+    async function loadAttributes(offset = 0) {
+      output.replaceChildren(make('p', 'Đang kiểm tra nguồn thuộc tính…', 'meta'));
+      try {
+        const params = new URLSearchParams({node_id:node.id, offset});
+        const result = await request(endpoint + '/attributes?' + params);
+        if (selectedRun !== selectionRun || fullMode) return;
+        output.replaceChildren(make('h4', 'Thuộc tính và nguồn'));
+        if (result.status !== 'EXTRACTED') {
+          const reason = attributeReasons[result.reason] || result.reason || result.issues?.join(' · ');
+          output.append(make('p', reason || 'Kết quả trích thuộc tính chưa khả dụng.', 'meta'));
+          return;
+        }
+        output.append(make('p', result.path + ' · SHA-256 ' + result.version_sha256, 'meta'));
+        for (const row of result.items) {
+          const card = make('details');
+          card.append(make('summary', [sourceLocator(row), row.source_ref].filter(Boolean).join(' · ')));
+          const values = make('dl');
+          for (const [field, value] of Object.entries(row.values)) {
+            if (value.status === 'NOT_FOUND') continue;
+            values.append(make('dt', attributeLabels[field] || field), make('dd',
+              value.status === 'FOUND' ? value.value : (attributeReasons[value.reason] || value.status)));
+          }
+          card.append(values, make('blockquote', row.quote, 'instruction'),
+            make('p', row.document_id + ' · ký tự ' + row.start + '–' + row.end, 'meta'));
+          output.append(card);
+        }
+        if (result.decisions?.length) {
+          const notes = make('details');
+          notes.append(make('summary', 'Quyết định ngữ nghĩa cần xem · ' + result.decisions.length));
+          for (const decision of result.decisions) {
+            const status = decision.status === 'REJECTED' ? 'Bị loại' : 'Cần rà soát';
+            notes.append(make('p', status + ' · ' + decision.reason, 'meta'));
+          }
+          output.append(notes);
+        }
+        addPaging(output, result, loadAttributes);
+      } catch (error) {
+        if (selectedRun === selectionRun) output.replaceChildren(make('p', error.message, 'message error'));
+      }
+    }
+    parent.append(button('Xem thuộc tính cùng nguồn', () => loadAttributes()), output);
+  }
+
   function renderNeighborhood(data) {
     neighborhood.replaceChildren();
     const {node} = data;
@@ -273,6 +337,10 @@ export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {
     current.append(make('p', status(node) + ' · ' + number.format(data.total) + ' cạnh đi/đến', 'meta'));
     current.append(make('p', [node.id, node.source?.path].filter(Boolean).join(' · '), 'meta'));
     neighborhood.append(current);
+    if (data.knowledge_graph_status === 'LOADED') attributeControls(node, neighborhood);
+    else if (data.knowledge_graph_status === 'REVIEW_REQUIRED') {
+      neighborhood.append(make('p', 'Kết quả thuộc tính cần rà soát nguồn trước khi hiển thị.', 'meta'));
+    }
     if (retrievalEnabled) retrievalControls(data, neighborhood);
     if (!data.total) {
       neighborhood.append(drawNetwork(node, [], new Map()), make('p', 'Văn bản này chưa có cạnh theo bộ lọc đang chọn.'));

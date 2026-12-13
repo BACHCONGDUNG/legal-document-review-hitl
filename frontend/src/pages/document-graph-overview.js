@@ -3,6 +3,7 @@ const spacing = 23;
 
 export function semanticCountLabel(status, count) {
   if (status === 'PILOT') return new Intl.NumberFormat('vi-VN').format(count) + ' — dữ liệu pilot';
+  if (status === 'CORPUS_RULES') return new Intl.NumberFormat('vi-VN').format(count) + ' — quy tắc trên kho';
   if (status === 'REVIEW_REQUIRED') return 'Cần rà soát dữ liệu';
   return 'Chưa nạp';
 }

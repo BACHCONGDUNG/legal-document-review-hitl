@@ -1,13 +1,14 @@
 import unittest
 
-from backend.app.context.civil_semantic_graph import classify_provision, extract_block, extract_attributes, relate, verify_change
+from backend.app.context.civil_semantic_graph import classify_provision, extract_block, extract_attributes, provision_fragments, relate, verify_change
 
 
 class CivilSemanticGraphTests(unittest.TestCase):
     def test_semantic_labels_keep_offsets_and_handle_negation(self):
         text = "Không phải nộp hồ sơ, không có quyền chuyển nhượng. Người yêu cầu phải đăng ký nếu thay đổi, trừ trường hợp luật có quy định khác."
-        labels = {r['code']: r for r in classify_provision(text, 7)}
-        self.assertEqual(set(labels), {'DUTY', 'CONDITION', 'EXCEPTION'})
+        labels = {r['code']: r for fragment, start, _ in provision_fragments(text, 7)
+                  for r in classify_provision(fragment, start)}
+        self.assertEqual(set(labels), {'NEEDS_REVIEW', 'DUTY', 'CONDITION', 'EXCEPTION'})
         self.assertEqual(labels['DUTY']['start'], 7 + text.index('phải đăng ký'))
         for label in labels.values():
             self.assertEqual(text[label['start']-7:label['end']-7], label['value'])
@@ -15,14 +16,14 @@ class CivilSemanticGraphTests(unittest.TestCase):
         self.assertEqual(classify_provision("Nội dung chưa được xác định."), [])
 
     def test_semantic_only_provision_is_retained(self):
-        text = "Nghiêm cấm chuyển giao."
+        text = "Thuật ngữ được hiểu là nội dung sau đây."
         tree = {"source_blocks": [{"source_ref":"block:1", "kind":"PARAGRAPH", "text":text}],
                 "articles": [{"kind":"ARTICLE", "label":"1", "segments":[], "children":[
                     {"kind":"CLAUSE", "label":"1", "children":[], "segments":[
                         {"source_ref":"block:1", "start":0, "end":len(text)}]}]}]}
         row, = extract_attributes(tree, 'doc')
         self.assertTrue(all(v['status']=='NOT_FOUND' for v in row['values'].values()))
-        self.assertEqual(row['semantic_labels'][0]['code'], 'PROHIBITION')
+        self.assertEqual(row['semantic_labels'][0]['code'], 'DEFINITION')
 
     def test_extended_civil_vocabulary_keeps_source_offsets(self):
         cases = [
@@ -39,7 +40,8 @@ class CivilSemanticGraphTests(unittest.TestCase):
                 for value in attrs.values():
                     if value["status"] == "FOUND":
                         self.assertEqual(text[value["start"]-9:value["end"]-9], value["value"])
-        self.assertEqual(extract_block("Người thừa kế không có quyền chuyển nhượng.")["right_or_duty"]["status"], "NOT_FOUND")
+        self.assertEqual(extract_block("Người thừa kế không có quyền chuyển nhượng.")["right_or_duty"]["value"],
+                         "không có quyền chuyển nhượng")
 
     def test_source_spans_and_absent_fields(self):
         text = "Người yêu cầu phải nộp hồ sơ nếu có thay đổi, trừ trường hợp luật có quy định khác."
@@ -56,13 +58,15 @@ class CivilSemanticGraphTests(unittest.TestCase):
                 self.assertEqual(text[value["start"]:value["end"]], value["value"])
 
     def test_negated_modalities_do_not_become_positive_attributes(self):
-        attrs = extract_block("Không có quyền chuyển nhượng. Không phải nộp.")
-        self.assertEqual(attrs["modality"]["status"], "NOT_FOUND")
-        self.assertEqual(attrs["right_or_duty"]["status"], "NOT_FOUND")
-
-        attrs = extract_block("Không có quyền chuyển nhượng. Không phải nộp. Phải đăng ký.")
-        self.assertEqual(attrs["modality"]["value"], "Phải")
-        self.assertEqual(attrs["right_or_duty"]["value"], "Phải đăng ký")
+        text = "Không có quyền chuyển nhượng. Không phải nộp. Phải đăng ký."
+        spans = list(provision_fragments(text))
+        self.assertEqual([extract_block(quote, start)["modality"]["value"]
+                          for quote, start, _ in spans], ["Không có quyền", "Không phải", "Phải"])
+        unresolved = extract_block("Không có quyền chuyển nhượng, không phải nộp.")
+        self.assertEqual(unresolved["modality"]["status"], "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(unresolved["right_or_duty"]["reason"], "MULTIPLE_UNRESOLVED_PREDICATES")
+        actor = extract_block("Người phải thi hành án có nghĩa vụ cung cấp thông tin.")
+        self.assertEqual(actor["modality"]["value"], "có nghĩa vụ")
 
         attrs = extract_block("Không được chuyển nhượng.")
         self.assertEqual(attrs["modality"]["value"], "Không được")
@@ -171,12 +175,12 @@ class CivilSemanticCliTests(unittest.TestCase):
             path = Path(temp) / "labels.docx"
             docx = Document()
             docx.add_paragraph("Điều 1. Nội dung")
-            docx.add_paragraph("1. Nghiêm cấm chuyển giao.")
+            docx.add_paragraph("1. Thuật ngữ được hiểu là nội dung sau đây.")
             docx.save(path)
             node, rows = scan(path, path.name, [])
         self.assertEqual(node["status"], "NO_GROUNDED_ATTRIBUTES")
         self.assertEqual(node["reason"], "NO_ATTRIBUTE_PATTERN_MATCH")
-        self.assertEqual(rows[0]["semantic_labels"][0]["code"], "PROHIBITION")
+        self.assertEqual(rows[0]["semantic_labels"][0]["code"], "DEFINITION")
 
     def test_corpus_nd99_grounds_the_registration_event_in_its_own_version(self):
         from backend.civil_semantic_cli import DATA, scan
