@@ -320,7 +320,7 @@ _LOCAL_AUTHORITY = re.compile(
     r'(?P<name>[^\W_]+(?:[ \t]+[^\W_]+){0,5})',
     re.I,
 )
-_CITED_ISSUER = re.compile(r'^\s*,?\s*(?:của|do)\s+', re.I)
+_CITED_ISSUER = re.compile(r'^\s*,?\s*(?:của|do|(?:được\s+)?ban\s+hành\s+bởi)\s+', re.I)
 _CITED_DATE = re.compile(
     r'^\s*,?\s*ngày\s+(?:\d{1,2}\s+tháng\s+\d{1,2}\s+năm\s+\d{4}|\d{1,2}/\d{1,2}/\d{4})',
     re.I,
@@ -361,6 +361,7 @@ def _issuer(value):
 
 def _citation_identity(number, citations):
     issuers, dates = set(), set()
+    unrecognized_issuer = False
     for text in citations:
         # A quotation can itself contain a document number being edited.
         target_text = QUOTED_TEXT.sub(' | ', text)
@@ -380,12 +381,19 @@ def _citation_identity(number, citations):
                 issuer = _issuer(issuer_text)
                 if issuer:
                     issuers.add(issuer)
-                    # Some citations give the authority before the date.
-                    prefix = re.match(r'^[^,;:.\d]{1,100}?(?=\s*,?\s*ngày\s+\d)', issuer_text, re.I)
-                    date_after = _CITED_DATE.match(issuer_text[prefix.end():]) if prefix else None
-                    if date_after and (value := parse_vn_date(date_after[0])):
-                        dates.add(value)
-    return issuers, dates
+                else:
+                    unrecognized_issuer = True
+                # Some citations give the authority before the date.
+                prefix = re.match(r'^[^,;:.\d]{1,100}?(?=\s*,?\s*ngày\s+\d)', issuer_text, re.I)
+                date_after = _CITED_DATE.match(issuer_text[prefix.end():]) if prefix else None
+                if date_after and (value := parse_vn_date(date_after[0])):
+                    dates.add(value)
+    return issuers, dates, unrecognized_issuer
+
+
+def _unverified_cited_issuer(number):
+    return (f'S nêu cơ quan ban hành của {number} nhưng hệ thống chưa xác minh được. '
+            'Cần làm rõ cơ quan ban hành trong chỉ dẫn của S trước khi đối chiếu V1.')
 
 
 def _conflicts(value, expected):
@@ -431,7 +439,9 @@ def verify_comparison_base(base, amendment, catalog=None, *, expected_number=Non
         numbers, _, _, used_scope = analyze_target_hint(text, scope)
         if numbers == [actual]:
             citations.append(scope if used_scope else text)
-    issuers, dates = _citation_identity(actual, citations)
+    issuers, dates, unrecognized_issuer = _citation_identity(actual, citations)
+    if unrecognized_issuer:
+        raise PipelineInputError('V1_ISSUER_UNVERIFIED', _unverified_cited_issuer(actual))
     if len(issuers) > 1 or len(dates) > 1:
         raise PipelineInputError('V1_IDENTITY_AMBIGUOUS',
                                  'Chỉ dẫn cùng số hiệu nêu khác cơ quan hoặc ngày ban hành. Cần xác định đích.')
@@ -523,7 +533,7 @@ def discover_targets(parsed, catalog):
 
     targets = []
     for number, instructions in groups.items():
-        issuers, dates = _citation_identity(
+        issuers, dates, unrecognized_issuer = _citation_identity(
             number, (ins.get('scope_quote', ins['quote']) for ins in instructions))
         matches = by_number.get(number, [])
         compatible = [
@@ -531,10 +541,14 @@ def discover_targets(parsed, catalog):
             if not _conflicts(_issuer(entry.issuing_body), issuers)
             and not _conflicts(parse_vn_date(entry.date), dates)
         ]
-        target = _evaluate_target(number, instructions, compatible, fixture=fixture,
+        target = _evaluate_target(number, instructions, compatible, fixture=fixture and not unrecognized_issuer,
                                   s_date=s_date, prior_amendment_numbers=prior_by_target.get(number, []))
         if matches and not compatible:
             target['selection_reason'] = f'Các bản {number} trong kho có ngày hoặc cơ quan ban hành khác chỉ dẫn của S.'
+        target['cited_issuer_status'] = ('UNVERIFIED' if unrecognized_issuer else
+                                        'RECOGNIZED' if issuers else 'NOT_STATED')
+        if unrecognized_issuer:
+            target['selection_reason'] = _unverified_cited_issuer(number)
         targets.append(target)
     return dict(
         amendment_document=dict(

@@ -60,15 +60,14 @@ def target_retrieval(report, artifact):
 @dataclass
 class Analysis:
     amendment_document: dict
-    catalog_snapshot_id: str
-    catalog_count: int
+    lookup_catalog: dict
     lookup: dict
     effects: list
     analysis_id: str = field(default_factory=lambda: uuid4().hex)
     touched: float = field(default_factory=monotonic)
     lock: Lock = field(default_factory=Lock)
     comparisons: dict = field(default_factory=dict)
-    attempt_errors: dict = field(default_factory=dict)
+    latest_attempts: dict = field(default_factory=dict)
 
     def target(self, target_id):
         for target in self.lookup['targets']:
@@ -90,9 +89,11 @@ class Analysis:
         analyzed = 0
         for found in self.lookup['targets']:
             key = found['document_number']
+            attempt = self.latest_attempts.get(key)
             target = {**found, 'target_id': key, 'lookup_status': found['status'],
                       'report': None, 'source_bindings': {}, 'version_id': None,
-                      'selection': None, 'retrieval': None, 'error': self.attempt_errors.get(key)}
+                      'selection': None, 'retrieval': None, 'latest_attempt': attempt,
+                      'error': attempt['error'] if attempt else None}
             if target['error']:
                 errors.append({'target_id': key, **target['error']})
             completed = self.comparisons.get(key)
@@ -121,6 +122,7 @@ class Analysis:
                 if not matched:
                     reason = ('COMPARISON_ERROR' if target['error'] else
                               'DIRECT_ANALYSIS_UNAVAILABLE' if completed else
+                              'V1_ISSUER_UNVERIFIED' if found.get('cited_issuer_status') == 'UNVERIFIED' else
                               'MISSING_V1' if found['status'] == 'NEEDS_V1' else 'V1_SELECTION_REQUIRED')
                     unresolved.append({
                         'instruction_id': identity, 'target_id': key, 'amendment_id': None,
@@ -147,10 +149,11 @@ class Analysis:
         return {
             'analysis_id': self.analysis_id,
             'amendment_document': self.amendment_document,
-            'corpus_snapshot_id': self.catalog_snapshot_id,
+            'lookup_catalog': self.lookup_catalog,
+            'corpus_snapshot_id': self.lookup_catalog['snapshot_id'],
             'coverage': {
                 'source_kind': 'LOCAL_V1_CATALOG',
-                'catalog_candidates': self.catalog_count,
+                'catalog_candidates': self.lookup_catalog['candidate_count'],
                 'target_count': len(targets), 'targets_with_diff': analyzed,
                 'direct_analysis': ('NOT_RUN' if not self.comparisons and not errors else
                                     'FAILED' if not analyzed else
@@ -183,13 +186,16 @@ class Analysis:
             'selection': selection, 'version_id': bindings['v1']['version_id'],
             'retrieval': target_retrieval(report, context),
         }
-        self.attempt_errors.pop(target_id, None)
 
 
 def snapshot_id(entries):
     ordered = sorted((entry.id, entry.summary()) for entry in entries)
     payload = json.dumps(ordered, ensure_ascii=False, sort_keys=True).encode()
     return 'catalog-sha256:' + sha256(payload).hexdigest()
+
+
+def catalog_snapshot(entries):
+    return {'snapshot_id': snapshot_id(entries), 'candidate_count': len(entries)}
 
 
 class AnalysisStore:

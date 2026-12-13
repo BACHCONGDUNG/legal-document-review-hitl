@@ -363,7 +363,8 @@ function renderAnalysisSummary(panel, report) {
     node('p',report.amendment_document.filename,'source'),
     node('p',(labels[report.status] || report.status) + ' · ' + report.coverage.targets_with_diff
       + '/' + report.coverage.target_count + ' đích có kết quả so sánh'),
-    node('p',report.coverage.catalog_candidates + ' ứng viên trong danh mục tại lúc tìm đích','source'),
+    node('p',(report.lookup_catalog?.candidate_count ?? report.coverage.catalog_candidates)
+      + ' ứng viên trong danh mục tại lúc tìm đích','source'),
     node('p','Truy xuất ngữ cảnh: ' + ({
       NOT_RUN: 'chưa chạy', PARTIAL: 'mới có ở một phần các đích', COMPLETE: 'đã có kết quả ở tất cả đích'
     }[report.coverage.retrieval] || 'chưa rõ') + '.','source'),
@@ -451,6 +452,7 @@ function renderTargets() {
     card.append(node('h4',target.document_number));
     const lookupStatus = target.lookup_status || target.status;
     const status = target.report ? `Đã có báo cáo · ${labels[target.report.status] || target.report.status}`
+      : target.cited_issuer_status === 'UNVERIFIED' ? 'Cần làm rõ cơ quan ban hành của văn bản đích.'
       : lookupStatus === 'AUTO_MATCH' ? 'Đã tìm thấy bản gốc của ca demo đã kiểm chứng.'
       : lookupStatus === 'NEEDS_V1' ? 'Kho chưa có V1 cho đích này. Hãy bổ sung file nếu có.'
       : target.candidates.length > 1 ? 'Có nhiều ứng viên V1. Hãy chọn bản phù hợp với chỉ dẫn của S.'
@@ -467,6 +469,9 @@ function renderTargets() {
           node('p',target.selection.reason),
           node('p','SHA-256 ' + selected.content_sha256,'source'),
           node('p',target.selection.review_reason || 'Cần xác nhận phiên bản pháp lý của V1.','review-reason'));
+        if (target.selection.validation_catalog) {
+          selection.append(node('p','Danh mục kiểm tra V1 · ' + target.selection.validation_catalog.snapshot_id,'source'));
+        }
         card.append(selection);
       }
       card.append(selectTargetAction('Xem báo cáo đích này',()=>showReport(target.report,{withContext:!scoped})));
