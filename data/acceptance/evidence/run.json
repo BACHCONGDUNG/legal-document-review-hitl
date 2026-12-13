@@ -1,0 +1,25 @@
+{
+  "tested_sha": "474f74621d0cfbde0203906dd9397c27b6b3b5aa",
+  "source_suite_baseline": "474f74621d0cfbde0203906dd9397c27b6b3b5aa",
+  "python": "3.14.3 (tags/v3.14.3:323c59a, Feb  3 2026, 16:04:56) [MSC v.1944 64 bit (AMD64)]",
+  "application_worktree_diff_sha256": "33b915382b1efe03bb8f79d08ce85903b467926f11df227b7144c42c7f8462da",
+  "application_worktree_modified": true,
+  "application_file_sha256": {
+    "backend/app/document_processing/amendment_linker.py": "6156aca1ed1ee608c8f5b45f834baaaed6bafe17f2a98a5612497721e9ab2f59",
+    "backend/app/document_processing/atomic_amendments.py": "f048700471f216392b5f8760276b518576c1ba30e79fa2490d111361838d5afb",
+    "backend/app/demo_runner.py": "1744bc8ae15dc9a5bcad3dc40d86218d39cf8ba5792d98a88da99f9de8ae4c53",
+    "backend/app/document_processing/effect_extractor.py": "34c97110eec8d2be821c9b0fc4d69beb4d228a08ca86edece379b2c2e26902fb",
+    "frontend/src/pages/demo.js": "5990c5d5c01a0218717025a21d6b22ff8cf2ce39096a0e5214146195ac3b6f6e"
+  },
+  "network_attempts_blocked": [],
+  "comparison_mode": "backend.demo and backend.shared_demo with empty provider settings; real local fallback",
+  "lookup_mode": "backend.shared_demo; real endpoints with isolated source catalog",
+  "harness_sha256": "6e983f8804abde1f4ddec986f9bdfd57fd8fad919cfa98393eea3b90c14a4008",
+  "cases_sha256": "b0be05d07860eb7f664fb36e820a102b99c75acddb8f90c350923dd32d368bf5",
+  "limitations": [
+    "No live provider/LightRAG calls",
+    "No browser UI acceptance",
+    "Historical V1 legality pending independent review",
+    "Harness does not mutate application code"
+  ]
+}

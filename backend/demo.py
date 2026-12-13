@@ -1,4 +1,4 @@
-"""Local web demo: python -m uvicorn backend.demo:app --host 127.0.0.1 --port 8001.
+"""Local web demo: python -m uvicorn backend.demo:app --host 127.0.0.1 --port 8000.
 
 Separate composition from backend.main: the default API retains its unconfigured
 runner. No external model or LightRAG request is made in this deferred-model demo.
@@ -13,7 +13,7 @@ from .main import compare_documents, MAX_FILE_BYTES, MAX_TOTAL_BYTES, MAX_REFERE
 from .app.demo_runner import run_demo_analysis
 
 ROOT = Path(__file__).resolve().parents[1]
-app = FastAPI(title='HCI Local Demo', version='0.1.0-local-rules')
+app = FastAPI(title='hci Local Demo', version='0.1.0-local-rules')
 app.state.analysis_runner = run_demo_analysis
 app.add_api_route('/api/compare', compare_documents, methods=['POST'])
 

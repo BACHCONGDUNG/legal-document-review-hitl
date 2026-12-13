@@ -1,5 +1,5 @@
 from typing import Optional, Literal
-from typing_extensions import TypedDict
+from typing_extensions import NotRequired, TypedDict
 
 class SourceBlock(TypedDict):
     source_ref: str
@@ -37,6 +37,7 @@ class ReferenceRequirement(TypedDict):
 
 
 class EffectInfo(TypedDict):
+    scope: NotRequired[Literal["AMENDMENT_DOCUMENT"]]
     text: str
     applies_to: str
     evidence: list[EvidenceRef]
@@ -96,6 +97,17 @@ class SemanticDiffResult(TypedDict):
     changes: list[SemanticChange]
     needs_review: bool
     review_reason: str
+    coverage: NotRequired['SemanticCoverage']
+
+
+class SemanticCoveragePoint(TypedDict):
+    point_index: int
+    text_diff_indices: list[int]
+
+
+class SemanticCoverage(TypedDict):
+    points: list[SemanticCoveragePoint]
+    unexplained_indices: list[int]
 
 class LegacyScoringResult(TypedDict):
     category: str
@@ -153,6 +165,35 @@ class ProcessingIssue(TypedDict):
     code: str
     message: str
     amendment_id: Optional[str]
+
+
+class CorpusSourceBinding(TypedDict):
+    corpus_document_id: str
+    report_document_id: str
+    version: str
+    evidence_id: str
+    source_refs: list[str]
+    quote_sha256: str
+
+
+class TargetRetrievalItem(TypedDict):
+    amendment_id: str
+    general_context: str
+    evidence: list[EvidenceRef]
+    verified: bool
+    issues: list[ProcessingIssue]
+    corpus_source_bindings: NotRequired[list[CorpusSourceBinding]]
+    omitted_documents: NotRequired[list[str]]
+
+
+class TargetRetrieval(TypedDict):
+    relevance_status: NotRequired[Literal['NOT_ASSESSED']]
+    comparison_id: str
+    state: Literal['NOT_RUN', 'PARTIAL', 'READY']
+    retrieval_attempted: bool
+    index_scope: Optional[str]
+    issues: list[str]
+    items: list[TargetRetrievalItem]
 
 
 class DocumentIdentity(TypedDict):

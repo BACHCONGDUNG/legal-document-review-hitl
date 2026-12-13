@@ -1,6 +1,8 @@
 # MODULE — Phân công, cấu trúc và bàn giao
 
-**HCI, Nhóm 6 — cập nhật 22/11/2026.** Phạm vi chỉ S, kho dân sự, nhiều đích và tác động gián tiếp là thiết kế mục tiêu. Hiện trạng mã và kết quả kiểm tra HCI được ghi tại [nền HCI](common-baseline.md). Phân công theo [module](module.md). Công việc nghiên cứu ngắn hạn được theo dõi trong tài liệu tiến độ của nhóm.
+**Đối chiếu triển khai ngày 07/12/2026.** Main `8e5793a` đã có demo S nhiều đích, các mẫu ADD/REPEAL và ngữ cảnh LightRAG theo từng đích. Xem [trạng thái hiện tại](common-baseline.md) và [hợp đồng demo cấp S](s-analysis-demo.md). Các phân công, quyết định và kết quả mang ngày/commit tháng 11 bên dưới được đọc theo mốc lịch sử. Nghiệm thu phiên bản pháp lý, LLM và tác động gián tiếp tiếp tục theo BRD/SRS.
+
+**HCI, Nhóm 6.** Phân công giữ theo [module](module.md); trạng thái triển khai mới nhất ở [nền HCI](common-baseline.md).
 
 
 **Dự án:** Legal Document Change Detection — HCI, Nhóm 6
@@ -135,7 +137,7 @@ Tra cứu định danh/phiên bản chính xác trước khi tìm ứng viên ng
 
 ### 3.4. context/
 
-File hỗ trợ trên nhánh: `semantic_bridge.py` chạy chuẩn bị index song song Text Diff, chờ cả hai rồi ghép query trước Semantic. Chuẩn bị index nhận nguồn adapter; query nhận chỉ dẫn/trước-sau/TextDiffResult. Demo vẫn tắt retrieval; chưa kiểm chứng dịch vụ thật. Giữ owner/schema chung.
+File hỗ trợ trên nhánh: `semantic_bridge.py` chạy chuẩn bị index song song Text Diff, chờ cả hai rồi ghép query trước Semantic. Chuẩn bị index nhận nguồn adapter; query nhận chỉ dẫn/trước-sau/TextDiffResult. Tại mốc bridge ban đầu, demo tắt retrieval. Main hiện tại đã nối retrieval theo đích; provider thật của điểm nối cấp S còn cần kiểm chứng. Giữ owner/schema chung.
 
 **Owner:** Đức Anh phụ trách context; Đức Anh phụ trách gọi/tích hợp LightRAG. LK-13 chốt sau các quyết định còn lại.
 
@@ -229,7 +231,7 @@ Phiên 1 giữ toàn văn cùng một đơn vị đối chiếu ở cả hai tr�
 
 Các fixture mô tả hợp đồng tại từng điểm nối. Trạng thái chỉ mục, câu query và dữ liệu hiển thị trong fixture dùng để mô phỏng, theo [README của bộ fixture](../data/module_handoff_fixtures/README.md). Tên hàm và chi tiết tích hợp còn mở được chốt khi có kết quả chạy.
 
-Binding code hiện tại: `adapt_documents(parsed) -> BoundaryData(documents, clauses, units)`; `link_amendments(boundary) -> (items, issues)`; `compute_text_diff(item)`; `detect_semantic_changes(item, text_diff)`; `score_changes(semantic)` (chưa nhận item riêng như wrapper fixture); runner `(parsed, comparison_id, deadline) -> AnalysisOutcome`. Fixture đóng gói input không quy định chữ ký hàm. Khi nối dùng adapter tại bên gọi, không sửa contract TypedDict hoặc buộc mọi module đổi hàm theo tên khóa JSON. Thiết kế bridge ghép query sau Text Diff và chuẩn bị index cần được kiểm tra trên HCI; demo vẫn tắt retrieval. Đây là lõi từng đích, không phải query tìm V1 từ S hoặc tìm tác động lên B.
+Binding code hiện tại: `adapt_documents(parsed) -> BoundaryData(documents, clauses, units)`; `link_amendments(boundary) -> (items, issues)`; `compute_text_diff(item)`; `detect_semantic_changes(item, text_diff)`; `score_changes(semantic)` (chưa nhận item riêng như wrapper fixture); runner `(parsed, comparison_id, deadline) -> AnalysisOutcome`. Fixture đóng gói input không quy định chữ ký hàm. Khi nối dùng adapter tại bên gọi, không sửa contract TypedDict hoặc buộc mọi module đổi hàm theo tên khóa JSON. Bridge ban đầu ghép query sau Text Diff và chuẩn bị index bằng kiểm thử HTTP mô phỏng; demo tại mốc đó tắt retrieval. Sau PR #10, demo dùng chung có truy xuất ngữ cảnh cho từng đích qua cùng dịch vụ /api/compare. Bước tìm B và phân tích tác động gián tiếp còn cần tích hợp.
 
 ### Bổ sung điểm nối từ quyết định Use Case ngày 20/11/2026
 

@@ -1,0 +1,76 @@
+{
+  "tested_sha": "474f74621d0cfbde0203906dd9397c27b6b3b5aa",
+  "scope": "Local backend/API; not UI E2E or legal validation",
+  "results": [
+    {
+      "id": "AC-01",
+      "status": "FAIL",
+      "observation": "Nhận đúng Điều 10 nhưng before/after null; QUOTED_TARGET_MISMATCH vì đoạn trích bắt đầu bằng khoản 1 thay vì nhãn Điều 10.",
+      "evidence_files": "shared-pair09.json",
+      "issue": "ACC-01"
+    },
+    {
+      "id": "AC-02",
+      "status": "FAIL",
+      "observation": "Nhận ADD nhưng chưa tạo Điều 19a; UNSUPPORTED_LOCATOR do có cả Điều 19a và Điều 19 trong chỉ dẫn.",
+      "evidence_files": "shared-pair09.json",
+      "issue": "ACC-02"
+    },
+    {
+      "id": "AC-03",
+      "status": "FAIL",
+      "observation": "Chỉ tạo một mục AMEND cho lệnh hỗn hợp; không tách khoản 6,6a,6b; before/after null, UNSUPPORTED_LOCATOR.",
+      "evidence_files": "shared-pair10.json",
+      "issue": "ACC-03"
+    },
+    {
+      "id": "AC-04",
+      "status": "FAIL",
+      "observation": "Chỉ tạo một mục AMEND; chưa tách REPEAL khoản 2; before/after null, UNSUPPORTED_LOCATOR.",
+      "evidence_files": "shared-pair10.json",
+      "issue": "ACC-03"
+    },
+    {
+      "id": "AC-05",
+      "status": "FAIL",
+      "observation": "Giữ đủ ba chỉ dẫn nhưng cả ba UNSUPPORTED_LOCATOR; không tạo vị trí thay, before/after.",
+      "evidence_files": "shared-pair09.json",
+      "issue": "ACC-04"
+    },
+    {
+      "id": "AC-06",
+      "status": "PASS",
+      "observation": "API nhận đúng 05/2011 và 22/2010; trạng thái NEEDS_CONFIRMATION/NEEDS_V1; giữ 20/17 chỉ dẫn. Đích có V1 tạo 5 text_diff; chỉ dẫn bãi bỏ Điều 7 của đích thiếu V1 được giữ. PASS giới hạn backend, không xác nhận UI/pháp lý.",
+      "evidence_files": "lookup-one.json;shared-pair10.json",
+      "issue": ""
+    },
+    {
+      "id": "AC-07",
+      "status": "BLOCKED",
+      "observation": "Kho rỗng: API vẫn nhận hai đích NEEDS_V1; không tạo before giả. Chưa kiểm thao tác người dùng bổ sung V1 và giữ S trên trình duyệt nên chưa đủ PASS toàn ca. /api/compare chỉ S trả 422; đây là endpoint cặp, không phải bằng chứng luồng nhận đích bị lỗi.",
+      "evidence_files": "lookup-empty.json;s-only-compare.json",
+      "issue": "ACC-06"
+    },
+    {
+      "id": "AC-08",
+      "status": "PASS",
+      "observation": "Kho chỉ có 100/2006: hai đích đều NEEDS_V1. verify-v1 từ chối bằng 422 V1_IDENTITY_MISMATCH; shared compare sai cặp FAILED, 37 OTHER_DOCUMENT, không before/after. PASS giới hạn backend.",
+      "evidence_files": "lookup-wrong.json;verify-wrong-known.json;shared-wrong-v1.json",
+      "issue": ""
+    },
+    {
+      "id": "AC-09",
+      "status": "PASS",
+      "observation": "API chỉ gom hai đích TT-BTP từ Điều 1/2; không thêm các nghị định ở phần Căn cứ. Có source_refs/quote/scope_quote. Không có kết luận tác động gián tiếp đã xác nhận. PASS giới hạn backend.",
+      "evidence_files": "lookup-one.json",
+      "issue": ""
+    },
+    {
+      "id": "AC-10",
+      "status": "FAIL",
+      "observation": "Cả 37 mục của shared pair10 có effect_info=[]; phản hồi không trình bày mốc 15/04/2014 hay điều khoản chuyển tiếp như dữ liệu hiệu lực có bằng chứng. Không thấy tuyên bố V1 đã đúng lịch sử.",
+      "evidence_files": "shared-pair10.json",
+      "issue": "ACC-05"
+    }
+  ]
+}

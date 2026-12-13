@@ -6,12 +6,13 @@ CLI: python backend/app/document_processing/html_to_docx.py input.html [output.d
      [--output-dir folder]
 Mặc định: tự đọc số ký hiệu, lưu cạnh nguồn; dấu / đổi thành _. Không đoán từ dẫn chiếu.
 API: convert_html_to_docx(input_path, output_path=None, encoding=None, source_url=None,
-                          document_number=None, output_dir=None)
+                          document_number=None, output_dir=None, table_overlap_policy="reject")
 Trả (đường_dẫn_docx, đường_dẫn_report_json), giống pdf_to_docx.
 
 Giữ thứ tự chữ, đoạn, nhấn mạnh, xuống dòng, bảng và ô gộp hình chữ nhật.
 Không chạy script, tải ảnh/CSS, OCR hoặc dựng lại bố cục bản in chính thức.
 Không sửa chữ/số/dấu câu hoặc đoán đơn vị pháp lý. Báo cáo luôn needs_review.
+Bảng chồng ô mặc định bị chặn; linearize chỉ xuất chữ để duyệt, bắt buộc report.
 """
 from __future__ import annotations
 
@@ -32,14 +33,15 @@ from docx.shared import Cm, Pt, RGBColor
 from lxml import etree, html
 
 if __package__:
-    from .document_number import identify_document_number, resolve_docx_output
+    from .document_number import identify_document_number, resolve_docx_output, dataset_docx_filename
+    from .html_content import OMIT, parse_html_content, html_identity_text
 else:
-    from document_number import identify_document_number, resolve_docx_output
+    from document_number import identify_document_number, resolve_docx_output, dataset_docx_filename
+    from html_content import OMIT, parse_html_content, html_identity_text
 
 BLOCKS = frozenset(('p', 'div', 'section', 'article', 'header', 'footer', 'main',
                     'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'ul', 'ol',
                     'li', 'blockquote', 'pre', 'center', 'address', 'dl', 'dt', 'dd'))
-OMIT = frozenset(('head', 'script', 'style', 'noscript', 'template'))
 ALIGN = {'left': WD_ALIGN_PARAGRAPH.LEFT, 'center': WD_ALIGN_PARAGRAPH.CENTER,
          'right': WD_ALIGN_PARAGRAPH.RIGHT, 'justify': WD_ALIGN_PARAGRAPH.JUSTIFY}
 
@@ -124,8 +126,10 @@ def _doc_text(document, generated_prefixes):
 
 
 class _Converter:
-    def __init__(self, document):
+    def __init__(self, document, table_overlap_policy="reject"):
         self.doc = document
+        self.table_overlap_policy = table_overlap_policy
+        self.linearized_table_count = 0
         self.warnings = []
         self.labels = []
         self.links = []
@@ -268,12 +272,28 @@ class _Converter:
                     added = [p._p]
                 from docx.text.paragraph import Paragraph
                 p = Paragraph(added[0], parent)
+                # A blank source item still occupies its list number. A trailing
+                # separator on an otherwise empty paragraph is trimmed later.
+                if not ''.join(p._p.xpath('.//w:t/text()')).strip():
+                    label = label.rstrip()
                 run = p.add_run(label); _font(run)
                 p._p.remove(run._r)
                 position = 1 if p._p.pPr is not None else 0
                 p._p.insert(position, run._r)
                 self.labels.append((p._p, label))
                 number += 1
+            else:
+                self.block(parent, child)
+            if child.tail and child.tail.strip():
+                self.text(self.new_paragraph(parent, element), child.tail)
+
+    def linearize_table(self, parent, element):
+        """Explicit review mode: preserve source order without inventing a grid."""
+        if element.text and element.text.strip():
+            self.text(self.new_paragraph(parent, element), element.text)
+        for child in element:
+            if _tag(child) in ('thead', 'tbody', 'tfoot', 'tr'):
+                self.linearize_table(parent, child)
             else:
                 self.block(parent, child)
             if child.tail and child.tail.strip():
@@ -303,6 +323,11 @@ class _Converter:
                     raise ValueError('Ô gộp không hợp lệ hoặc vượt kích thước bảng hỗ trợ.')
                 rectangle = {(i, j) for i in range(r, r + rs) for j in range(c, c + cs)}
                 if rectangle & occupied:
+                    if self.table_overlap_policy == 'linearize':
+                        self.linearized_table_count += 1
+                        self.warn('TABLE_OVERLAP_LINEARIZED', 'Bảng HTML chồng ô: chỉ giữ chữ theo thứ tự hàng/ô nguồn, không suy đoán quan hệ cột hoặc ô gộp; phải duyệt bố cục trước khi phân tích.')
+                        self.linearize_table(parent, element)
+                        return
                     raise ValueError('Các ô bảng chồng nhau; cần kiểm tra HTML thay vì tự đoán.')
                 occupied.update(rectangle)
                 plan.append((r, c, rs, cs, cell))
@@ -318,10 +343,13 @@ class _Converter:
         table = parent.add_table(rows=len(rows), cols=width)
         table.style = 'Table Grid'
         self.table_count += 1
+        # Each planned rectangle is disjoint. Original cell handles outside a
+        # merged rectangle remain valid, avoiding a full grid scan per cell.
+        cells = table._cells
         for r, c, rs, cs, source in plan:
-            target = table.cell(r, c)
+            target = cells[r * width + c]
             if rs > 1 or cs > 1:
-                target = target.merge(table.cell(r + rs - 1, c + cs - 1))
+                target = target.merge(cells[(r + rs - 1) * width + c + cs - 1])
                 self.merged_cells += 1
             self.block(target, source)
             # Remove only empty paragraphs introduced by python-docx before content.
@@ -331,7 +359,11 @@ class _Converter:
 
 
 def convert_html_to_docx(input_path, output_path=None, encoding=None, source_url=None,
-                         document_number=None, output_dir=None, write_report=True):
+                         document_number=None, output_dir=None, write_report=True, dataset_id=None, audit=None, table_overlap_policy="reject"):
+    if table_overlap_policy not in ('reject', 'linearize'):
+        raise ValueError('table_overlap_policy phải là reject hoặc linearize.')
+    if table_overlap_policy != 'reject' and not write_report:
+        raise ValueError('Chế độ linearize bắt buộc lưu report để giữ cảnh báo bố cục.')
     source = Path(input_path)
     if not source.is_file():
         raise FileNotFoundError(f'Không tìm thấy {source}')
@@ -339,40 +371,29 @@ def convert_html_to_docx(input_path, output_path=None, encoding=None, source_url
         raise ValueError('Đầu vào phải .html/.htm.')
     raw = source.read_bytes()
     decoded, chosen_encoding = _decode(raw, encoding)
-    parser = html.HTMLParser(no_network=True, remove_comments=True)
-    try:
-        tree = html.document_fromstring(decoded, parser=parser)
-    except (etree.ParserError, ValueError) as error:
-        raise ValueError('HTML không đọc được hoặc rỗng.') from error
-    body = tree.find('body')
-    if body is None:
-        raise ValueError('HTML không có phần thân văn bản.')
+    tree, body, omitted, _ = parse_html_content(decoded)
     doc = Document()
-    converter = _Converter(doc)
-    omitted = 0
-    for element in list(body.iterdescendants()):
-        if _tag(element) in OMIT and element.getparent() is not None:
-            element.drop_tree()
-            omitted += 1
+    converter = _Converter(doc, table_overlap_policy)
     expected = ''.join(body.itertext())
-    if not _compact(expected):
-        raise ValueError('HTML có body rỗng/không có chữ; không tạo DOCX trắng. Kiểm tra nguồn PDF nếu có.')
-    if '\x00' in decoded:
-        raise ValueError('HTML có ký tự NUL; kiểm tra encoding/nguồn.')
     title_node = tree.find('head/title')
     source_title = ''.join(title_node.itertext()).strip() if title_node is not None else ''
     metadata_numbers = [element.get('content') for element in tree.xpath('//meta[@name][@content]')
                         if element.get('name', '').lower() in ('document-number', 'document_number', 'docnumber', 'so_ky_hieu')
                         and element.get('content', '').strip()]
     number, number_evidence = identify_document_number(
-        '\n'.join(body.itertext()), title=source_title, metadata=metadata_numbers, provided=document_number)
-    output = resolve_docx_output(source, output_path, number, output_dir)
+        html_identity_text(body), title=source_title, metadata=metadata_numbers, provided=document_number)
+    if dataset_id is not None:
+        if output_path is not None:
+            raise ValueError('dataset_id không dùng cùng output_path.')
+        output = (Path(output_dir) if output_dir else source.parent) / dataset_docx_filename(number, dataset_id)
+    else:
+        output = resolve_docx_output(source, output_path, number, output_dir)
     log = output.with_suffix('.report.json')
     for target in (output, log):
         if target.exists():
             raise FileExistsError(f'Đã tồn tại {target}; hãy chọn đầu ra mới.')
     if not number:
-        converter.warn('DOCUMENT_NUMBER_NOT_FOUND', 'Không xác định được số ký hiệu; chỉ dùng tên đầu ra thủ công đã cung cấp.')
+        converter.warn('DOCUMENT_NUMBER_NOT_FOUND', 'Không xác định được số ký hiệu; dùng tên dự phòng theo ID hoặc tên thủ công, cần kiểm tra.')
     section = doc.sections[0]
     section.page_width, section.page_height = Cm(21), Cm(29.7)
     section.top_margin, section.bottom_margin = Cm(2), Cm(2)
@@ -399,7 +420,12 @@ def convert_html_to_docx(input_path, output_path=None, encoding=None, source_url
     if tree.xpath('//link[@rel="stylesheet"]|//style'):
         converter.warn('STYLESHEET_NOT_RENDERED', 'Không dựng lại stylesheet của trang web; chỉ ánh xạ định dạng inline cơ bản.')
     paragraph_indices = {p: i for i, p in enumerate(doc.element.body.iter(qn('w:p')))}
-    prefixes = {paragraph_indices[p]: prefix for p, prefix in converter.labels}
+    prefixes = {}
+    for paragraph, prefix in converter.labels:
+        index = paragraph_indices[paragraph]
+        # Outer list labels are prepended after nested labels on the same
+        # paragraph; retain all generated labels in their actual output order.
+        prefixes[index] = prefix + prefixes.get(index, '')
     if _compact(_doc_text(doc, prefixes)) != _compact(expected):
         raise RuntimeError('Kiểm tra toàn vẹn thất bại: chữ/thứ tự ngoài khoảng trắng khác HTML; không xuất đầu ra.')
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -423,6 +449,9 @@ def convert_html_to_docx(input_path, output_path=None, encoding=None, source_url
             'non_whitespace_length_after': len(_compact(_doc_text(reopened, prefixes))),
             'paragraph_count': len(list(doc.element.body.iter(qn('w:p')))),
             'table_count': converter.table_count, 'merged_cell_count': converter.merged_cells,
+            'linearized_table_count': converter.linearized_table_count,
+            'table_overlap_policy': table_overlap_policy,
+            'table_layout_verified': False if converter.linearized_table_count else None,
             'generated_list_labels': [{'output_paragraph_0based': index, 'prefix': value} for index, value in prefixes.items()],
             'links': converter.links, 'warnings': converter.warnings,
             'requires_visual_review': True,
@@ -448,6 +477,9 @@ def convert_html_to_docx(input_path, output_path=None, encoding=None, source_url
             for target in created:
                 target.unlink(missing_ok=True)
             raise
+    if audit is not None:
+        audit.update(document_number=number, document_number_evidence=number_evidence,
+                     output_sha256=report['output_sha256'])
     return output.resolve(), log.resolve() if write_report else None
 
 
@@ -464,10 +496,11 @@ if __name__ == '__main__':
     arguments.add_argument('--output-dir', help='Thư mục đích khi dùng tên tự động.')
     arguments.add_argument('--encoding', help='Encoding đầu vào; mặc định BOM/meta charset hoặc UTF-8.')
     arguments.add_argument('--source-url', help='Nguồn gốc để ghi report, không tải URL này.')
+    arguments.add_argument('--table-overlap-policy', choices=('reject', 'linearize'), default='reject', help='linearize chỉ xuất chữ của bảng chồng ô để rà soát, bắt buộc report; không dùng như bảng đã xác minh.')
     args = arguments.parse_args()
     try:
         output, report = convert_html_to_docx(args.input_file, args.output_docx, args.encoding, args.source_url,
-                                              document_number=args.document_number, output_dir=args.output_dir)
+                                              document_number=args.document_number, output_dir=args.output_dir, table_overlap_policy=args.table_overlap_policy)
         print(f'DOCX: {output}\nBáo cáo: {report}\nĐã kiểm tra chữ; cần review bố cục và nguồn.')
     except (OSError, ValueError, RuntimeError, etree.LxmlError) as error:
         arguments.exit(1, f'Thất bại: {error}\n')

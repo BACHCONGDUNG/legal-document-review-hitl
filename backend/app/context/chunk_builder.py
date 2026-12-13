@@ -68,7 +68,7 @@ def pack_adjacent_chunks(chunks: list[SourceChunk], max_chars: int) -> list[Sour
         }
         header = json.dumps(metadata, ensure_ascii=False)
         token = hashlib.sha256((header + '\n' + text).encode()).hexdigest()
-        return SourceChunk(first.comparison_id, f'hci_{token}.txt', first.document_id,
+        return SourceChunk(first.comparison_id, f'HCI_{token}.txt', first.document_id,
                            first.role, first.version, first.source_ref,
                            text, f'HCI_SOURCE {header}\n{text}', refs[1:])
 
@@ -115,7 +115,7 @@ def build_chunks(comparison_id: str, documents: list[ExtractedDocument],
                 raise ValueError("Source block exceeds configured bound; agree structural chunking first")
             identity = [comparison_id, did, document["role"], versions[did], ref, text]
             token = hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()
-            source = f"hci_{token}.txt"
+            source = f"HCI_{token}.txt"
             header = json.dumps({"comparison": comparison_id, "document_id": did,
                                  "role": document["role"], "version": versions[did],
                                  "source_ref": ref}, ensure_ascii=False)

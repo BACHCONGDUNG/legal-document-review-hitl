@@ -9,4 +9,5 @@ runtime/
 deploy/lightrag/.env.*
 !deploy/lightrag/.env.example
 backend/.env.lightrag
+
 deploy/lightrag/.env

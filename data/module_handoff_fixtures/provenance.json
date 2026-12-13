@@ -63,11 +63,5 @@
     ],
     "frontend": "Tuấn Anh",
     "scope": "Owner labels and review responsibility only; keep null severity/PARTIAL, sources, offsets and schema unchanged."
-  },
-  "hci_ownership": {
-    "semantic_and_scorer": "Vương Thành Nam",
-    "technical_integration": "Dương Đức Anh",
-    "data_and_label_review": "Bạch Công Dũng",
-    "frontend": "Lê Tùng Dương"
   }
 }

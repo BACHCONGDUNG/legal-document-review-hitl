@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-14T16:01:13.340299+00:00",
+  "generated_at": "2026-11-10T17:11:49.678389+00:00",
   "mode": "REAL_HTTP_LOCAL_RULES_NO_LIGHTRAG_NO_MODEL",
   "runs": [
     {
@@ -18,7 +18,7 @@
       "report_status": "PARTIAL",
       "items": 2,
       "text_diff_items": 1,
-      "elapsed_ms": 177.69,
+      "elapsed_ms": 671.675,
       "output": "data/demo-results/case_01.json",
       "errors": []
     },
@@ -38,7 +38,7 @@
       "report_status": "PARTIAL",
       "items": 1,
       "text_diff_items": 1,
-      "elapsed_ms": 399.696,
+      "elapsed_ms": 1216.642,
       "output": "data/demo-results/case_02.json",
       "errors": []
     },
@@ -58,7 +58,7 @@
       "report_status": "PARTIAL",
       "items": 13,
       "text_diff_items": 13,
-      "elapsed_ms": 760.081,
+      "elapsed_ms": 2204.599,
       "output": "data/demo-results/case_03.json",
       "errors": []
     }

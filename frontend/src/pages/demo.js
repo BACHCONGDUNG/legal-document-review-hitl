@@ -159,6 +159,7 @@ function renderItem(result, warnings, identities, index) {
   card.append(node('blockquote',item.instruction.quote,'instruction'), node('p',sourceLabel(item.instruction,identities),'source'));
   if (item.needs_review) card.append(node('p',reviewReason(item.review_reason),'review-reason'));
   const local = warnings.filter(w=>w.amendment_id === item.amendment_id);
+  const modelResult = local.find(w=>['LLM_LIVE_RESULT','LLM_MOCK_RESULT'].includes(w.code));
   if (result.text_diff === null) {
     if (local.length) for (const warning of local) addIssue(card,warning);
     else addIssue(card,{message:item.review_reason || 'Chưa xử lý được chỉ dẫn này.',code:'NOT_ANALYZED'});
@@ -170,6 +171,16 @@ function renderItem(result, warnings, identities, index) {
     card.append(diff);
     const analysis = node('div',undefined,'analysis-grid');
     const semantic = node('div'); semantic.append(node('h4','Phân tích ý nghĩa'));
+    if (modelResult) semantic.append(node('span', modelResult.code === 'LLM_MOCK_RESULT' ? 'LLM mock' : 'LLM thật', 'badge warning'));
+    const coverage = result.semantic_diff?.coverage;
+    if (coverage) {
+      const total = result.text_diff.changes.length;
+      semantic.append(node('p', `LLM giải thích ${total - coverage.unexplained_indices.length}/${total} vùng thay đổi.`));
+      for (const index of coverage.unexplained_indices) {
+        const region = result.text_diff.changes[index];
+        semantic.append(node('p', `Vùng ${index + 1} cần review · Trước: ${region.old_text || '—'} · Sau: ${region.new_text || '—'}`, 'review-reason'));
+      }
+    }
     const changes = result.semantic_diff?.changes || [];
     const scores = new Map((result.scoring || []).filter(entry => entry.change_id).map(entry => [entry.change_id,entry]));
     if (!changes.length) semantic.append(node('p','Chưa có kết luận ngữ nghĩa để hiển thị.'));
@@ -177,18 +188,20 @@ function renderItem(result, warnings, identities, index) {
       const changeBox = node('div',undefined,'semantic-change');
       const meaningLabel = change.is_meaningful_change === null
         ? 'Chưa biết: thiếu căn cứ'
-        : change.is_meaningful_change ? 'Có đổi nghĩa' : 'Không đổi nghĩa';
+        : (modelResult ? 'Đề xuất: ' : '') + (change.is_meaningful_change ? 'Có đổi nghĩa' : 'Không đổi nghĩa');
       changeBox.append(node('div',`${change.change_id || 'Thay đổi chưa định danh'} · ${meaningLabel}`,
         `badge ${change.is_meaningful_change === false ? '' : 'warning'}`));
       changeBox.append(node('p',change.diff_details || 'Chưa có diễn giải tổng thể.'));
       renderReview(changeBox,change.needs_review,change.review_reason);
       renderEvidenceDetails(changeBox,'Bằng chứng nhận định',change.evidence,identities);
-      for (const aspect of change.aspects || []) {
+      for (const [index, aspect] of (change.aspects || []).entries()) {
         const aspectBox = node('div',undefined,'semantic-aspect');
         aspectBox.append(node('strong',aspect.aspect_id || 'Khía cạnh chưa định danh'));
         aspectBox.append(node('p',aspect.field_group ? groups[aspect.field_group] || aspect.field_group : 'Chưa xác định nhóm tác động'));
         aspectBox.append(node('p',`Trước: ${valueLabel(aspect.old_value)} · Sau: ${valueLabel(aspect.new_value)}`));
         aspectBox.append(node('p',aspect.interpretation || 'Chưa có diễn giải.'));
+        const mapped = coverage?.points[index]?.text_diff_indices;
+        if (mapped?.length) aspectBox.append(node('p', `Vùng Text Diff ${mapped.map(i=>i+1).join(', ')}`, 'source'));
         renderReview(aspectBox,aspect.needs_review,aspect.review_reason);
         renderEvidenceDetails(aspectBox,'Bằng chứng khía cạnh',aspect.evidence,identities);
         aspectBox.append(node('p',`Trích cũ: ${valueLabel(aspect.old_quote)} · Trích mới: ${valueLabel(aspect.new_quote)}`,'source'));
@@ -216,6 +229,17 @@ function renderItem(result, warnings, identities, index) {
     }
     if (!scores.size && !changes.length) score.append(node('p','Chưa có mức tác động để hiển thị.'));
     analysis.append(semantic,score); card.append(analysis);
+  }
+  if (item.effect_info?.length) {
+    const effects = node('details');
+    effects.append(node('summary','Hiệu lực và chuyển tiếp trích từ S · cần kiểm tra'));
+    effects.append(node('p','Thông tin của văn bản S; chưa xác nhận phiên bản lịch sử của V1 hoặc việc áp dụng cho từng thao tác.','review-reason'));
+    for (const effect of item.effect_info) {
+      effects.append(node('p',effect.applies_to,'source'),node('blockquote',effect.text));
+      renderReview(effects,effect.needs_review,effect.review_reason);
+      for (const evidence of effect.evidence || []) renderEvidence(effects,evidence,identities);
+    }
+    card.append(effects);
   }
   const all = [...(item.evidence || []),...(item.effect_info || []).flatMap(effect => effect.evidence || []),
     ...(item.context?.evidence || [])];
@@ -259,10 +283,11 @@ function renderReport(report) {
   $('#results').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
-function showReport(report) {
+function showReport(report, {withContext = true} = {}) {
   message();
   renderReport(report);
-  window.dispatchEvent(new CustomEvent('hci:report', {detail:{comparison_id:report.comparison_id}}));
+  window.dispatchEvent(withContext ? new CustomEvent('hci:report', {detail:{comparison_id:report.comparison_id}})
+    : new Event('hci:clear-report'));
 }
 
 async function requestJson(path, options) {
@@ -323,50 +348,152 @@ function selectTargetAction(text, action) {
   return actionButton;
 }
 
+function renderAnalysisSummary(panel, report) {
+  const summary = node('section',null,'result-card');
+  summary.append(node('h3','Báo cáo tổng hợp văn bản S'),
+    node('p',report.amendment_document.filename,'source'),
+    node('p',(labels[report.status] || report.status) + ' · ' + report.coverage.targets_with_diff
+      + '/' + report.coverage.target_count + ' đích có kết quả so sánh'),
+    node('p',report.coverage.catalog_candidates + ' ứng viên trong danh mục tại lúc tìm đích','source'),
+    node('p','Truy xuất ngữ cảnh: ' + ({
+      NOT_RUN: 'chưa chạy', PARTIAL: 'mới có ở một phần các đích', COMPLETE: 'đã có kết quả ở tất cả đích'
+    }[report.coverage.retrieval] || 'chưa rõ') + '.','source'),
+    node('p','Tác động gián tiếp: chưa phân tích.','review-reason'));
+  if (report.unresolved_amendments.length) {
+    const pending = node('details');
+    pending.append(node('summary',report.unresolved_amendments.length + ' mục chưa xử lý'));
+    for (const item of report.unresolved_amendments) {
+      const label = item.target_id ? item.target_id + ' · ' : '';
+      pending.append(node('p',label + item.detail,'review-reason'),
+        node('p',item.instruction.source_refs.join(', '),'source'),
+        node('blockquote',item.instruction.quote));
+    }
+    summary.append(pending);
+  }
+  if (report.effect_info.length) {
+    const effects = node('details');
+    effects.append(node('summary','Hiệu lực và chuyển tiếp của S'));
+    for (const effect of report.effect_info) {
+      effects.append(node('p',effect.applies_to,'source'),node('blockquote',effect.text));
+      renderReview(effects,effect.needs_review,effect.review_reason);
+    }
+    summary.append(effects);
+  }
+  summary.append(selectTargetAction('Tải báo cáo cấp S (JSON)',()=>{
+    const url = URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+    const link = node('a');
+    link.href = url;
+    link.download = 'bao-cao-s-' + report.analysis_id + '.json';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }));
+  panel.append(summary);
+}
+
+function renderTargetContext(target) {
+  const retrieval = target.retrieval;
+  const panel = node('details',undefined,'target-context');
+  panel.append(node('summary','Ngữ cảnh và đoạn nguồn của đích này'));
+  if (!retrieval?.retrieval_attempted) {
+    panel.append(node('p','Chưa truy xuất được ngữ cảnh. Báo cáo trước–sau vẫn có thể xem.'));
+  } else {
+    const items = retrieval.items || [];
+    panel.append(node('p','Trạng thái truy xuất: ' + retrieval.state));
+    if (retrieval.index_scope === 'SELECTED_DOCX_BLOCKS_ONLY') panel.append(node('p','Nguồn khớp snapshot; độ liên quan chưa được đánh giá, ngữ cảnh chỉ gồm các đoạn đã chọn.','review-reason'));
+    if (!items.some(item => item.evidence.length)) {
+      panel.append(node('p','Chưa có đoạn nguồn truy xuất đã xác minh.'));
+    }
+    for (const item of items) {
+      if (item.general_context) panel.append(node('p',item.general_context));
+      renderEvidenceDetails(panel,'Nguồn · ' + item.amendment_id,item.evidence,target.source_bindings);
+      for (const binding of item.corpus_source_bindings || []) {
+        const check = node('button','Xác minh nguồn trong kho');check.type='button';
+        const verification = node('div');
+        check.addEventListener('click',async()=>{
+          verification.replaceChildren();
+          try {
+            const response = await fetch('/api/demo/corpus/evidence/' + encodeURIComponent(binding.evidence_id));
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.detail?.message || 'Không xác minh được nguồn.');
+            verification.append(node('p',data.document_id + ' · ' + data.relative_path),
+              node('p','SHA-256: ' + data.version),node('blockquote',data.quote));
+          } catch (error) { verification.append(node('p',error.message,'review-reason')); }
+        });
+        const source = node('details');
+        source.append(node('summary','Nguồn trong kho · ' + binding.corpus_document_id + ' · ' + binding.source_refs.join(', ')),check,verification);
+        panel.append(source);
+      }
+      for (const issue of item.issues) addIssue(panel,issue);
+    }
+  }
+  for (const reason of retrieval?.issues || []) {
+    panel.append(node('p',reason,'source'));
+  }
+  return panel;
+}
+
 function renderTargets() {
   const panel = $('#target-lookup');
   panel.replaceChildren(node('h3','Văn bản đích tìm được từ S'));
   panel.hidden = false;
+  const scoped = Boolean(state.lookup.analysis_id);
+  if (scoped) renderAnalysisSummary(panel,state.lookup);
   for (const target of state.lookup.targets) {
     const card = node('section',null,'result-card');
     card.append(node('h4',target.document_number));
+    const lookupStatus = target.lookup_status || target.status;
     const status = target.report ? `Đã có báo cáo · ${labels[target.report.status] || target.report.status}`
-      : target.status === 'AUTO_MATCH' ? 'Đã tìm thấy bản gốc của ca demo đã kiểm chứng.'
-      : target.status === 'NEEDS_V1' ? 'Kho chưa có V1 cho đích này. Hãy bổ sung file nếu có.'
+      : lookupStatus === 'AUTO_MATCH' ? 'Đã tìm thấy bản gốc của ca demo đã kiểm chứng.'
+      : lookupStatus === 'NEEDS_V1' ? 'Kho chưa có V1 cho đích này. Hãy bổ sung file nếu có.'
       : 'Có bản ứng viên. Hãy xác nhận đúng phiên bản trước khi đối chiếu.';
     card.append(node('p',status));
-    if (target.error) card.append(node('p',target.error,'report-issue error'));
+    if (target.selection_reason) card.append(node('p', target.selection_reason, 'source selection-reason'));
+    if (target.error) card.append(node('p',target.error.message || target.error,'report-issue error'));
     sourceInstructions(card,target.instructions);
-    if (target.report) card.append(selectTargetAction('Xem báo cáo đích này',()=>showReport(target.report)));
+    if (target.report) {
+      card.append(selectTargetAction('Xem báo cáo đích này',()=>showReport(target.report,{withContext:!scoped})));
+      if (scoped) card.append(renderTargetContext(target));
+    }
     for (const candidate of target.candidates) {
       const row = node('div',null,'report-issue');
+      if (typeof candidate.index_snapshot_match === 'boolean') {
+        row.dataset.indexSnapshotMatch = String(candidate.index_snapshot_match);
+        row.append(node('p',candidate.index_snapshot_match
+          ? 'Khớp bản chụp trong chỉ mục mẫu; chưa xác minh phiên bản lịch sử.'
+          : 'Khác bản chụp chỉ mục mẫu; vẫn có thể đối chiếu trước–sau.','source'));
+      }
       row.append(node('strong',candidate.filename),
-        node('p',[candidate.document_date,candidate.version_note,candidate.source].filter(Boolean).join(' · '),'source'),
+        node('p',[candidate.issuing_body,candidate.document_date,candidate.version_note,candidate.source].filter(Boolean).join(' · '),'source'),
         selectTargetAction('Dùng phiên bản này',()=>runRequest(signal=>compareTarget(target,candidate,null,signal))));
       card.append(row);
     }
-    const upload = node('input');
-    upload.type = 'file';
-    upload.accept = '.docx,.pdf';
-    upload.dataset.lookupAction = '';
-    upload.setAttribute('aria-label',`Bổ sung V1 cho ${target.document_number}`);
-    upload.addEventListener('change',()=>{
-      const file = upload.files[0];
-      if (file) runRequest(signal=>compareTarget(target,null,file,signal));
-    });
-    const uploadLabel = node('label','Bổ sung V1 cho đích này ');
-    uploadLabel.append(upload);
-    card.append(uploadLabel);
+    if (lookupStatus === 'NEEDS_V1' || lookupStatus === 'NEEDS_CONFIRMATION') {
+      const upload = node('input');
+      upload.type = 'file';
+      upload.accept = '.docx,.pdf';
+      upload.dataset.lookupAction = '';
+      upload.setAttribute('aria-label',`Bổ sung V1 cho ${target.document_number}`);
+      upload.addEventListener('change',()=>{
+        const file = upload.files[0];
+        if (file) runRequest(signal=>compareTarget(target,null,file,signal));
+      });
+      const label = lookupStatus === 'NEEDS_V1'
+        ? `Bổ sung V1 cho ${target.document_number}`
+        : `Nộp V1 khác cho ${target.document_number}`;
+      const uploadLabel = node('label',label,'secondary file-button');
+      uploadLabel.append(upload);
+      card.append(uploadLabel);
+    }
     panel.append(card);
   }
-  if (state.lookup.unresolved.length) {
+  if (!scoped && state.lookup.unresolved.length) {
     const group = node('section',null,'result-card');
     group.append(node('h4','Chỉ dẫn chưa xác định được một đích duy nhất'),
                  node('p','Hãy kiểm tra số hiệu trong các chỉ dẫn bên dưới. Có thể dùng chế độ cung cấp V1 thủ công để đối chiếu một đích.'));
     sourceInstructions(group,state.lookup.unresolved.map(entry=>entry.instruction));
     panel.append(group);
   }
-  if (!state.lookup.targets.length && !state.lookup.unresolved.length) {
+  if (!state.lookup.targets.length && !(state.lookup.unresolved || state.lookup.unresolved_amendments).length) {
     panel.append(node('p','Chưa nhận diện được chỉ dẫn thuộc mẫu hỗ trợ. Có thể bổ sung V1 thủ công để kiểm tra tiếp.'));
   }
   setBusy(state.busy);
@@ -382,6 +509,19 @@ async function compareTarget(target, candidate, file, signal) {
       base = new File([await response.blob()],candidate.filename);
     }
     validateFiles({...state,v1:[base]});
+    if (state.lookup.analysis_id) {
+      const data = new FormData();
+      data.append('doc_v1',base);
+      data.append('doc_s',state.s[0]);
+      if (candidate) data.append('candidate_id',candidate.id);
+      for (const reference of state.references) data.append('reference_files',reference);
+      const path = '/api/demo/analyses/' + encodeURIComponent(state.lookup.analysis_id)
+        + '/targets/' + encodeURIComponent(target.target_id);
+      state.lookup = await requestJson(path,{method:'POST',body:data,signal});
+      const updated = state.lookup.targets.find(entry=>entry.target_id === target.target_id);
+      if (updated.report && !updated.error) showReport(updated.report,{withContext:false});
+      return;
+    }
     const validation = new FormData();
     validation.append('doc_v1',base);
     validation.append('document_number',target.document_number);
@@ -398,7 +538,8 @@ async function compareTarget(target, candidate, file, signal) {
 async function findTargets(signal) {
   const data = new FormData();
   data.append('doc_s',state.s[0]);
-  state.lookup = await requestJson('/api/demo/targets',{method:'POST',body:data,signal});
+  const endpoint = state.config.s_analysis_enabled ? '/api/demo/analyses' : '/api/demo/targets';
+  state.lookup = await requestJson(endpoint,{method:'POST',body:data,signal});
   clearReport();
   window.dispatchEvent(new Event('hci:clear-report'));
   message();

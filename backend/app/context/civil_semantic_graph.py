@@ -12,13 +12,18 @@ ACTORS = (
     r"bên (?:bảo đảm|thế chấp|cầm cố)|chủ đầu tư|người thứ ba|người phải thi hành án|"
     r"tổ chức, cá nhân|cá nhân, pháp nhân|chủ sở hữu|người sử dụng đất|"
     r"ủy ban nhân dân(?: cấp (?:tỉnh|huyện|xã))?|hội đồng nhân dân|tòa án(?: nhân dân)?|"
-    r"cơ quan thi hành án dân sự|người được thi hành án|người có quyền lợi, nghĩa vụ liên quan"
+    r"cơ quan thi hành án dân sự|người được thi hành án|người có quyền lợi, nghĩa vụ liên quan|"
+    r"người lao động|người sử dụng lao động|người tiêu dùng|bên mua|bên bán|"
+    r"bên thuê|bên cho thuê|người thừa kế|người để lại di sản|người đại diện|"
+    r"hộ gia đình|doanh nghiệp|hợp tác xã|cá nhân"
 )
 OBJECTS = (
     r"quyền sử dụng đất|tài sản gắn liền với đất(?: hình thành trong tương lai)?|"
     r"hợp đồng (?:bảo đảm|thế chấp)|biện pháp bảo đảm|tài sản (?:bảo đảm|thế chấp|ký quỹ)|"
     r"hồ sơ(?: đăng ký)?|phiếu yêu cầu(?: đăng ký)?|quyền tài sản|"
-    r"nghĩa vụ được bảo đảm|tàu bay|tàu biển|động sản|bất động sản"
+    r"nghĩa vụ được bảo đảm|tàu bay|tàu biển|động sản|bất động sản|"
+    r"di sản|nhà ở|hợp đồng mua bán|hợp đồng thuê|hợp đồng lao động|"
+    r"quyền sở hữu tài sản|quyền sở hữu công nghiệp|quyền sở hữu|quyền tác giả|tiền bồi thường|quốc tịch|tài sản gửi giữ|tài sản"
 )
 PATTERNS = {
     "actor": rf"(?:{ACTORS})\b",
@@ -26,18 +31,21 @@ PATTERNS = {
     "activity": (
         r"(?:đăng ký (?:thay đổi|thế chấp|biện pháp bảo đảm)|xóa đăng ký|hủy đăng ký|"
         r"nộp hồ sơ|xử lý tài sản bảo đảm|gửi vào tài khoản phong tỏa|"
-        r"cập nhật nội dung đăng ký|giao tài sản|cung cấp thông tin|nắm giữ tài sản bảo đảm)\b"
+        r"cập nhật nội dung đăng ký|giao tài sản|cung cấp thông tin|nắm giữ tài sản bảo đảm|"
+        r"chuyển nhượng|bồi thường thiệt hại|giao kết hợp đồng|thực hiện hợp đồng|"
+        r"chấm dứt hợp đồng|phân chia di sản|khai nhận di sản|đăng ký quyền sở hữu|"
+        r"chuyển quyền sở hữu tài sản|khai sinh và khai tử|đòi lại tài sản|có quốc tịch)\b"
     ),
-    "modality": r"(?:không được|phải|được quyền|có quyền|có nghĩa vụ|có trách nhiệm)\b",
+    "modality": r"(?:không có quyền|không phải|không được|nghiêm cấm|bị cấm|phải|được quyền|có quyền|có nghĩa vụ|có trách nhiệm)\b",
     "right_or_duty": (
-        r"(?:không được|phải|được quyền|có quyền|có nghĩa vụ|có trách nhiệm)\s+"
+        r"(?:không có quyền|không phải|không được|nghiêm cấm|bị cấm|phải|được quyền|có quyền|có nghĩa vụ|có trách nhiệm)\s+"
         r"(?:(?!\s+trừ\b|,\s*(?:nếu|trừ)\b)[^;.!?\n])+"
     ),
     "condition": r"(?:trong trường hợp|trường hợp|nếu)\s+(?:(?!\s+thì\b|,\s*trừ\b)[^;.!?\n])+",
     "exception": r"(?:trừ trường hợp|ngoại trừ|trừ khi)[^;.!?\n]+",
     "territory": r"(?:trên phạm vi cả nước|trên địa bàn [^,;.!?\n]+|trên lãnh thổ Việt Nam)",
     "temporal_scope": (
-        r"(?:kể từ (?:ngày|thời điểm)|từ thời điểm|trong thời hạn|có hiệu lực từ ngày)"
+        r"(?:sau (?:[0-9]+\s+(?:ngày|tháng|năm)|thời điểm)|kể từ (?:ngày|thời điểm)|từ thời điểm|trong thời hạn|có hiệu lực từ ngày)"
         r"[^,;.!?\n]+"
     ),
 }
@@ -138,38 +146,145 @@ ROLE_LABELS = {
 }
 
 
+_BRANCH_START = r"(?:trong trường hợp|trường hợp|nếu|sau khi)\b"
+_BRANCH_BREAK = re.compile(rf"[;.!?]\s+(?={_BRANCH_START})", re.I)
+_SENTENCE_BREAK = re.compile(r"(?<=\w{3})[.!?]\s+(?=\w)")
+_CONDITION_END = re.compile(r"\s+thì\s+", re.I)
+_PROCEDURAL_ACTION = re.compile(r"\b(?:thực hiện|tiến hành)\s+((?:xóa|hủy|đăng ký)\b[^.!?;]+)", re.I)
+_LEADING_LABEL = re.compile(r"^\s*(?:\d+(?:\.\d+)*[.)]|[a-zđ]\))\s+", re.I)
+_EMBEDDED_RIGHT = re.compile(r"\b(?:bên|người|chủ thể)(?: đang)?\s+$", re.I)
+_COORDINATED_ACTOR = re.compile(
+    rf"\b(?:{ACTORS})(?: tài sản)?(?: và (?:bên|người|chủ thể) có quyền [^.;,]{{1,100}})$", re.I)
+_MODALITY_CODES = {
+    "không phải": "NO_DUTY", "không có quyền": "NO_RIGHT", "không được": "PROHIBITION",
+    "bị cấm": "PROHIBITION", "nghiêm cấm": "PROHIBITION", "có quyền": "RIGHT", "được quyền": "RIGHT",
+    "phải": "DUTY", "có nghĩa vụ": "DUTY", "có trách nhiệm": "DUTY",
+}
+_MODALITY_LABELS = {
+    "NO_DUTY": "Miễn nghĩa vụ", "NO_RIGHT": "Phủ định quyền",
+    **{key: SEMANTIC_RULES[key][0] for key in ("PROHIBITION", "RIGHT", "DUTY")},
+}
+
+
+def _outside_quotes(text):
+    return _INLINE_QUOTE.sub(lambda match: " " * len(match.group()), text)
+
+
+def provision_fragments(text, offset=0):
+    """Split explicit conditional branches and preserve original block offsets."""
+    start = 0
+    visible = _outside_quotes(text)
+    boundaries = {match.start(): match for match in _SENTENCE_BREAK.finditer(visible)
+                  if visible[match.end()].isupper()}
+    boundaries.update({match.start(): match for match in _BRANCH_BREAK.finditer(visible)})
+    for _, boundary in sorted(boundaries.items()):
+        end = boundary.start() + int(text[boundary.start()] != ";")
+        yield text[start:end], offset + start, offset + end
+        start = boundary.end()
+    yield text[start:], offset + start, offset + len(text)
+
+
+def _predicate(text):
+    visible = _outside_quotes(text)
+    label = _LEADING_LABEL.match(visible)
+    start = label.end() if label else 0
+    exception = PATTERNS["exception"].search(visible, start)
+    stop = exception.start() if exception else len(visible)
+    separator = _CONDITION_END.search(visible, start, stop)
+    predicate_start = separator.end() if separator else start
+    actors = list(PATTERNS["actor"].finditer(visible, predicate_start, stop))
+    matches = [match for match in PATTERNS["modality"].finditer(visible, predicate_start, stop)
+               if not any(actor.start() <= match.start() < actor.end() for actor in actors)]
+    while len(matches) > 1 and matches[0].group().lower() == "có quyền" and _EMBEDDED_RIGHT.search(
+            visible, predicate_start, matches[0].start()):
+        matches.pop(0)
+    return visible, start, separator, matches, stop
+
+
 def classify_provision(text, offset=0):
     labels = []
+    visible, _, separator, modalities, stop = _predicate(text)
+    if modalities:
+        modal = modalities[0]
+        code = _MODALITY_CODES[modal.group().lower()]
+        label = _MODALITY_LABELS[code]
+        if len(modalities) > 1 and not _EMBEDDED_RIGHT.search(visible, 0, modalities[1].start()):
+            code, label = "NEEDS_REVIEW", "Cần phân định các mệnh đề"
+        labels.append(dict(code=code, label=label, **_span(modal, offset)))
+    procedure = _PROCEDURAL_ACTION.search(visible, separator.end() if separator else 0, stop)
+    if procedure and not modalities:
+        labels.append(dict(code="PROCEDURE", label=SEMANTIC_RULES["PROCEDURE"][0], **_span(procedure, offset)))
     for code, (label, pattern) in SEMANTIC_RULES.items():
-        for match in re.finditer(pattern, text, re.I):
-            if code in {"DUTY", "RIGHT", "DEFINITION"} and NEGATED_PREFIX.search(text, 0, match.start()):
+        if code in {"DUTY", "RIGHT", "PROHIBITION"} or (code == "PROCEDURE" and procedure and not modalities):
+            continue
+        for match in re.finditer(pattern, visible, re.I):
+            if code == "DEFINITION" and NEGATED_PREFIX.search(visible, 0, match.start()):
                 continue
-            if code == "CONDITION" and re.search(r"\btrừ\s+$", text[:match.start()], re.I):
+            if code == "CONDITION" and re.search(r"\btrừ\s+$", visible[:match.start()], re.I):
                 continue
-            labels.append(dict(code=code, label=label, **_span(match, offset)))
+            labels.append(dict(code=code, label=label, **_span(match, offset, text)))
             break
     return labels
 
 
-def _span(match, offset=0):
+def _value(text, start, end, offset):
+    return dict(value=text[start:end], start=offset + start, end=offset + end, status="FOUND")
+
+
+def _span(match, offset=0, original=None):
     if not match:
         return {"value": None, "status": "NOT_FOUND"}
-    return {"value": match.group(), "start": offset + match.start(), "end": offset + match.end(),
-            "status": "FOUND"}
+    text = original if original is not None else match.string
+    return _value(text, match.start(), match.end(), offset)
 
 
 def extract_block(text, offset=0):
-    attrs = {}
-    for name, pattern in PATTERNS.items():
-        match = pattern.search(text)
-        if name in {"modality", "right_or_duty"}:
-            while match and NEGATED_PREFIX.search(text, 0, match.start()):
-                match = pattern.search(text, match.start() + 1)
-        attrs[name] = _span(match, offset)
-    exception = attrs["exception"]
-    condition = attrs["condition"]
-    if exception["value"] and condition.get("start", -1) >= exception["start"]:
+    visible, start, separator, modalities, stop = _predicate(text)
+    modal = modalities[0] if modalities else None
+    attrs = {name: _span(pattern.search(visible, start), offset, text) for name, pattern in PATTERNS.items()}
+    if separator:
+        attrs["condition"] = _value(text, start, separator.start(), offset)
+    elif attrs["condition"].get("start", offset + stop) >= offset + stop:
         attrs["condition"] = _span(None)
+    attrs["modality"] = _span(modal, offset)
+    attrs["right_or_duty"] = _span(None)
+
+    if separator:
+        time = attrs["temporal_scope"]
+        if time.get("start", offset + stop) < offset + separator.start() < time["end"]:
+            attrs["temporal_scope"] = _value(text, time["start"] - offset, separator.start(), offset)
+
+    if modal:
+        subject_start = separator.end() if separator else start
+        subject = visible[subject_start:modal.start()].rstrip()
+        coordinated = _COORDINATED_ACTOR.search(subject)
+        if coordinated:
+            attrs["actor"] = _value(text, subject_start + coordinated.start(),
+                                    subject_start + coordinated.end(), offset)
+        else:
+            actor = PATTERNS["actor"].search(visible, subject_start, modal.start())
+            attrs["actor"] = _span(actor, offset, text)
+        duty = PATTERNS["right_or_duty"].match(visible, modal.start(), stop)
+        if duty:
+            end = len(text[:duty.end()].rstrip(" ,"))
+            attrs["right_or_duty"] = _value(text, duty.start(), end, offset)
+        timing_only = separator and re.match(r"\s+(?:trước|sau)\b", visible[modal.end():], re.I)
+        for name in ("object", "activity", "temporal_scope", "territory"):
+            after = (PATTERNS[name].search(visible, start, separator.start())
+                     if timing_only and name in {"object", "activity"}
+                     else PATTERNS[name].search(visible, modal.end(), stop))
+            if after:
+                attrs[name] = _span(after, offset, text)
+            elif attrs[name].get("start", offset + stop) >= offset + stop:
+                attrs[name] = _span(None)
+        if len(modalities) > 1 and not _EMBEDDED_RIGHT.search(visible, 0, modalities[1].start()):
+            for name in ("actor", "modality", "right_or_duty", "object", "activity", "temporal_scope", "territory"):
+                attrs[name] = {"value": None, "status": "INSUFFICIENT_EVIDENCE",
+                               "reason": "MULTIPLE_UNRESOLVED_PREDICATES"}
+    elif procedure := _PROCEDURAL_ACTION.search(visible, separator.end() if separator else start, stop):
+        attrs["activity"] = _value(text, procedure.start(1), procedure.end(1), offset)
+        attrs["right_or_duty"] = _span(procedure, offset, text)
+        attrs["object"] = _span(PATTERNS["object"].search(visible, procedure.start(1), procedure.end(1)), offset, text)
     return attrs
 
 
@@ -206,20 +321,27 @@ def extract_attributes(tree, document_id, number=None):
                 continue
             start, end = segment["start"], segment["end"]
             quote = block["text"][start:end]
-            attrs = extract_block(quote, start)
-            labels = classify_provision(quote, start)
-            if number and (found := _find_registration_role(quote)):
-                role, match = found
-                span = _span(match, start)
-                attrs["semantic_role"] = {**span, "code": role}
-                labels.append(dict(code=role, label=ROLE_LABELS[role], **span))
-            if labels or any(value["status"] == "FOUND" for value in attrs.values()):
-                yield {
-                    "id": f"{document_id}:{segment['source_ref']}:{start}:{end}",
-                    "document_id": document_id, "article": article, "clause": clause, "point": point,
-                    "source_ref": segment["source_ref"], "start": start, "end": end,
-                    "quote": quote, "values": attrs, "semantic_labels": labels,
-                }
+            fragments = list(provision_fragments(quote, start))
+            role = _find_registration_role(quote) if number else None
+            if role and len(fragments) > 1:
+                # Semantic evidence refers to the parser's original provision.
+                fragments.append((quote, start, end))
+            for wording, lower, upper in fragments:
+                role_only = role and len(fragments) > 1 and (lower, upper) == (start, end)
+                attrs = {} if role_only else extract_block(wording, lower)
+                labels = [] if role_only else classify_provision(wording, lower)
+                if role and (lower, upper) == (start, end):
+                    code, match = role
+                    span = _span(match, start)
+                    attrs["semantic_role"] = {**span, "code": code}
+                    labels.append(dict(code=code, label=ROLE_LABELS[code], **span))
+                if labels or any(value["status"] == "FOUND" for value in attrs.values()):
+                    yield {
+                        "id": f"{document_id}:{segment['source_ref']}:{lower}:{upper}",
+                        "document_id": document_id, "article": article, "clause": clause, "point": point,
+                        "source_ref": segment["source_ref"], "start": lower, "end": upper,
+                        "quote": wording, "values": attrs, "semantic_labels": labels,
+                    }
         for child in node["children"]:
             yield from walk(child, article, clause, point)
 
@@ -364,6 +486,9 @@ def verify_change(edge, change):
     """Check only the supplied amendment instruction against this edge's source."""
     if edge["status"] != "SUPPORTED" or edge["source"]["document_id"] != change["target_id"]:
         return {"status": "NEEDS_REVIEW", "reason": "Chưa xác minh được liên kết với đích sửa."}
+    if (change.get("target_version_sha256") is not None
+            and change["target_version_sha256"] != edge["source"].get("version_sha256")):
+        return {"status": "NEEDS_REVIEW", "reason": "Bản chụp V1 không khớp cạnh ngữ nghĩa."}
     if (change.get("kind") == "RENAME_ONLY" and change["evidence"].get("quote")
             and change.get("article") and edge["source"].get("article")):
         if str(change["article"]) != edge["source"]["article"]:

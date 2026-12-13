@@ -21,7 +21,7 @@ from test.context_suite.support import ContractServer, sample
 
 def probe():
     """Actual HTTP probe, no mock transport or ingestion."""
-    url = os.getenv("HCI_LIGHTRAG_URL", "http://127.0.0.1:9622")
+    url = os.getenv("HCI_LIGHTRAG_URL", "http://127.0.0.1:9621")
     headers = {"X-API-Key": os.environ["HCI_LIGHTRAG_API_KEY"]} if os.getenv("HCI_LIGHTRAG_API_KEY") else {}
     try:
         with httpx.Client(timeout=2, trust_env=False, follow_redirects=False) as http:
@@ -110,7 +110,7 @@ def main():
         result = probe()
     elif args.mode == "contract" and args.ledger_dir is None:
         # Safe to discard reservations only for a transport with NO real server.
-        with tempfile.TemporaryDirectory(prefix="hci_contract_demo_") as temporary:
+        with tempfile.TemporaryDirectory(prefix="HCI_contract_demo_") as temporary:
             result = run_demo(ledger_dir=Path(temporary))
     else:
         result = run_demo(real=args.mode == "real", ledger_dir=args.ledger_dir or Path("runtime/lightrag/leases"))

@@ -35,7 +35,7 @@ def main():
     result={'case_id':case.case_id,'source_kind':case.source_kind,'retrieval_completed':False}
     issues=[];graph_issues=[];failure=None;server=None;client=None
     mode='REAL_LIGHTRAG_HTTP' if args.mode=='real' else 'CONTRACT_DOUBLE_NOT_LIGHTRAG'
-    with tempfile.TemporaryDirectory(prefix='hci_context_contract_') as temporary:
+    with tempfile.TemporaryDirectory(prefix='HCI_context_contract_') as temporary:
         try:
             if args.mode=='real':
                 server=OwnedLightRAG(args.runtime_dir,session_id,read_provider_env(args.provider_env_file),budget=args.budget)

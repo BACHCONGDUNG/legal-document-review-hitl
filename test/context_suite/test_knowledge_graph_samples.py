@@ -4,13 +4,11 @@ from collections import defaultdict
 import csv
 from functools import cache
 from hashlib import sha256
-from importlib.util import find_spec
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
 import unittest
 
-from backend.app.context.civil_semantic_graph import classify_provision, extract_block
 from backend.app.context.corpus_document_graph import build_corpus_graph
 from backend.app.context.document_graph import CATALOG_PATH, CORPUS_DIR
 from backend.app.document_processing.parser.legal_structure_parser import parse_docx
@@ -152,43 +150,32 @@ class KnowledgeGraphSamplesTests(unittest.TestCase):
                     verify_span(case["id"], span, blocks)
                 rows = [row for row in attrs if row["source_ref"] == case["source_ref"]
                         and row["start"] < case["end"] and case["start"] < row["end"]]
-                reviewed = case["actual"]["rows"]
-                scope = case["expected"]["location"]["scope"]
-                fallback = {
-                    "SOURCE_BODY": ("numbered_provisions", "BEFORE_BODY"),
-                    "ATTACHED_BODY": ("attached_provisions", "AFTER_BODY"),
-                }.get(scope)
-                if fallback and find_spec(f"backend.app.context.{fallback[0]}") is None:
-                    self.assertEqual(rows, [], "Do not attribute this clause to the main body")
-                    self.assertIn((case["source_ref"], fallback[1]),
-                                  {(span["source_ref"], span["region"]) for span in tree["outside"]})
-                    expected, = reviewed
-                    self.assert_attribute_values(case, extract_block(expected["quote"], expected["start"]), expected)
-                    labels = classify_provision(expected["quote"], expected["start"])
-                    self.assertEqual([label["code"] for label in labels], expected["semantic_label_codes"])
-                    continue
-
-                self.assertEqual(len(rows), len(reviewed))
-                if case["expected"]["disposition"] == "EXCLUDE_QUOTED_PAYLOAD":
+                expected = case["expected"]
+                if expected["disposition"] == "EXCLUDE_QUOTED_PAYLOAD":
                     self.assertEqual(rows, [])
-                for row, expected in zip(rows, reviewed):
-                    for key in ("article", "clause", "point", "source_ref", "start", "end", "quote"):
-                        self.assertEqual(row[key], expected[key], key)
-                    self.assertEqual(row.get("extraction_scope", "ARTICLES"), expected["scope"])
-                    if scope == "ATTACHED_BODY":
-                        self.assertEqual(row["component_id"], case["expected"]["location"]["component_id"])
-                    self.assert_attribute_values(case, row["values"], expected)
-                    self.assertEqual([label["code"] for label in row["semantic_labels"]],
-                                     expected["semantic_label_codes"])
-
-    def assert_attribute_values(self, case, values, expected):
-        found = {key: value for key, value in values.items() if value["status"] == "FOUND"}
-        reviewed = expected["fields_found"].copy()
-        # Main adds vocabulary for these two fields. Either branch must preserve the
-        # exact reviewed wording and offsets when it emits the field.
-        extension = {"AT-01": "activity", "AT-02": "object"}.get(case["id"])
-        if extension and extension not in found:
-            reviewed.pop(extension)
-        self.assertEqual(found, reviewed)
-        for field in expected["fields_not_found"]:
-            self.assertEqual(values[field], {"status": "NOT_FOUND", "value": None})
+                    continue
+                scope = expected["location"]
+                self.assertEqual(len(rows), len(expected["groups"]))
+                for row, group in zip(rows, expected["groups"]):
+                    for key in ("article", "clause", "point"):
+                        if key in scope:
+                            self.assertEqual(row[key], scope[key], key)
+                    self.assertEqual(row.get("extraction_scope", "ARTICLES"), scope["scope"])
+                    if scope["scope"] == "ATTACHED_BODY":
+                        self.assertEqual(row["component_id"], scope["component_id"])
+                    self.assertIn(group["kind"], [label["code"] for label in row["semantic_labels"]])
+                    verify_span(case["id"], row, blocks)
+                    for key, expected_value in group["fields"].items():
+                        actual = row["values"][key]
+                        if expected_value["status"] == "PRESENT":
+                            self.assertEqual(actual["status"], "FOUND", key)
+                            for field in ("value", "start", "end"):
+                                self.assertEqual(actual[field], expected_value[field], key)
+                        else:
+                            self.assertEqual(actual, {"value": None, "status": "NOT_FOUND"}, key)
+                    for actual in row["values"].values():
+                        if actual["status"] == "FOUND":
+                            self.assertLessEqual(row["start"], actual["start"])
+                            self.assertLessEqual(actual["end"], row["end"])
+                            self.assertEqual(blocks[row["source_ref"]][actual["start"]:actual["end"]],
+                                             actual["value"])

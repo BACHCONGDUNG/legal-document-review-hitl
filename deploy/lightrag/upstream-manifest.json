@@ -5,33 +5,14 @@
   "license": "MIT",
   "copied_or_modified_upstream_python_files": [],
   "copied_non_python_files": [
-    {
-      "upstream": "LICENSE",
-      "local": "deploy/lightrag/UPSTREAM-LICENSE.txt",
-      "changes": "None"
-    }
+    {"upstream": "LICENSE", "local": "deploy/lightrag/UPSTREAM-LICENSE.txt", "changes": "None"}
   ],
   "runtime_reuse": [
-    {
-      "path": "Dockerfile",
-      "use": "Compose remote build of unmodified pinned upstream checkout"
-    },
-    {
-      "path": "docker-entrypoint.sh",
-      "use": "Original upstream container entrypoint"
-    },
-    {
-      "path": "lightrag/",
-      "use": "Original server, extraction, index, graph, query, storage and provider bindings inside container"
-    },
-    {
-      "path": "pyproject.toml",
-      "use": "Original server dependencies, installed by upstream Dockerfile"
-    },
-    {
-      "path": "uv.lock",
-      "use": "Original dependency lock consumed by upstream Dockerfile"
-    }
+    {"path": "Dockerfile", "use": "Compose remote build of unmodified pinned upstream checkout"},
+    {"path": "docker-entrypoint.sh", "use": "Original upstream container entrypoint"},
+    {"path": "lightrag/", "use": "Original server, extraction, index, graph, query, storage and provider bindings inside container"},
+    {"path": "pyproject.toml", "use": "Original server dependencies, installed by upstream Dockerfile"},
+    {"path": "uv.lock", "use": "Original dependency lock consumed by upstream Dockerfile"}
   ],
   "reviewed_sources_not_copied_into_application": [
     "lightrag/api/routers/query_routes.py",
@@ -48,16 +29,8 @@
     "LICENSE"
   ],
   "derived_configuration": [
-    {
-      "local": "deploy/lightrag/.env.example",
-      "basis": "env.example",
-      "changes": "Small provider/storage subset, placeholders, unique workspace, Vietnamese summaries"
-    },
-    {
-      "local": "deploy/lightrag/compose.yaml",
-      "basis": "Dockerfile and docker-compose.yml",
-      "changes": "Pinned remote build, loopback port, per-Compose-project named volumes, required key/workspace"
-    }
+    {"local": "deploy/lightrag/.env.example", "basis": "env.example", "changes": "Small provider/storage subset, placeholders, unique workspace, Vietnamese summaries"},
+    {"local": "deploy/lightrag/compose.yaml", "basis": "Dockerfile and docker-compose.yml", "changes": "Pinned remote build, loopback port, per-Compose-project named volumes, required key/workspace"}
   ],
   "project_owned_code": [
     "backend/app/config.py",
@@ -70,10 +43,11 @@
     "backend/app/context/case_handoff.py",
     "backend/app/context/case_runner.py",
     "backend/app/context/owned_server.py",
-    "backend/app/context/provider_settings.py",
     "backend/shared_demo.py",
     "backend/app/context/shared_service.py",
     "backend/app/context/metadata_corpus.py"
   ],
-  "limitations": "Upstream source is pinned. Base-image tags and external providers are independently versioned. Docker and provider verification for this HCI checkout is tracked separately from contract tests."
+  "limitations": "Upstream source pinned; base-image tags and external model behavior are not transitively immutable. Real Context retrieval verified on explicitly synthetic input on 2026-11-22. No reviewed dataset case or shared persistent corpus is claimed; KG may merge unit labels across documents.",
+  "context_handoff_note": "Fresh labelled Docker instance per run; native upstream providers; no copied upstream Python.",
+  "verification_evidence": "data/demo-results/context-handoff-synthetic-live.json"
 }

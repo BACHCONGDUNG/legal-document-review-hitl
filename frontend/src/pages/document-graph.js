@@ -1,14 +1,31 @@
 import {createGraphOverview} from './document-graph-overview.js';
 
-import {relationStyles} from './document-graph-renderer.js';
+import {relationGroups, relationStyles} from './document-graph-renderer.js';
 
 const labels = Object.fromEntries(Object.entries(relationStyles).map(([key, value]) => [key, value.label]));
 const statuses = {AVAILABLE:'Có toàn văn DOCX', MISSING_FULL_TEXT:'Chưa có toàn văn', READ_ERROR:'Không đọc được DOCX'};
 const endpoint = '/api/demo/document-graph';
+const attributeLabels = {
+  actor:'Chủ thể', activity:'Hành vi', object:'Đối tượng', modality:'Tính chất quy định',
+  right_or_duty:'Nội dung quyền hoặc nghĩa vụ', condition:'Điều kiện', exception:'Ngoại lệ',
+  temporal_scope:'Thời điểm hoặc thời hạn', territory:'Phạm vi địa bàn', semantic_role:'Vai trò ngữ nghĩa',
+};
+const attributeReasons = {
+  NO_PARSED_ARTICLES:'Cấu trúc nguồn chưa được hỗ trợ.',
+  NO_ATTRIBUTE_PATTERN_MATCH:'Chưa tìm thấy thuộc tính trong phạm vi quy tắc.',
+  NO_RESULT_FOR_NODE:'Chưa có kết quả trích thuộc tính cho văn bản này.',
+  MULTIPLE_UNRESOLVED_PREDICATES:'Chưa đủ căn cứ để gắn thuộc tính vào từng mệnh đề.',
+};
 
-export function mountDocumentGraph(make, request) {
+function sourceLocator(entry) {
+  return [entry.component_id && 'Phần kèm theo ' + entry.component_id,
+    entry.unit_label && 'Mục ' + entry.unit_label, entry.article && 'Điều ' + entry.article,
+    entry.clause && 'Khoản ' + entry.clause, entry.point && 'Điểm ' + entry.point].filter(Boolean).join(' · ');
+}
+
+export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {}) {
   const panel = make('section', undefined, 'workspace document-graph');
-  const heading = make('h2', 'Đồ thị quan hệ văn bản pháp luật');
+  const heading = make('h2', 'Sơ đồ quan hệ văn bản pháp luật');
   heading.id = 'document-graph-title';
   panel.setAttribute('aria-labelledby', heading.id);
   const totals = make('p', 'Đang tải đồ thị…', 'meta');
@@ -32,7 +49,10 @@ export function mountDocumentGraph(make, request) {
   evidence.hidden = true;
   const switcher = make('div', undefined, 'graph-overview-tools graph-view-controls');
   const fullView = make('div', undefined, 'graph-overview');
-  panel.append(heading, totals, switcher, form, results, fullView, neighborhood, evidence);
+  const filters = make('div');
+  const review = make('p', undefined, 'meta');
+  review.hidden = true;
+  panel.append(heading, totals, switcher, filters, review, form, results, fullView, neighborhood, evidence);
   document.querySelector('[aria-labelledby="upload-title"]').before(panel);
 
   const number = new Intl.NumberFormat('vi-VN');
@@ -50,14 +70,20 @@ export function mountDocumentGraph(make, request) {
     return control;
   }
 
-  const overview = createGraphOverview(fullView, make, request, id => setMode(false, id));
+  const overview = createGraphOverview(fullView, make, request, id => setMode(false, id),
+    filters, () => { if (!fullMode) select(selectionId); });
   const fullButton = button('Toàn bộ đồ thị', () => setMode(true));
   const detailButton = button('Quanh một văn bản', () => setMode(false));
   switcher.append(fullButton, detailButton);
 
-  function showTotals(nodes, edges) {
+  function showTotals(data) {
+    const {node_count: nodes, edge_count: edges, semantic_review: issues = []} = data;
     totals.textContent = number.format(nodes) + ' nút · ' + number.format(edges) + ' cạnh';
+    totals.textContent += data.snapshot_status === 'MATCHED'
+      ? ' · Kho và đồ thị cùng snapshot' : ' · Chưa xác minh snapshot kho và đồ thị';
     form.hidden = !nodes;
+    review.hidden = !issues.length;
+    review.textContent = issues.length ? 'Quan hệ ngữ nghĩa cần rà soát · ' + issues.join(' · ') : '';
   }
 
   async function setMode(full, id = selectionId) {
@@ -69,7 +95,7 @@ export function mountDocumentGraph(make, request) {
     detailButton.setAttribute('aria-pressed', String(!full));
     if (full) {
       const snapshot = await overview.load();
-      if (fullMode && snapshot) showTotals(snapshot.node_count, snapshot.edge_count);
+      if (fullMode && snapshot) showTotals(snapshot);
       else if (fullMode) totals.textContent = '';
     } else {
       select(id);
@@ -96,8 +122,17 @@ export function mountDocumentGraph(make, request) {
     if (edge.target_resolution === 'OUTSIDE_CATALOG') {
       evidence.append(make('p', 'Đích ngoài danh mục. Số hiệu được giữ theo đoạn nguồn.', 'meta'));
     }
-    evidence.append(make('p', 'Nguồn ' + (source.source?.path || source.id), 'meta'));
-    for (const entry of edge.evidence) {
+    const semantic = edge.relation === 'SEMANTIC';
+    if (semantic) evidence.append(make('p', edge.case_id || edge.rule_id, 'meta'), make('p', edge.explanation),
+      make('p', 'Quan hệ giữa hai quy định. Đánh giá tác động của một chỉ dẫn S cần đối chiếu trước–sau riêng.', 'meta'));
+    else evidence.append(make('p', 'Nguồn ' + (source.source?.path || source.id), 'meta'));
+    for (const [index, entry] of edge.evidence.entries()) {
+      if (semantic) {
+        const side = index === 0 ? 'Đầu nguồn · ' : index === 1 ? 'Đầu đích · ' : 'Điều kiện bổ sung · ';
+        evidence.append(make('h4', side + title(index === 0 ? source : target)),
+          make('p', sourceLocator(entry), 'meta'), make('p', entry.path, 'meta'));
+        if (entry.version_sha256) evidence.append(make('p', 'SHA-256 ' + entry.version_sha256, 'meta'));
+      }
       evidence.append(make('p', entry.document_id + ' · ' + entry.source_refs.join(', '), 'meta'),
         make('blockquote', entry.quote, 'instruction'));
     }
@@ -162,7 +197,7 @@ export function mountDocumentGraph(make, request) {
         const [from, to] = fromCurrent ? [a, b] : [b, a];
         const group = svgElement('g', {class:'graph-network-link'});
         const coords = {x1:from[0], y1:from[1], x2:to[0], y2:to[1]};
-        const edgeLabel = labels[edge.relation] || edge.relation;
+        const edgeLabel = relationGroups.find(group => group.types.includes(edge.relation))?.label || edge.relation;
         const style = relationStyles[edge.relation];
         if (style) group.style.setProperty('--relation-color', style.color);
         group.append(svgElement('line', {...coords, class:'graph-link-hit'}),
@@ -197,6 +232,98 @@ export function mountDocumentGraph(make, request) {
     return viewport;
   }
 
+  function retrievalControls(data, parent) {
+    const {node} = data;
+    const box = make('section', undefined, 'graph-corpus-retrieval');
+    box.append(make('h4', 'Ngữ cảnh từ chỉ mục LightRAG'));
+    if (!data.retrieval_coverage?.indexed) {
+      box.append(make('p', 'Văn bản này chưa có đoạn trong chỉ mục mẫu; không đồng nghĩa thiếu toàn văn.'));
+      parent.append(box); return;
+    }
+    box.append(make('p', 'Chỉ truy xuất các đoạn đã index; kết quả liên quan chưa phải kết luận tác động pháp lý.'));
+    const query = make('textarea'); query.rows = 3; query.maxLength = 1000;
+    query.setAttribute('aria-label', 'Câu hỏi ngữ cảnh cho ' + title(node));
+    query.value = [title(node), node.title].filter(Boolean).join(' ').slice(0, 420);
+    const output = make('div'); output.setAttribute('aria-live', 'polite');
+    const action = button('Truy xuất ngữ cảnh của văn bản', async () => {
+      const selected = node.id;
+      action.disabled = true; output.replaceChildren(make('p', 'Đang truy xuất và kiểm tra nguồn…'));
+      try {
+        const result = await request(endpoint + '/retrieve', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({node_id:selected,query:query.value})});
+        if (selectionId !== selected) return;
+        output.replaceChildren(make('p', 'Đã kiểm tra ID/hash/nguyên văn nguồn · snapshot ' + result.corpus_snapshot_id),
+          make('p','Các đoạn là ứng viên ngữ cảnh; chưa xác nhận trả lời đúng câu hỏi hoặc chứng minh tác động pháp lý.','meta'));
+        output.append(make('p', 'Các đoạn dưới đây là ứng viên ngữ cảnh, không xác nhận văn bản bị ảnh hưởng.'));
+        for (const ref of result.evidence) {
+          const card = make('article', undefined, 'result-card');
+          card.append(make('h5', (ref.selected_document ? 'Văn bản đang chọn · ' : 'Nguồn liên quan · ') + (ref.number || ref.document_id)),
+            make('p',ref.document_id + ' · ' + ref.source_refs.join(', '),'meta'));
+          const detail = make('div');
+          card.append(button('Mở bằng chứng ' + (ref.number || ref.document_id), async () => {
+            try {
+              const checked = await request('/api/demo/corpus/evidence/' + encodeURIComponent(ref.evidence_id));
+              if (selectionId !== selected) return;
+              detail.replaceChildren(make('p','SHA-256 ' + checked.version,'meta'),make('p',checked.relative_path,'meta'),make('blockquote',checked.quote));
+            } catch (e) {detail.replaceChildren(make('p',e.message,'message error'));}
+          }),detail); output.append(card);
+        }
+        output.append(button('Tải kết quả truy xuất (JSON)', () => {
+          const url = URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
+          const a = document.createElement('a'); a.href=url;a.download='corpus-retrieval.json';a.click();URL.revokeObjectURL(url);
+        }));
+      } catch (e) {if (selectionId === selected) output.replaceChildren(make('p',e.message,'message error'));}
+      finally {action.disabled=false;}
+    });
+    box.append(query,action,output);parent.append(box);
+  }
+
+  function attributeControls(node, parent) {
+    const output = make('section', undefined, 'graph-attributes');
+    output.setAttribute('aria-live', 'polite');
+    const selectedRun = selectionRun;
+    async function loadAttributes(offset = 0) {
+      output.replaceChildren(make('p', 'Đang kiểm tra nguồn thuộc tính…', 'meta'));
+      try {
+        const params = new URLSearchParams({node_id:node.id, offset});
+        const result = await request(endpoint + '/attributes?' + params);
+        if (selectedRun !== selectionRun || fullMode) return;
+        output.replaceChildren(make('h4', 'Thuộc tính và nguồn'));
+        if (result.status !== 'EXTRACTED') {
+          const reason = attributeReasons[result.reason] || result.reason || result.issues?.join(' · ');
+          output.append(make('p', reason || 'Kết quả trích thuộc tính chưa khả dụng.', 'meta'));
+          return;
+        }
+        output.append(make('p', result.path + ' · SHA-256 ' + result.version_sha256, 'meta'));
+        for (const row of result.items) {
+          const card = make('details');
+          card.append(make('summary', [sourceLocator(row), row.source_ref].filter(Boolean).join(' · ')));
+          const values = make('dl');
+          for (const [field, value] of Object.entries(row.values)) {
+            if (value.status === 'NOT_FOUND') continue;
+            values.append(make('dt', attributeLabels[field] || field), make('dd',
+              value.status === 'FOUND' ? value.value : (attributeReasons[value.reason] || value.status)));
+          }
+          card.append(values, make('blockquote', row.quote, 'instruction'),
+            make('p', row.document_id + ' · ký tự ' + row.start + '–' + row.end, 'meta'));
+          output.append(card);
+        }
+        if (result.decisions?.length) {
+          const notes = make('details');
+          notes.append(make('summary', 'Quyết định ngữ nghĩa cần xem · ' + result.decisions.length));
+          for (const decision of result.decisions) {
+            const status = decision.status === 'REJECTED' ? 'Bị loại' : 'Cần rà soát';
+            notes.append(make('p', status + ' · ' + decision.reason, 'meta'));
+          }
+          output.append(notes);
+        }
+        addPaging(output, result, loadAttributes);
+      } catch (error) {
+        if (selectedRun === selectionRun) output.replaceChildren(make('p', error.message, 'message error'));
+      }
+    }
+    parent.append(button('Xem thuộc tính cùng nguồn', () => loadAttributes()), output);
+  }
+
   function renderNeighborhood(data) {
     neighborhood.replaceChildren();
     const {node} = data;
@@ -210,8 +337,13 @@ export function mountDocumentGraph(make, request) {
     current.append(make('p', status(node) + ' · ' + number.format(data.total) + ' cạnh đi/đến', 'meta'));
     current.append(make('p', [node.id, node.source?.path].filter(Boolean).join(' · '), 'meta'));
     neighborhood.append(current);
+    if (data.knowledge_graph_status === 'LOADED') attributeControls(node, neighborhood);
+    else if (data.knowledge_graph_status === 'REVIEW_REQUIRED') {
+      neighborhood.append(make('p', 'Kết quả thuộc tính cần rà soát nguồn trước khi hiển thị.', 'meta'));
+    }
+    if (retrievalEnabled) retrievalControls(data, neighborhood);
     if (!data.total) {
-      neighborhood.append(drawNetwork(node, [], new Map()), make('p', 'Văn bản này chưa có cạnh trong đồ thị.'));
+      neighborhood.append(drawNetwork(node, [], new Map()), make('p', 'Văn bản này chưa có cạnh theo bộ lọc đang chọn.'));
       return;
     }
     const connections = make('div', undefined, 'graph-connections');
@@ -247,7 +379,7 @@ export function mountDocumentGraph(make, request) {
 
   async function select(id, offset = 0) {
     const run = ++selectionRun;
-    const params = new URLSearchParams({offset});
+    const params = new URLSearchParams({offset, relations:overview.enabledRelations().join(',')});
     if (id) params.set('node_id', id);
     evidence.hidden = true;
     neighborhood.replaceChildren(make('p', 'Đang đọc quan hệ…', 'meta'));
@@ -255,7 +387,7 @@ export function mountDocumentGraph(make, request) {
       const data = await request(endpoint + '?' + params);
       if (run !== selectionRun) return;
       selectionId = data.node?.id;
-      if (!fullMode) showTotals(data.node_count, data.edge_count);
+      if (!fullMode) showTotals(data);
       renderNeighborhood(data);
     } catch (error) {
       if (run !== selectionRun) return;

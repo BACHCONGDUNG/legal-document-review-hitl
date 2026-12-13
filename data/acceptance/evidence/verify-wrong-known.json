@@ -1,0 +1,9 @@
+{
+  "http_status": 422,
+  "body": {
+    "detail": {
+      "code": "V1_IDENTITY_MISMATCH",
+      "message": "File có số hiệu 100/2006/NĐ-CP, đích yêu cầu 05/2011/TT-BTP."
+    }
+  }
+}

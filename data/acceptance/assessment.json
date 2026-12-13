@@ -1,0 +1,114 @@
+{
+  "tested_sha": "474f74621d0cfbde0203906dd9397c27b6b3b5aa",
+  "application_worktree_diff_sha256": "33b915382b1efe03bb8f79d08ce85903b467926f11df227b7144c42c7f8462da",
+  "application_file_sha256": {
+    "backend/app/document_processing/amendment_linker.py": "6156aca1ed1ee608c8f5b45f834baaaed6bafe17f2a98a5612497721e9ab2f59",
+    "backend/app/document_processing/atomic_amendments.py": "f048700471f216392b5f8760276b518576c1ba30e79fa2490d111361838d5afb",
+    "backend/app/demo_runner.py": "1744bc8ae15dc9a5bcad3dc40d86218d39cf8ba5792d98a88da99f9de8ae4c53",
+    "backend/app/document_processing/effect_extractor.py": "34c97110eec8d2be821c9b0fc4d69beb4d228a08ca86edece379b2c2e26902fb",
+    "frontend/src/pages/demo.js": "5990c5d5c01a0218717025a21d6b22ff8cf2ce39096a0e5214146195ac3b6f6e"
+  },
+  "scope": "10 local acceptance cases passed; AC-07 uses explicitly pinned official-derived upload; raw headerless negative preserved; historical/legal validation PENDING",
+  "results": [
+    {
+      "case_id": "AC-01",
+      "title": "Sửa toàn Điều 10",
+      "status": "PASS",
+      "tested_sha": "474f74621d0cfbde0203906dd9397c27b6b3b5aa + local backend diff 33b915382b1e; UI hash 5990c5d5c01a",
+      "actual_result": "Sau sửa: định vị Điều 10, before/after có nội dung, after QUOTED khớp hai khoản S; có Text Diff và bằng chứng. PASS ở backend, pháp lý lịch sử vẫn PENDING.",
+      "evidence_path": "data/acceptance/evidence/shared-pair09.json",
+      "reviewer": "Codex: backend execution; legal review PENDING",
+      "issue": "ACC-01 resolved locally"
+    },
+    {
+      "case_id": "AC-02",
+      "title": "Bổ sung Điều 19a",
+      "status": "PASS",
+      "tested_sha": "474f74621d0cfbde0203906dd9397c27b6b3b5aa + local backend diff 33b915382b1e; UI hash 5990c5d5c01a",
+      "actual_result": "Điều 19a được nhận là ADD, trước không tồn tại; nội dung mới nguyên văn, vị trí sau Điều 19, bằng chứng anchor và Text Diff đầy đủ.",
+      "evidence_path": "data/acceptance/evidence/shared-pair09.json",
+      "reviewer": "Codex: backend execution; legal review PENDING",
+      "issue": "ACC-02 resolved locally"
+    },
+    {
+      "case_id": "AC-03",
+      "title": "Sửa khoản 6 và thêm khoản 6a, 6b",
+      "status": "PASS",
+      "tested_sha": "474f74621d0cfbde0203906dd9397c27b6b3b5aa + local backend diff 33b915382b1e; UI hash 5990c5d5c01a",
+      "actual_result": "Tách AMEND khoản 6 và ADD khoản 6a,6b; ghép đúng ba phần trích dẫn; ba ID riêng dùng chung bằng chứng chỉ dẫn; cả ba có Text Diff.",
+      "evidence_path": "data/acceptance/evidence/shared-pair10.json",
+      "reviewer": "Codex: backend execution; legal review PENDING",
+      "issue": "ACC-03 resolved for clause-level fixture"
+    },
+    {
+      "case_id": "AC-04",
+      "title": "Sửa khoản 1 và bãi bỏ khoản 2",
+      "status": "PASS",
+      "tested_sha": "474f74621d0cfbde0203906dd9397c27b6b3b5aa + local backend diff 33b915382b1e; UI hash 5990c5d5c01a",
+      "actual_result": "Tách AMEND khoản 1 và REPEAL khoản 2; phần bãi bỏ có before, after=None và ABSENT, có Text Diff, không báo hoàn tất pháp lý.",
+      "evidence_path": "data/acceptance/evidence/shared-pair10.json",
+      "reviewer": "Codex: backend execution; legal review PENDING",
+      "issue": "ACC-03 resolved for clause-level fixture"
+    },
+    {
+      "case_id": "AC-05",
+      "title": "Thay cụm từ trên phạm vi văn bản",
+      "status": "PASS",
+      "tested_sha": "474f74621d0cfbde0203906dd9397c27b6b3b5aa + local backend diff 33b915382b1e; UI hash 5990c5d5c01a",
+      "actual_result": "Đã xử lý phạm vi văn bản: Cục Bản quyền tác giả… có 19 lần khớp nguyên văn, 19 vị trí/diff riêng; hai cụm Bộ/Sở không khớp nguyên văn và được giữ PHRASE_NOT_FOUND, không tự chuẩn hóa để thay. PASS phạm vi backend, không kết luận pháp lý không tác động.",
+      "evidence_path": "data/acceptance/evidence/shared-pair09.json",
+      "reviewer": "Codex: backend execution; legal review PENDING",
+      "issue": "ACC-04 resolved for exact literal matches"
+    },
+    {
+      "case_id": "AC-06",
+      "title": "S nhiều đích, thiếu V1 của một đích",
+      "status": "PASS",
+      "tested_sha": "474f74621d0cfbde0203906dd9397c27b6b3b5aa + local backend diff 33b915382b1e; UI hash 5990c5d5c01a",
+      "actual_result": "API nhận đúng 05/2011 và 22/2010; trạng thái NEEDS_CONFIRMATION/NEEDS_V1; giữ 20/17 chỉ dẫn. Đích có V1 tạo 11 text_diff; chỉ dẫn bãi bỏ Điều 7 của đích thiếu V1 được giữ. PASS giới hạn backend, không xác nhận UI/pháp lý.",
+      "evidence_path": "data/acceptance/evidence/lookup-one.json;data/acceptance/evidence/shared-pair10.json",
+      "reviewer": "Codex: backend execution; legal review PENDING",
+      "issue": ""
+    },
+    {
+      "case_id": "AC-07",
+      "title": "S với kho V1 trống",
+      "status": "PASS",
+      "tested_sha": "474f74621d0cfbde0203906dd9397c27b6b3b5aa + local backend diff 33b915382b1e; UI hash 5990c5d5c01a",
+      "actual_result": "PASS với V1 dẫn xuất riêng từ toàn văn VBPL có số hiệu đọc được: catalog rỗng, xác minh upload 200, so sánh PARTIAL có Text Diff, giữ S nguyên hash và hai đích. Bản raw thiếu số hiệu vẫn bị từ chối an toàn. Chưa xác minh lịch sử V1/phụ lục.",
+      "evidence_path": "data/acceptance/evidence/empty-catalog-official-ui.json;data/acceptance/evidence/empty-catalog-official-ui.png;data/acceptance/evidence/empty-catalog-ui.json;data/acceptance/official-sources/26170-provenance.json",
+      "reviewer": "Codex: local API and Edge UI; legal review PENDING",
+      "issue": "ACC-06 resolved with independently identified upload source"
+    },
+    {
+      "case_id": "AC-08",
+      "title": "Từ chối V1 sai số hiệu",
+      "status": "PASS",
+      "tested_sha": "474f74621d0cfbde0203906dd9397c27b6b3b5aa + local backend diff 33b915382b1e; UI hash 5990c5d5c01a",
+      "actual_result": "Kho chỉ có 100/2006: hai đích đều NEEDS_V1. verify-v1 từ chối bằng 422 V1_IDENTITY_MISMATCH; shared compare sai cặp FAILED, 46 OTHER_DOCUMENT, không before/after. PASS giới hạn backend.",
+      "evidence_path": "data/acceptance/evidence/lookup-wrong.json;data/acceptance/evidence/verify-wrong-known.json;data/acceptance/evidence/shared-wrong-v1.json",
+      "reviewer": "Codex: backend execution; legal review PENDING",
+      "issue": ""
+    },
+    {
+      "case_id": "AC-09",
+      "title": "Phân biệt căn cứ và đích sửa đổi",
+      "status": "PASS",
+      "tested_sha": "474f74621d0cfbde0203906dd9397c27b6b3b5aa + local backend diff 33b915382b1e; UI hash 5990c5d5c01a",
+      "actual_result": "API chỉ gom hai đích TT-BTP từ Điều 1/2; không thêm các nghị định ở phần Căn cứ. Có source_refs/quote/scope_quote. Không có kết luận tác động gián tiếp đã xác nhận. PASS giới hạn backend.",
+      "evidence_path": "data/acceptance/evidence/lookup-one.json",
+      "reviewer": "Codex: backend execution; legal review PENDING",
+      "issue": ""
+    },
+    {
+      "case_id": "AC-10",
+      "title": "Hiệu lực và chuyển tiếp",
+      "status": "PASS",
+      "tested_sha": "474f74621d0cfbde0203906dd9397c27b6b3b5aa + local backend diff 33b915382b1e; UI hash 5990c5d5c01a",
+      "actual_result": "Có trích dẫn hiệu lực 15/04/2014 và chuyển tiếp Điều 3 khoản 3, dừng trước khoản 4; EffectInfo có nguồn và needs_review. Edge UI đã hiển thị mốc, hai điểm chuyển tiếp và cảnh báo chưa xác minh lịch sử V1; không nhập nội dung này vào after_text.",
+      "evidence_path": "data/acceptance/evidence/shared-pair10.json;data/acceptance/evidence/effect-ui.json;data/acceptance/evidence/effect-ui.png",
+      "reviewer": "Codex: backend execution; legal review PENDING",
+      "issue": "ACC-05 resolved for source extraction/display"
+    }
+  ]
+}
