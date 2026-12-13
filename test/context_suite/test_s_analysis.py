@@ -25,6 +25,7 @@ class SAnalysisTests(unittest.TestCase):
             with TestClient(create_app(settings={}, runtime=Path(runtime))) as client:
                 for suffix, expected_status in [
                     (' của Bộ Khoa học và Công nghệ', 'UNVERIFIED'),
+                    (' của Bộ trưởng Bộ Khoa học và Công nghệ', 'UNVERIFIED'),
                     (' do Ủy ban chuyên ngành ban hành', 'UNVERIFIED'),
                     (' được ban hành bởi Bộ Chuyển đổi số', 'UNVERIFIED'),
                     ('', 'NOT_STATED'),
