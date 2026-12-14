@@ -293,6 +293,38 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     expect(page.locator('#report-items')).not_to_be_empty()
     expect(page.locator('#target-lookup')).to_be_visible()
 
+    # Kiểm tra giữ đồng thời zoom, bộ lọc và nút đang chọn khi đổi tab bằng bàn phím
+    graph_tab.click()
+    expect(graph_tab).to_have_attribute('aria-selected', 'true')
+    path.get_by_role('button', name='Toàn bộ đồ thị').click()
+    path.get_by_role('button', name='Phóng to', exact=True).click()
+    expect(path.get_by_text('140%', exact=True)).to_be_visible()
+    doc_filter.click()
+    expect(doc_filter).to_have_attribute('aria-checked', 'true')
+    expect(path.get_by_text(filtered_pattern)).to_be_visible()
+    path.get_by_label('Tìm theo số hiệu hoặc tên văn bản').fill('08/2014/TT-BTP')
+    path.get_by_role('button', name='Tìm văn bản', exact=True).click()
+    path.locator('.graph-results').get_by_role(
+        'button', name=re.compile(r'^08\/2014\/TT-BTP ·')).click()
+    expect(path.get_by_role('button', name='Mở thông tin văn bản')).to_be_visible()
+    expect(path.locator('.graph-overview')).to_contain_text('08/2014/TT-BTP')
+
+    graph_tab.focus()
+    page.keyboard.press('ArrowLeft')
+    expect(analysis_tab).to_have_attribute('aria-selected', 'true')
+    expect(analysis_tab).to_be_focused()
+    expect(path).to_be_hidden()
+
+    page.keyboard.press('ArrowRight')
+    expect(graph_tab).to_have_attribute('aria-selected', 'true')
+    expect(graph_tab).to_be_focused()
+    expect(path).to_be_visible()
+    expect(path.get_by_text('140%', exact=True)).to_be_visible()
+    expect(doc_filter).to_have_attribute('aria-checked', 'true')
+    expect(path.get_by_text(filtered_pattern)).to_be_visible()
+    expect(path.get_by_role('button', name='Mở thông tin văn bản')).to_be_visible()
+    expect(path.locator('.graph-overview')).to_contain_text('08/2014/TT-BTP')
+
     # Kiểm tra đồng bộ nhãn semantic_data_status (PILOT / REVIEW_REQUIRED / LOADED)
     check_semantic_statuses(page, base)
 

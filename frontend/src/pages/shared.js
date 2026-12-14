@@ -400,7 +400,7 @@ if (config.mode === 'SHARED_CONTEXT') {
       }
     }
   });
-  
+
   setActive(MODE_ANALYSIS);
   await load();
 
