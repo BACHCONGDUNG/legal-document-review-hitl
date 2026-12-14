@@ -315,4 +315,29 @@ export function mountDocumentGraph(make, request) {
     search(input.value.trim());
   });
   setMode(true);
+
+  // Public handle for mode switcher (state preservation + redraw on show)
+  return {
+    panel,
+    /** Call when the graph mode panel becomes visible again. */
+    onPanelVisible() {
+      if (fullMode && overview.onVisible) overview.onVisible();
+      // Also re-sync selectionId if we had one
+      if (selectionId && fullMode && overview.focus) {
+        // don't force recenter, just keep highlight if possible
+      }
+    },
+    getState() {
+      const view = overview.getViewState ? overview.getViewState() : {};
+      return { ...view, selectionId, fullMode };
+    },
+    restoreState(state) {
+      if (!state) return;
+      if (state.fullMode !== undefined && state.fullMode !== fullMode) {
+        setMode(!!state.fullMode, state.selectionId);
+      }
+      if (overview.restoreViewState) overview.restoreViewState(state);
+      if (state.selectionId) selectionId = state.selectionId;
+    }
+  };
 }

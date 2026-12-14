@@ -120,16 +120,45 @@ export function createGraphOverview(container, make, request, openNeighborhood, 
   const selected = make('div', undefined, 'graph-overview-selection');
   selected.setAttribute('aria-live', 'polite');
   const filters = make('fieldset', undefined, 'graph-edge-filters');
-  filters.append(make('legend', 'Loại quan hệ'));
+  filters.append(make('legend', 'Bộ lọc cạnh'));
   const number = new Intl.NumberFormat('vi-VN');
   const ctx = canvas.getContext('2d');
   const mapCtx = map.getContext('2d');
-  const enabled = new Set(Object.keys(relationStyles));
+  // All relation types that backend can return
+  const DIRECT_TYPES = ['AMENDS', 'SUPPLEMENTS', 'REPEALS', 'CITES', 'BASIS'];
+  const SEMANTIC_TYPES = ['SEMANTIC'];
+  const ALL_TYPES = [...DIRECT_TYPES, ...SEMANTIC_TYPES];
+  const enabled = new Set(ALL_TYPES);
+  let filterMode = 'both'; // 'text' | 'semantic' | 'both'
   const controls = [];
   let data, renderer, layout, identities, pending, mapTransform;
   let width = 1, height = 1, dpr = 1, fitScale = 1;
   let scale = 1, x = 0, y = 0, frame = 0, idleTimer = 0;
   let active = null, pointer = null, detailed = false;
+
+  // Info box (hover / focus / touch) – required by task
+  const infoBox = make('div', undefined, 'graph-info-box');
+  infoBox.setAttribute('role', 'region');
+  infoBox.setAttribute('aria-label', 'Thông tin tổng quan đồ thị');
+  infoBox.tabIndex = 0;
+  const infoSummary = make('p', 'Di chuột hoặc focus vào đây để xem tổng quan', 'meta');
+  const infoDetail = make('div', undefined, 'graph-info-detail');
+  infoDetail.hidden = true;
+  infoBox.append(infoSummary, infoDetail);
+
+  function showInfoDetail(show) {
+    infoDetail.hidden = !show;
+    infoBox.classList.toggle('open', show);
+  }
+  infoBox.addEventListener('mouseenter', () => showInfoDetail(true));
+  infoBox.addEventListener('mouseleave', () => showInfoDetail(false));
+  infoBox.addEventListener('focus', () => showInfoDetail(true));
+  infoBox.addEventListener('blur', () => showInfoDetail(false));
+  // Touch support
+  infoBox.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    showInfoDetail(infoDetail.hidden);
+  });
 
   function button(label, action) {
     const control = make('button', label, 'secondary');
@@ -149,49 +178,101 @@ export function createGraphOverview(container, make, request, openNeighborhood, 
     const label = node.number || node.title || node.id;
     selected.replaceChildren(make('strong', label),
       make('span', number.format(outgoing) + ' đi · ' + number.format(edges.length - outgoing) + ' đến', 'meta'),
-      button('Xem bằng chứng quanh nút', () => openNeighborhood(node.id)),
+      button('Xem chi tiết nút', () => openNeighborhood(node.id)),
       button('Bỏ chọn', () => { active = null; updateSelection(); redraw(); }));
+  }
+
+  function applyFilterMode(mode) {
+    filterMode = mode;
+    enabled.clear();
+    if (mode === 'text' || mode === 'both') DIRECT_TYPES.forEach(t => enabled.add(t));
+    if (mode === 'semantic' || mode === 'both') SEMANTIC_TYPES.forEach(t => enabled.add(t));
+    changeFilters();
   }
 
   function changeFilters() {
     if (!data) return;
-    for (const {types, input} of controls) input.checked = types.every(type => enabled.has(type));
-    const visible = [...enabled].reduce((sum, type) => sum + renderer.edgeBuckets.get(type).length, 0);
-    message.textContent = 'Đang hiện ' + number.format(data.nodes.length) + ' nút · ' + number.format(visible) +
-      (visible === data.edges.length ? ' cạnh' : ' / ' + number.format(data.edges.length) + ' cạnh đang hiện');
+    // Sync radio UI
+    for (const {mode, input} of controls) input.checked = (mode === filterMode);
+    const visible = [...enabled].reduce((sum, type) => sum + (renderer.edgeBuckets.get(type)?.length || 0), 0);
+    const totalEdges = data.edges.length;
+    message.textContent = 'Đang hiện ' + number.format(data.nodes.length) + ' nút · ' +
+      number.format(visible) + (visible === totalEdges ? ' cạnh' : ' / ' + number.format(totalEdges) + ' cạnh sau bộ lọc');
+    updateInfoBox();
     updateSelection();
     redraw(true);
     onFilterChange();
   }
 
-  for (const {types, label, color} of relationGroups) {
-    const item = make('label');
-    item.style.setProperty('--relation-color', color);
+  // Exactly 3 options as required by task
+  const filterOptions = [
+    {mode: 'text', label: 'Quan hệ văn bản', color: '#087662'},
+    {mode: 'semantic', label: 'Quan hệ ngữ nghĩa', color: '#a31372'},
+    {mode: 'both', label: 'Cả hai', color: '#172d3a'},
+  ];
+  for (const opt of filterOptions) {
+    const item = make('label', undefined, 'graph-filter-option');
+    item.style.setProperty('--relation-color', opt.color);
     const input = make('input');
-    input.type = 'checkbox';
-    input.setAttribute('aria-label', label);
-    input.checked = true;
+    input.type = 'radio';
+    input.name = 'graph-edge-filter';
+    input.value = opt.mode;
+    input.setAttribute('aria-label', opt.label);
+    input.checked = opt.mode === 'both';
     input.disabled = true;
-    const count = make('span', '', 'graph-filter-count');
-    count.setAttribute('role', 'status');
-    controls.push({types, input, count});
+    controls.push({mode: opt.mode, input});
     input.addEventListener('change', () => {
-      for (const type of types) {
-        if (input.checked) enabled.add(type);
-        else enabled.delete(type);
-      }
-      changeFilters();
+      if (input.checked) applyFilterMode(opt.mode);
     });
-    item.append(input, make('span', '', 'graph-filter-swatch'), make('span', label), count);
+    const swatch = make('span', '', 'graph-filter-swatch');
+    item.append(input, swatch, make('span', opt.label));
     filters.append(item);
   }
-  const clearEdges = button('Chỉ hiện nút', () => { enabled.clear(); changeFilters(); });
-  const resetEdges = button('Hiện tất cả cạnh', () => {
-    for (const type of Object.keys(relationStyles)) enabled.add(type);
-    changeFilters();
-  });
-  filters.append(clearEdges, resetEdges);
   filters.disabled = true;
+
+  function updateInfoBox() {
+    if (!data) {
+      infoSummary.textContent = 'Chưa nạp dữ liệu đồ thị';
+      infoDetail.replaceChildren();
+      return;
+    }
+    const counts = {};
+    for (const type of ALL_TYPES) counts[type] = 0;
+    for (const edge of data.edges) counts[edge[2] || edge.type || 'UNKNOWN'] = (counts[edge[2] || edge.type] || 0) + 1;
+    // edges may be [from,to,type] tuples from arrange
+    let directTotal = 0, semanticTotal = 0;
+    for (const t of DIRECT_TYPES) directTotal += counts[t] || 0;
+    for (const t of SEMANTIC_TYPES) semanticTotal += counts[t] || 0;
+
+    const visible = [...enabled].reduce((sum, type) => sum + (renderer?.edgeBuckets.get(type)?.length || 0), 0);
+
+    infoSummary.textContent = number.format(data.nodes.length) + ' nút · ' +
+      number.format(data.edges.length) + ' cạnh (đang hiện ' + number.format(visible) + ')';
+
+    const rows = [
+      ['Tổng số văn bản (nút)', number.format(data.nodes.length)],
+      ['Tổng số cạnh (dữ liệu đã nạp)', number.format(data.edges.length)],
+      ['Cạnh quan hệ văn bản', number.format(directTotal)],
+      ['Cạnh quan hệ ngữ nghĩa', semanticTotal > 0 ? number.format(semanticTotal) : 'Chưa nạp dữ liệu quan hệ ngữ nghĩa'],
+      ['— Sửa đổi (AMENDS)', number.format(counts.AMENDS || 0)],
+      ['— Bổ sung (SUPPLEMENTS)', number.format(counts.SUPPLEMENTS || 0)],
+      ['— Bãi bỏ (REPEALS)', number.format(counts.REPEALS || 0)],
+      ['— Dẫn chiếu (CITES)', number.format(counts.CITES || 0)],
+      ['— Căn cứ (BASIS)', number.format(counts.BASIS || 0)],
+    ];
+    if (data.source || data.snapshot || data.built_at) {
+      rows.push(['Nguồn / mốc dựng', data.source || data.snapshot || data.built_at || '—']);
+    }
+    infoDetail.replaceChildren();
+    const dl = make('dl', undefined, 'graph-info-stats');
+    for (const [k, v] of rows) {
+      dl.append(make('dt', k), make('dd', v));
+    }
+    infoDetail.append(dl);
+    if (semanticTotal === 0) {
+      infoDetail.append(make('p', 'Chưa nạp dữ liệu quan hệ ngữ nghĩa — không dùng số 0 để khẳng định toàn kho không có quan hệ.', 'meta warning'));
+    }
+  }
 
   const percent = new Intl.NumberFormat('vi-VN', {style:'percent'});
   const zoomValue = make('output', '100%', 'graph-zoom-value');
@@ -213,8 +294,8 @@ export function createGraphOverview(container, make, request, openNeighborhood, 
   toolbar.append(button('Thu nhỏ', () => zoom(1/1.4)), zoomValue,
     button('Phóng to', () => zoom(1.4)), button('Vừa khung', fit), expand);
   filterPanel.append(filters);
-  container.append(toolbar, message, stage, selected,
-    make('p', 'Kéo để di chuyển. Chọn nút để hiện chiều cạnh. Bấm bản đồ nhỏ để chuyển vùng.', 'meta'));
+  container.append(toolbar, infoBox, message, stage, selected,
+    make('p', 'Kéo để di chuyển. Chọn nút để hiện chiều cạnh. Bấm bản đồ nhỏ để chuyển vùng. Di chuột/focus vào ô tổng quan để xem số liệu.', 'meta'));
 
   function paint() {
     frame = 0;
@@ -325,16 +406,13 @@ export function createGraphOverview(container, make, request, openNeighborhood, 
       const geometry = edgeGeometry(layout.positions, result.edges);
       identities = new Map(result.nodes.map((node, index) => [node.id, index]));
       renderer = createGraphRenderer(ctx, mapCtx, layout, geometry, result.nodes);
-      for (const {types, input, count} of controls) {
-        input.disabled = false;
-        const total = types.reduce((sum, type) => sum + renderer.edgeBuckets.get(type).length, 0);
-        count.textContent = types.includes('SEMANTIC')
-          ? semanticCountLabel(result.semantic_data_status, total) : number.format(total);
-      }
+      for (const {input} of controls) input.disabled = false;
       filters.disabled = false;
       data = result;
+      // Respect current filterMode (default both)
+      applyFilterMode(filterMode);
       resize();
-      changeFilters();
+      updateInfoBox();
       return data;
     }).catch(error => {
       message.textContent = error.message;
@@ -416,9 +494,47 @@ export function createGraphOverview(container, make, request, openNeighborhood, 
     moveTo((event.offsetX-mapTransform.x)/mapTransform.scale, (event.offsetY-mapTransform.y)/mapTransform.scale);
   });
 
-  return {load, enabledRelations: () => [...enabled], async focus(id) {
-    await load();
-    const index = identities?.get(id);
-    if (index !== undefined) select(index, true);
-  }};
+  function getViewState() {
+    return {
+      scale, x, y, filterMode, activeId: active !== null && data ? data.nodes[active]?.id : null
+    };
+  }
+
+  function restoreViewState(state) {
+    if (!state || !renderer) return;
+    if (state.filterMode && state.filterMode !== filterMode) applyFilterMode(state.filterMode);
+    if (typeof state.scale === 'number') scale = state.scale;
+    if (typeof state.x === 'number') x = state.x;
+    if (typeof state.y === 'number') y = state.y;
+    if (state.activeId && identities) {
+      const idx = identities.get(state.activeId);
+      if (idx !== undefined) active = idx;
+    }
+    updateZoom();
+    updateSelection();
+    redraw(true);
+  }
+
+  /** Call when the graph panel becomes visible again (mode switch). */
+  function onVisible() {
+    if (!renderer) return;
+    // Canvas may have zero size while hidden → force resize + redraw
+    requestAnimationFrame(() => {
+      resize();
+      redraw(true);
+    });
+  }
+
+  return {
+    load,
+    enabledRelations: () => [...enabled],
+    getViewState,
+    restoreViewState,
+    onVisible,
+    async focus(id) {
+      await load();
+      const index = identities?.get(id);
+      if (index !== undefined) select(index, true);
+    }
+  };
 }
