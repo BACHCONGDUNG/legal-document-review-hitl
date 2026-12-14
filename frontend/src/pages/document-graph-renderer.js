@@ -196,3 +196,4 @@ export function createGraphRenderer(ctx, mapCtx, layout, geometry, nodes) {
 
   return {bounds, worldWidth, worldHeight, incident, edgeBuckets, draw, drawMap, hit};
 }
+

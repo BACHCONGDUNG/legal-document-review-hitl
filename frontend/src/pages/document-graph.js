@@ -1,6 +1,6 @@
 import {createGraphOverview} from './document-graph-overview.js';
-
 import {relationGroups, relationStyles} from './document-graph-renderer.js';
+import {resolveSemanticStatusMeta} from '../services/graph-data.js';
 
 const labels = Object.fromEntries(Object.entries(relationStyles).map(([key, value]) => [key, value.label]));
 const statuses = {AVAILABLE:'Có toàn văn DOCX', MISSING_FULL_TEXT:'Chưa có toàn văn', READ_ERROR:'Không đọc được DOCX'};
@@ -45,6 +45,7 @@ export function mountDocumentGraph(make, request) {
   let searchRun = 0;
   let selectionId;
   let fullMode = true;
+  let latestSemanticMeta = null;
 
   function button(text, action, css = 'secondary') {
     const control = make('button', text, css);
@@ -59,8 +60,12 @@ export function mountDocumentGraph(make, request) {
   const detailButton = button('Quanh một văn bản', () => setMode(false));
   switcher.append(fullButton, detailButton);
 
-  function showTotals(nodes, edges, issues = []) {
-    totals.textContent = number.format(nodes) + ' nút · ' + number.format(edges) + ' cạnh';
+  function showTotals(nodes, edges, issues = [], semanticMeta = latestSemanticMeta) {
+    if (semanticMeta) latestSemanticMeta = semanticMeta;
+    const semanticSuffix = latestSemanticMeta
+      ? ` · Quan hệ ngữ nghĩa: ${latestSemanticMeta.semanticSummaryText}`
+      : '';
+    totals.textContent = number.format(nodes) + ' nút · ' + number.format(edges) + ' cạnh' + semanticSuffix;
     form.hidden = !nodes;
     review.hidden = !issues.length;
     review.textContent = issues.length ? 'Quan hệ ngữ nghĩa cần rà soát · ' + issues.join(' · ') : '';
@@ -75,8 +80,11 @@ export function mountDocumentGraph(make, request) {
     detailButton.setAttribute('aria-pressed', String(!full));
     if (full) {
       const snapshot = await overview.load();
-      if (fullMode && snapshot) showTotals(snapshot.node_count, snapshot.edge_count, snapshot.semantic_review);
-      else if (fullMode) totals.textContent = '';
+      if (fullMode && snapshot) {
+        showTotals(snapshot.totalNodes, snapshot.totalEdges, snapshot.semanticReview, snapshot);
+      } else if (fullMode) {
+        totals.textContent = '';
+      }
     } else {
       select(id);
     }
@@ -270,7 +278,15 @@ export function mountDocumentGraph(make, request) {
       const data = await request(endpoint + '?' + params);
       if (run !== selectionRun) return;
       selectionId = data.node?.id;
-      if (!fullMode) showTotals(data.node_count, data.edge_count, data.semantic_review);
+      const semanticCountInDetail = Array.isArray(data.edges)
+        ? data.edges.filter(e => e.relation === 'SEMANTIC').length
+        : 0;
+      const detailSemanticMeta = resolveSemanticStatusMeta(
+        data.semantic_data_status ?? data.semantic_status ?? latestSemanticMeta?.semanticDataStatus,
+        latestSemanticMeta?.semanticRelationCount ?? semanticCountInDetail,
+        data.semantic_review || []
+      );
+      if (!fullMode) showTotals(data.node_count, data.edge_count, data.semantic_review, detailSemanticMeta);
       renderNeighborhood(data);
     } catch (error) {
       if (run !== selectionRun) return;
@@ -315,29 +331,9 @@ export function mountDocumentGraph(make, request) {
     search(input.value.trim());
   });
   setMode(true);
-
-  // Public handle for mode switcher (state preservation + redraw on show)
   return {
-    panel,
-    /** Call when the graph mode panel becomes visible again. */
     onPanelVisible() {
-      if (fullMode && overview.onVisible) overview.onVisible();
-      // Also re-sync selectionId if we had one
-      if (selectionId && fullMode && overview.focus) {
-        // don't force recenter, just keep highlight if possible
-      }
+      if (fullMode) overview.resize();
     },
-    getState() {
-      const view = overview.getViewState ? overview.getViewState() : {};
-      return { ...view, selectionId, fullMode };
-    },
-    restoreState(state) {
-      if (!state) return;
-      if (state.fullMode !== undefined && state.fullMode !== fullMode) {
-        setMode(!!state.fullMode, state.selectionId);
-      }
-      if (overview.restoreViewState) overview.restoreViewState(state);
-      if (state.selectionId) selectionId = state.selectionId;
-    }
   };
 }

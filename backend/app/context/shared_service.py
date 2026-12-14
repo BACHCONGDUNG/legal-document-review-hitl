@@ -13,6 +13,7 @@ import time
 import uuid
 
 from ..demo_runner import run_demo_analysis
+from ..change_analysis.semantic_provider import SemanticModel
 from ..document_processing.target_lookup import load_catalog, verify_comparison_base
 from ..pipeline import check_deadline, issue
 from .owned_server import OwnedLightRAG
@@ -69,6 +70,7 @@ class SharedContextService:
     def __init__(self, root, runtime, settings, *, server_factory=OwnedLightRAG):
         self.root, self.runtime = Path(root), Path(runtime)
         self.settings = dict(settings)
+        self.semantic_model = SemanticModel.from_settings(self.settings)
         self.server_factory = server_factory
         self.gate, self.state_lock = Lock(), Lock()
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='hci-corpus')
@@ -208,7 +210,8 @@ class SharedContextService:
             outcome = run_demo_analysis(parsed, comparison_id, deadline,
                 context_client=client, context_sink=capture,
                 pack_context_blocks=self.settings.get('LEGAL_AI_PROVIDER') == 'groq-jina',
-                base_catalog=comparison_catalog, verified_base_number=verified_number)
+                base_catalog=comparison_catalog, verified_base_number=verified_number,
+                semantic_model=self.semantic_model)
             artifact['state'] = 'READY' if artifact['items'] and all(x['verified'] for x in artifact['items']) and not artifact['issues'] else 'PARTIAL'
             for code in artifact['issues']:
                 outcome.warnings.append(issue('context', code, 'LightRAG chưa xác minh được; xem trạng thái Context.'))

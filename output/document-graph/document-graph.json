@@ -1,0 +1,1738 @@
+{
+  "dataset": "th1nhng0/vietnamese-legal-documents",
+  "revision": "8977887f17be2defae4c5171d55562e1cde7d695",
+  "catalog_path": "data/legal-dataset-study/data/ung_vien_dan_su.csv",
+  "catalog_sha256": "181a17d27d25b0871217c2644b95af1c2f6b624b4a91992e1e1fccac1b8e6d00",
+  "files": [
+    {
+      "document_id": "dataset:26170",
+      "path": "data/legal-dataset-study/data/lightrag/05_2011_TT-BTP-26170.docx",
+      "sha256": "619845a9b40c7517fde1ca84b41629b405f35dbbb90e745c43f44363b9413d4c",
+      "parsed_blocks": 225,
+      "indexed_source_refs": [
+        "block:11"
+      ]
+    },
+    {
+      "document_id": "dataset:56666",
+      "path": "data/legal-dataset-study/data/lightrag/08_2014_TT-BTP-56666.docx",
+      "sha256": "58d648c7707303a7ba3aad549e53fe1f7cc8ae450e098705a4f21e41515891d4",
+      "parsed_blocks": 250,
+      "indexed_source_refs": [
+        "block:21",
+        "block:22",
+        "block:167"
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "dataset:26170",
+      "dataset_id": "26170",
+      "number": "05/2011/TT-BTP",
+      "title": "Thông tư số 05/2011/TT-BTP Hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp",
+      "source": {
+        "dataset": "th1nhng0/vietnamese-legal-documents",
+        "revision": "8977887f17be2defae4c5171d55562e1cde7d695",
+        "publisher_note": "Công báo số 171+172, năm 2011",
+        "path": "data/legal-dataset-study/data/lightrag/05_2011_TT-BTP-26170.docx",
+        "source_page_url": "https://vbpl.vn/TW/Pages/vbpq-toanvan.aspx?ItemID=26170"
+      },
+      "version": {
+        "snapshot_sha256": "619845a9b40c7517fde1ca84b41629b405f35dbbb90e745c43f44363b9413d4c",
+        "issued_date_reported": "16/02/2011",
+        "effective_date_reported": "20/04/2011",
+        "legal_version_verified": false
+      },
+      "full_text_status": "AVAILABLE_IN_PILOT"
+    },
+    {
+      "id": "dataset:56666",
+      "dataset_id": "56666",
+      "number": "08/2014/TT-BTP",
+      "title": "Thông tư số 08/2014/TT-BTP Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại trung tâm đăng ký giao dịch, tài sản của cục đăng ký quốc gia giao dịch bảo đảm thuộc bộ tư pháp và Thông tư số 22/2010/TT-BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án",
+      "source": {
+        "dataset": "th1nhng0/vietnamese-legal-documents",
+        "revision": "8977887f17be2defae4c5171d55562e1cde7d695",
+        "publisher_note": null,
+        "path": "data/legal-dataset-study/data/lightrag/08_2014_TT-BTP-56666.docx",
+        "source_page_url": "https://vbpl.vn/TW/Pages/vbpq-toanvan.aspx?ItemID=56666"
+      },
+      "version": {
+        "snapshot_sha256": "58d648c7707303a7ba3aad549e53fe1f7cc8ae450e098705a4f21e41515891d4",
+        "issued_date_reported": "26/02/2014",
+        "effective_date_reported": "15/04/2014",
+        "legal_version_verified": false
+      },
+      "full_text_status": "AVAILABLE_IN_PILOT"
+    },
+    {
+      "id": "number:65/2005/NĐ-CP",
+      "dataset_id": null,
+      "number": "65/2005/NĐ-CP",
+      "title": null,
+      "source": null,
+      "version": null,
+      "full_text_status": "MISSING_FULL_TEXT"
+    },
+    {
+      "id": "dataset:14703",
+      "dataset_id": "14703",
+      "number": "163/2006/NĐ-CP",
+      "title": "Nghị định số 163/2006/NĐ-CP Về giao dịch bảo đảm",
+      "source": {
+        "dataset": "th1nhng0/vietnamese-legal-documents",
+        "revision": "8977887f17be2defae4c5171d55562e1cde7d695",
+        "publisher_note": "Công báo số 29+30, năm 2007",
+        "path": "data/legal-dataset-study/data/lightrag/163_2006_NĐ-CP-14703.docx"
+      },
+      "version": {
+        "snapshot_sha256": null,
+        "issued_date_reported": "29/12/2006",
+        "effective_date_reported": "27/01/2007",
+        "legal_version_verified": false
+      },
+      "full_text_status": "AVAILABLE_OUTSIDE_PILOT"
+    },
+    {
+      "id": "dataset:25408",
+      "dataset_id": "25408",
+      "number": "83/2010/NĐ-CP",
+      "title": "Nghị định số 83/2010/NĐ-CP Về đăng ký giao dịch bảo đảm",
+      "source": {
+        "dataset": "th1nhng0/vietnamese-legal-documents",
+        "revision": "8977887f17be2defae4c5171d55562e1cde7d695",
+        "publisher_note": "Công báo số 449+450, năm 2010",
+        "path": "data/legal-dataset-study/data/lightrag/83_2010_NĐ-CP-25408.docx"
+      },
+      "version": {
+        "snapshot_sha256": null,
+        "issued_date_reported": "23/07/2010",
+        "effective_date_reported": "09/09/2010",
+        "legal_version_verified": false
+      },
+      "full_text_status": "AVAILABLE_OUTSIDE_PILOT"
+    },
+    {
+      "id": "number:93/2008/NĐ-CP",
+      "dataset_id": null,
+      "number": "93/2008/NĐ-CP",
+      "title": null,
+      "source": null,
+      "version": null,
+      "full_text_status": "MISSING_FULL_TEXT"
+    },
+    {
+      "id": "dataset:25860",
+      "dataset_id": "25860",
+      "number": "22/2010/TT-BTP",
+      "title": "Thông tư số 22/2010/TT-BTP Hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án",
+      "source": {
+        "dataset": "th1nhng0/vietnamese-legal-documents",
+        "revision": "8977887f17be2defae4c5171d55562e1cde7d695",
+        "publisher_note": "Công báo số 725+726, năm 2010",
+        "path": "data/legal-dataset-study/data/lightrag/22_2010_TT-BTP-25860.docx"
+      },
+      "version": {
+        "snapshot_sha256": null,
+        "issued_date_reported": "06/12/2010",
+        "effective_date_reported": "01/03/2011",
+        "legal_version_verified": false
+      },
+      "full_text_status": "AVAILABLE_OUTSIDE_PILOT"
+    },
+    {
+      "id": "number:95/2008/NĐ-CP",
+      "dataset_id": null,
+      "number": "95/2008/NĐ-CP",
+      "title": null,
+      "source": null,
+      "version": null,
+      "full_text_status": "MISSING_FULL_TEXT"
+    },
+    {
+      "id": "dataset:27220",
+      "dataset_id": "27220",
+      "number": "11/2012/NĐ-CP",
+      "title": "Nghị định số 11/2012/NĐ-CP Về sửa đổi, bổ sung một số điều của Nghị định số 163/2006/NĐ-CP ngày 29 tháng 12 năm 2006 của Chính phủ về giao dịch bảo đảm",
+      "source": {
+        "dataset": "th1nhng0/vietnamese-legal-documents",
+        "revision": "8977887f17be2defae4c5171d55562e1cde7d695",
+        "publisher_note": "Công báo số 243+244, năm 2012",
+        "path": "data/legal-dataset-study/data/lightrag/11_2012_NĐ-CP-27220.docx"
+      },
+      "version": {
+        "snapshot_sha256": null,
+        "issued_date_reported": "22/02/2012",
+        "effective_date_reported": "10/04/2012",
+        "legal_version_verified": false
+      },
+      "full_text_status": "AVAILABLE_OUTSIDE_PILOT"
+    },
+    {
+      "id": "number:22/2013/NĐ-CP",
+      "dataset_id": null,
+      "number": "22/2013/NĐ-CP",
+      "title": null,
+      "source": null,
+      "version": null,
+      "full_text_status": "MISSING_FULL_TEXT"
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge:1",
+      "source_id": "dataset:26170",
+      "target_id": "number:65/2005/NĐ-CP",
+      "relation": "BASIS",
+      "scope": null,
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:9"
+          ],
+          "quote": "Căn cứ Nghị định số 65/2005/NĐ-CP ngày 19 tháng 5 năm 2005 của Chính phủ quy định về việc sửa đổi, bổ sung một số điều của Nghị định số 16/2001/NĐ-CP ngày 02 tháng 5 năm 2001 của Chính phủ về tổ chức và hoạt động của Công ty cho thuê tài chính;"
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:2",
+      "source_id": "dataset:26170",
+      "target_id": "dataset:14703",
+      "relation": "BASIS",
+      "scope": null,
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:10"
+          ],
+          "quote": "Căn cứ Nghị định số 163/2006/NĐ-CP ngày 29 tháng 12 năm 2006 của Chính phủ về giao dịch bảo đảm;"
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:3",
+      "source_id": "dataset:26170",
+      "target_id": "dataset:25408",
+      "relation": "BASIS",
+      "scope": null,
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:11"
+          ],
+          "quote": "Căn cứ Nghị định số 83/2010/NĐ-CP ngày 23 tháng 7 năm 2010 của Chính phủ về đăng ký giao dịch bảo đảm;"
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:4",
+      "source_id": "dataset:26170",
+      "target_id": "number:93/2008/NĐ-CP",
+      "relation": "BASIS",
+      "scope": null,
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:12"
+          ],
+          "quote": "Căn cứ Nghị định số 93/2008/NĐ-CP ngày 22 tháng 8 năm 2008 của Chính phủ quy định chức năng, nhiệm vụ, quyền hạn và cơ cấu tổ chức của Bộ Tư pháp;"
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:5",
+      "source_id": "dataset:26170",
+      "target_id": "dataset:14703",
+      "relation": "CITES",
+      "scope": [
+        "khoản 2",
+        "Điều 13"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:25"
+          ],
+          "quote": " 2.2. Hợp đồng thuê tài sản có thời hạn từ một năm trở lên quy định tại khoản 2 Điều 13 Nghị định số 163/2006/NĐ-CP, bao gồm:"
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:6",
+      "source_id": "dataset:26170",
+      "target_id": "dataset:25408",
+      "relation": "CITES",
+      "scope": [
+        "Điều 44"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:62"
+          ],
+          "quote": "2.1. Cung cấp thông tin về giao dịch bảo đảm, hợp đồng, tài sản kê biên được lưu giữ trong Cơ sở dữ liệu về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án (sau đây gọi là Cơ sở dữ liệu) theo đúng thời hạn quy định tại Điều 44 Nghị định số 83/2010/NĐ-CP;"
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:7",
+      "source_id": "dataset:26170",
+      "target_id": "dataset:25408",
+      "relation": "CITES",
+      "scope": [
+        "khoản 1",
+        "Điều 43"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:64"
+          ],
+          "quote": "2.3. Từ chối cung cấp thông tin về giao dịch bảo đảm, hợp đồng, tài sản kê biên khi có một trong các căn cứ quy định tại khoản 1 Điều 43 Nghị định số 83/2010/NĐ-CP."
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:8",
+      "source_id": "dataset:26170",
+      "target_id": "dataset:25408",
+      "relation": "CITES",
+      "scope": [
+        "Điều 18"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:124"
+          ],
+          "quote": "2. Trong thời hạn giải quyết hồ sơ quy định tại Điều 18 Nghị định số 83/2010/NĐ-CP, người thực hiện đăng ký thực hiện các công việc sau đây:"
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:9",
+      "source_id": "dataset:26170",
+      "target_id": "dataset:25408",
+      "relation": "CITES",
+      "scope": [
+        "điểm a, b, c, d và đ",
+        "khoản 1",
+        "Điều 11"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:125"
+          ],
+          "quote": "2.1. Kiểm tra các thông tin kê khai trên đơn, văn bản thông báo. Trong trường hợp đơn yêu cầu đăng ký, văn bản thông báo không thuộc một trong các trường hợp từ chối quy định tại điểm a, b, c, d và đ khoản 1 Điều 11 Nghị định số 83/2010/NĐ-CP thì người thực hiện đăng ký ghi thời điểm nhận đơn, văn bản thông báo (giờ, phút, ngày, tháng, năm) vào Sổ tiếp nhận đơn yêu cầu đăng ký, văn bản thông báo và yêu cầu cung cấp thông tin và cấp Phiếu hẹn trả kết quả cho người yêu cầu đăng ký, Chấp hành viên trong trường hợp đơn yêu cầu đăng ký, văn bản thông báo được nộp trực tiếp;"
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:10",
+      "source_id": "dataset:26170",
+      "target_id": "dataset:25408",
+      "relation": "CITES",
+      "scope": [
+        "Điều 19"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:127"
+          ],
+          "quote": "2.3. Trả văn bản chứng nhận nội dung đăng ký, thông báo có xác nhận của Trung tâm Đăng ký theo một trong các phương thức quy định tại Điều 19 Nghị định số 83/2010/NĐ-CP cho người yêu cầu đăng ký, Chấp hành viên (nếu có yêu cầu)."
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:11",
+      "source_id": "dataset:26170",
+      "target_id": "dataset:25408",
+      "relation": "CITES",
+      "scope": [
+        "khoản 1",
+        "Điều 13"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:157"
+          ],
+          "quote": "1. Khi có một trong các căn cứ quy định tại khoản 1 Điều 13 Nghị định số 83/2010/NĐ-CP, người yêu cầu đăng ký nộp một (01) bản đơn yêu cầu xoá đăng ký cho Trung tâm Đăng ký."
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:12",
+      "source_id": "dataset:26170",
+      "target_id": "dataset:25408",
+      "relation": "CITES",
+      "scope": [
+        "điểm a, b và c",
+        "khoản 1",
+        "Điều 43"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:189"
+          ],
+          "quote": "Nếu đơn yêu cầu đăng ký, văn bản yêu cầu cung cấp thông tin không thuộc một trong các trường hợp từ chối quy định tại điểm a, b và c khoản 1 Điều 43  Nghị định số 83/2010/NĐ-CP thì người thực hiện đăng ký ghi thời điểm nhận đơn, văn bản (giờ, phút, ngày, tháng, năm) vào Sổ tiếp nhận đơn yêu cầu đăng ký, văn bản thông báo và yêu cầu cung cấp thông tin."
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:13",
+      "source_id": "dataset:26170",
+      "target_id": "dataset:25408",
+      "relation": "CITES",
+      "scope": [
+        "Điều 44"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:190"
+          ],
+          "quote": "3. Trung tâm Đăng ký cấp văn bản cung cấp thông tin về các giao dịch bảo đảm, hợp đồng đã đăng ký cho người yêu cầu cung cấp thông tin hoặc văn bản cung cấp thông tin cho Chấp hành viên hoặc cá nhân, tổ chức có yêu cầu trong thời hạn được quy định tại Điều 44 Nghị định số 83/2010/NĐ-CP."
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:14",
+      "source_id": "dataset:26170",
+      "target_id": "dataset:25860",
+      "relation": "CITES",
+      "scope": null,
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:215"
+          ],
+          "quote": "3. Trong trường hợp người yêu cầu đăng ký đã đăng ký giao dịch bảo đảm, hợp đồng, Chấp hành viên đã thực hiện thông báo việc kê biên tài sản thi hành án theo một trong các phương thức trực tiếp, bưu điện, fax hoặc thư điện tử, mà có yêu cầu thay đổi, sửa chữa sai sót, xóa đăng ký, thông báo việc kê biên theo phương thức trực tuyến thì thực hiện theo quy định tại Thông tư số 22/2010/TT-BTP ngày 06/12/2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án."
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:15",
+      "source_id": "dataset:56666",
+      "target_id": "number:65/2005/NĐ-CP",
+      "relation": "BASIS",
+      "scope": null,
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:14"
+          ],
+          "quote": "Căn cứ Nghị định số 65/2005/NĐ-CP ngày 19 tháng 5 năm 2005 của Chính phủ sửa đổi, bổ sung một số điều của Nghị định số 16/2001/NĐ-CP ngày 02 tháng 5 năm 2001 của Chính phủ về tổ chức và hoạt động của Công ty cho thuê tài chính;"
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:16",
+      "source_id": "dataset:56666",
+      "target_id": "number:95/2008/NĐ-CP",
+      "relation": "BASIS",
+      "scope": null,
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:15"
+          ],
+          "quote": "Căn cứ Nghị định số 95/2008/NĐ-CP ngày 25 tháng 8 năm 2008 của Chính phủ sửa đổi, bổ sung một số điều của Nghị định số 16/2001/NĐ-CP ngày 02 tháng 5 năm 2001 của Chính phủ về tổ chức và hoạt động của Công ty cho thuê tài chính;"
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:17",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:14703",
+      "relation": "BASIS",
+      "scope": null,
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:16"
+          ],
+          "quote": "Căn cứ Nghị định số 163/2006/NĐ-CP ngày 29 tháng 12 năm 2006 của Chính phủ về giao dịch bảo đảm;"
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:18",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:25408",
+      "relation": "BASIS",
+      "scope": null,
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:17"
+          ],
+          "quote": "Căn cứ Nghị định số 83/2010/NĐ-CP ngày 23 tháng 7 năm 2010 của Chính phủ về đăng ký giao dịch bảo đảm;"
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:19",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:27220",
+      "relation": "BASIS",
+      "scope": null,
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:18"
+          ],
+          "quote": "Căn cứ Nghị định số 11/2012/NĐ-CP ngày 22 tháng 02 năm 2012 của Chính phủ về sửa đổi, bổ sung một số điều của Nghị định số 163/2006/NĐ-CP ngày 29 tháng 12 năm 2006 của Chính phủ về giao dịch bảo đảm;"
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:20",
+      "source_id": "dataset:56666",
+      "target_id": "number:22/2013/NĐ-CP",
+      "relation": "BASIS",
+      "scope": null,
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:19"
+          ],
+          "quote": "Căn cứ Nghị định số 22/2013/NĐ-CP ngày 13 tháng 3 năm 2013 của Chính phủ quy định chức năng, nhiệm vụ, quyền hạn và cơ cấu tổ chức của Bộ Tư pháp."
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:21",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:26170",
+      "relation": "AMENDS",
+      "scope": [
+        "khoản 2",
+        "Điều 2"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:22"
+          ],
+          "quote": "1. Sửa đổi khoản 2 Điều 2 như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:21"
+          ],
+          "quote": "Điều 1. Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:22",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:26170",
+      "relation": "AMENDS",
+      "scope": [
+        "điểm 1.1, 1.2, 1.3 và 1.6",
+        "khoản 1",
+        "Điều 5"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:37"
+          ],
+          "quote": "4. Sửa đổi điểm 1.1, 1.2, 1.3 và 1.6 khoản 1 Điều 5 như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:21"
+          ],
+          "quote": "Điều 1. Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:23",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:26170",
+      "relation": "AMENDS",
+      "scope": [
+        "điểm 2.1",
+        "khoản 2",
+        "Điều 7"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:42"
+          ],
+          "quote": "5. Sửa đổi điểm 2.1 khoản 2 Điều 7 như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:21"
+          ],
+          "quote": "Điều 1. Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:24",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:26170",
+      "relation": "SUPPLEMENTS",
+      "scope": [
+        "Điều 8a"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:44"
+          ],
+          "quote": "6. Bổ sung Điều 8a như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:21"
+          ],
+          "quote": "Điều 1. Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:25",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:26170",
+      "relation": "SUPPLEMENTS",
+      "scope": [
+        "khoản 3",
+        "Điều 9"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:53"
+          ],
+          "quote": "7. Bổ sung khoản 3 Điều 9 như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:21"
+          ],
+          "quote": "Điều 1. Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:26",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:26170",
+      "relation": "SUPPLEMENTS",
+      "scope": [
+        "Điều 10a"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:55"
+          ],
+          "quote": "8. Bổ sung Điều 10a như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:21"
+          ],
+          "quote": "Điều 1. Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:27",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:26170",
+      "relation": "SUPPLEMENTS",
+      "scope": [
+        "Điều 12a, 12b, 12c, 12d và 12đ, 12e, 12f"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:71"
+          ],
+          "quote": "10. Bổ sung các Điều 12a, 12b, 12c, 12d và 12đ, 12e, 12f như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:21"
+          ],
+          "quote": "Điều 1. Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:28",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:25408",
+      "relation": "CITES",
+      "scope": [
+        "Điều 19"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:122"
+          ],
+          "quote": "2.3. Trả Giấy chứng nhận đăng ký giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án có xác nhận của Trung tâm Đăng ký và Đơn yêu cầu đăng ký có dấu giáp lai của Trung tâm Đăng ký theo một trong các phương thức quy định tại Điều 19 Nghị định số 83/2010/NĐ-CP cho người yêu cầu đăng ký, Chấp hành viên.”"
+        }
+      ],
+      "basis": "EXPLICIT_TEXT"
+    },
+    {
+      "id": "edge:29",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:26170",
+      "relation": "AMENDS",
+      "scope": [
+        "khoản 2",
+        "Điều 14"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:126"
+          ],
+          "quote": "12. Sửa đổi khoản 2 Điều 14 như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:21"
+          ],
+          "quote": "Điều 1. Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:30",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:26170",
+      "relation": "SUPPLEMENTS",
+      "scope": [
+        "Điều 15a"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:136"
+          ],
+          "quote": "14. Bổ sung Điều 15a như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:21"
+          ],
+          "quote": "Điều 1. Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:31",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:26170",
+      "relation": "SUPPLEMENTS",
+      "scope": [
+        "Điều 17a"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:151"
+          ],
+          "quote": "16. Bổ sung Điều 17a như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:21"
+          ],
+          "quote": "Điều 1. Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:32",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:26170",
+      "relation": "SUPPLEMENTS",
+      "scope": [
+        "Điều 18a"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:158"
+          ],
+          "quote": "18. Bổ sung Điều 18a như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:21"
+          ],
+          "quote": "Điều 1. Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:33",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:26170",
+      "relation": "AMENDS",
+      "scope": [
+        "khoản 1",
+        "khoản 2",
+        "Điều 19"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:162"
+          ],
+          "quote": "19. Sửa đổi khoản 1, khoản 2 Điều 19 như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:21"
+          ],
+          "quote": "Điều 1. Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:34",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:26170",
+      "relation": "AMENDS",
+      "scope": [
+        "khoản 2",
+        "Điều 23"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:165"
+          ],
+          "quote": "20. Sửa đổi khoản 2 Điều 23 như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:21"
+          ],
+          "quote": "Điều 1. Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:35",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:25860",
+      "relation": "AMENDS",
+      "scope": [
+        "Điều 1"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:168"
+          ],
+          "quote": "1. Sửa đổi Điều 1 như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:167"
+          ],
+          "quote": "Điều 2. Sửa đổi, bổ sung một số điều của Thông tư số 22/2010/TT- BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:36",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:25860",
+      "relation": "AMENDS",
+      "scope": [
+        "Điều 3"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:174"
+          ],
+          "quote": "3. Sửa đổi Điều 3 như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:167"
+          ],
+          "quote": "Điều 2. Sửa đổi, bổ sung một số điều của Thông tư số 22/2010/TT- BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:37",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:25860",
+      "relation": "AMENDS",
+      "scope": [
+        "khoản 2",
+        "Điều 5"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:184"
+          ],
+          "quote": "4. Sửa đổi khoản 2 Điều 5 như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:167"
+          ],
+          "quote": "Điều 2. Sửa đổi, bổ sung một số điều của Thông tư số 22/2010/TT- BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:38",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:25860",
+      "relation": "REPEALS",
+      "scope": [
+        "khoản 2",
+        "khoản 3",
+        "Điều 7"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:188"
+          ],
+          "quote": "6. Bãi bỏ khoản 2 và khoản 3 Điều 7."
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:167"
+          ],
+          "quote": "Điều 2. Sửa đổi, bổ sung một số điều của Thông tư số 22/2010/TT- BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:39",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:25860",
+      "relation": "AMENDS",
+      "scope": [
+        "Điều 8"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:189"
+          ],
+          "quote": "7. Sửa đổi Điều 8 như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:167"
+          ],
+          "quote": "Điều 2. Sửa đổi, bổ sung một số điều của Thông tư số 22/2010/TT- BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:40",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:25860",
+      "relation": "AMENDS",
+      "scope": [
+        "khoản 2",
+        "khoản 4",
+        "Điều 16"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:215"
+          ],
+          "quote": "11. Sửa đổi khoản 2, khoản 4 Điều 16 như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:167"
+          ],
+          "quote": "Điều 2. Sửa đổi, bổ sung một số điều của Thông tư số 22/2010/TT- BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:41",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:25860",
+      "relation": "SUPPLEMENTS",
+      "scope": [
+        "Điều 18a"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:223"
+          ],
+          "quote": "13. Bổ sung Điều 18a như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:167"
+          ],
+          "quote": "Điều 2. Sửa đổi, bổ sung một số điều của Thông tư số 22/2010/TT- BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:42",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:25860",
+      "relation": "SUPPLEMENTS",
+      "scope": [
+        "Điều 18b"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:230"
+          ],
+          "quote": "14. Bổ sung Điều 18b như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:167"
+          ],
+          "quote": "Điều 2. Sửa đổi, bổ sung một số điều của Thông tư số 22/2010/TT- BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:43",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:25860",
+      "relation": "AMENDS",
+      "scope": [
+        "khoản 2",
+        "Điều 19"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:235"
+          ],
+          "quote": "15. Sửa đổi khoản 2 Điều 19 như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:167"
+          ],
+          "quote": "Điều 2. Sửa đổi, bổ sung một số điều của Thông tư số 22/2010/TT- BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:44",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:25860",
+      "relation": "SUPPLEMENTS",
+      "scope": [
+        "Điều 12a"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:237"
+          ],
+          "quote": "16. Bổ sung Điều 12a như sau:"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:167"
+          ],
+          "quote": "Điều 2. Sửa đổi, bổ sung một số điều của Thông tư số 22/2010/TT- BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    },
+    {
+      "id": "edge:45",
+      "source_id": "dataset:56666",
+      "target_id": "dataset:25860",
+      "relation": "REPEALS",
+      "scope": [
+        "khoản 1",
+        "Điều 24"
+      ],
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:241"
+          ],
+          "quote": "17. Bãi bỏ khoản 1 Điều 24"
+        },
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:167"
+          ],
+          "quote": "Điều 2. Sửa đổi, bổ sung một số điều của Thông tư số 22/2010/TT- BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án"
+        }
+      ],
+      "basis": "SCOPED_BY_HEADING"
+    }
+  ],
+  "needs_review": [
+    {
+      "source_id": "dataset:26170",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:7"
+          ],
+          "quote": "Căn cứ Bộ luật Dân sự ngày 14 tháng 6 năm 2005;"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:26170",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:8"
+          ],
+          "quote": "Căn cứ Luật Thi hành án dân sự ngày 14 tháng 11 năm 2008;"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:26170",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:24"
+          ],
+          "quote": "2.1. Hợp đồng mua trả chậm, trả dần có bảo lưu quyền sở hữu của bên bán (gọi chung là hợp đồng mua trả chậm, trả dần) quy định tại khoản 2 Điều 13 Nghị định số 163/2006/NĐ-CP ngày 29 tháng 12 năm 2006 của Chính phủ về giao dịch bảo đảm (sau đây gọi là Nghị định số 163/2006/NĐ-CP);"
+        }
+      ],
+      "mentioned_numbers": [
+        "163/2006/NĐ-CP",
+        "163/2006/NĐ-CP"
+      ]
+    },
+    {
+      "source_id": "dataset:26170",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:28"
+          ],
+          "quote": "2.3. Hợp đồng cho thuê tài chính quy định tại khoản 6 Điều 1 Nghị định số 65/2005/NĐ-CP ngày 19 tháng 5 năm 2005 của Chính phủ quy định về việc sửa đổi, bổ sung một số điều của Nghị định số 16/2001/NĐ-CP ngày 02 tháng 5 năm 2001 của Chính phủ về tổ chức và hoạt động của Công ty cho thuê tài chính;"
+        }
+      ],
+      "mentioned_numbers": [
+        "65/2005/NĐ-CP",
+        "16/2001/NĐ-CP"
+      ]
+    },
+    {
+      "source_id": "dataset:26170",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:57"
+          ],
+          "quote": "1.6. Từ chối đăng ký khi có một trong các căn cứ quy định tại khoản 1 Điều 11 Nghị định số 83/2010/NĐ-CP ngày 23 tháng 7 năm 2010 của Chính phủ về đăng ký giao dịch bảo đảm (sau đây gọi là Nghị định số 83/2010/NĐ-CP);"
+        }
+      ],
+      "mentioned_numbers": [
+        "83/2010/NĐ-CP",
+        "83/2010/NĐ-CP"
+      ]
+    },
+    {
+      "source_id": "dataset:26170",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:135"
+          ],
+          "quote": "3. Căn cứ vào phạm vi tài sản bảo đảm đã được xử lý, các bên có liên quan thực hiện đăng ký thay đổi nội dung giao dịch bảo đảm đã đăng ký (rút bớt tài sản bảo đảm) theo hướng dẫn tại Điều 15 của Thông tư này hoặc thực hiện việc xoá đăng ký giao dịch bảo đảm theo hướng dẫn tại Điều 17 của Thông tư này."
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:26170",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:196"
+          ],
+          "quote": "1.1. Thông tư số 06/2006/TT-BTP ngày 28/9/2006 của Bộ Tư pháp hướng dẫn một số vấn đề về thẩm quyền, trình tự và thủ tục đăng ký, cung cấp thông tin về giao dịch bảo đảm tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp;"
+        }
+      ],
+      "mentioned_numbers": [
+        "06/2006/TT-BTP"
+      ]
+    },
+    {
+      "source_id": "dataset:26170",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:197"
+          ],
+          "quote": "1.2. Thông tư số 03/2007/TT-BTP ngày 17/5/2007 của Bộ Tư pháp sửa đổi, bổ sung một số quy định của Thông tư số 06/2006/TT-BTP ngày 28/9/2006 của Bộ Tư pháp hướng dẫn một số vấn đề về thẩm quyền, trình tự và thủ tục đăng ký, cung cấp thông tin về giao dịch bảo đảm tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp;"
+        }
+      ],
+      "mentioned_numbers": [
+        "03/2007/TT-BTP",
+        "06/2006/TT-BTP"
+      ]
+    },
+    {
+      "source_id": "dataset:26170",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:198"
+          ],
+          "quote": "1.3. Thông tư số 04/2007/TT-BTP ngày 17/5/2007 của Bộ Tư pháp hướng dẫn về thẩm quyền, trình tự và thủ tục đăng ký, cung cấp thông tin về hợp đồng mua trả chậm, trả dần, hợp đồng thuê tài sản, hợp đồng cho thuê tài chính và hợp đồng chuyển giao quyền đòi nợ;"
+        }
+      ],
+      "mentioned_numbers": [
+        "04/2007/TT-BTP"
+      ]
+    },
+    {
+      "source_id": "dataset:26170",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:199"
+          ],
+          "quote": "1.4. Thông tư số 07/2007/TT-BTP ngày 09/10/2007 của Bộ Tư pháp hướng dẫn về thông báo việc kê biên tài sản thi hành án và cung cấp thông tin về tài sản kê biên tại các Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp."
+        }
+      ],
+      "mentioned_numbers": [
+        "07/2007/TT-BTP"
+      ]
+    },
+    {
+      "source_id": "dataset:26170",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:26170",
+          "source_refs": [
+            "block:212"
+          ],
+          "quote": "1. Trong trường hợp các giao dịch bảo đảm, hợp đồng, thông báo việc kê biên đã được đăng ký, thông báo trước ngày Nghị định số 83/2010/NĐ-CP có hiệu lực thi hành và đến ngày 09/9/2010 (ngày có hiệu lực thi hành của Nghị định số 83/2010/NĐ-CP) vẫn còn hiệu lực, thì tổ chức, cá nhân không phải thực hiện đăng ký, thông báo gia hạn, mà việc đăng ký, thông báo đương nhiên có hiệu lực cho đến khi tổ chức, cá nhân nộp đơn yêu cầu xóa đăng ký, văn bản yêu cầu xóa thông báo theo quy định tại Điều 6 Nghị định số 83/2010/NĐ-CP."
+        }
+      ],
+      "mentioned_numbers": [
+        "83/2010/NĐ-CP",
+        "83/2010/NĐ-CP",
+        "83/2010/NĐ-CP"
+      ]
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COMPOUND_ACTION",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:2"
+          ],
+          "quote": "Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02"
+        }
+      ],
+      "mentioned_numbers": [
+        "05/2011/TT-BTP"
+      ]
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:7"
+          ],
+          "quote": "Thông tư số 22/2010/TT-BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp"
+        }
+      ],
+      "mentioned_numbers": [
+        "22/2010/TT-BTP"
+      ]
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:11"
+          ],
+          "quote": "Căn cứ Bộ luật Dân sự ngày 14 tháng 6 năm 2005;"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:12"
+          ],
+          "quote": "Căn cứ Luật Giao dịch điện tử ngày 29 tháng 11 năm 2005;"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:13"
+          ],
+          "quote": "Căn cứ Luật Thi hành án dân sự ngày 14 tháng 11 năm 2008;"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:20"
+          ],
+          "quote": "Bộ trưởng Bộ Tư pháp ban hành Thông tư sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp và Thông tư số 22/2010/TT-BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án."
+        }
+      ],
+      "mentioned_numbers": [
+        "05/2011/TT-BTP",
+        "22/2010/TT-BTP"
+      ]
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COLLECTIVE_AMENDMENT_HEADING",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:21"
+          ],
+          "quote": "Điều 1. Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp"
+        }
+      ],
+      "mentioned_numbers": [
+        "05/2011/TT-BTP"
+      ]
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COMPOUND_ACTION",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:31"
+          ],
+          "quote": "2. Sửa đổi khoản 6 và bổ sung khoản 6a, 6b Điều 3 như sau:"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COMPOUND_ACTION",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:35"
+          ],
+          "quote": "3. Sửa đổi khoản 1 và bãi bỏ khoản 2 Điều 4 như sau:"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COMPOUND_ACTION",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:67"
+          ],
+          "quote": "9. Bãi bỏ điểm 1.2 và sửa đổi điểm 1.3 khoản 1, sửa đổi khoản 2, bãi bỏ khoản 3 Điều 12 như sau:"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COMPOUND_ACTION",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:120"
+          ],
+          "quote": "11. Sửa đổi điểm 2.1 và 2.3 khoản 2, sửa đổi khoản 4 Điều 13 như sau:"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COMPOUND_ACTION",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:129"
+          ],
+          "quote": "13. Bãi bỏ điểm 1.3 khoản 1 và sửa đổi khoản 4, bổ sung khoản 5 Điều 15 như sau:"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COMPOUND_ACTION",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:142"
+          ],
+          "quote": "15. Sửa đổi khoản 3, bổ sung khoản 4 và khoản 5 Điều 17 như sau:"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COMPOUND_ACTION",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:154"
+          ],
+          "quote": "17. Sửa đổi khoản 1, bãi bỏ điểm 3.1 và sửa đổi điểm 3.2 khoản 3 Điều 18 như sau:"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COLLECTIVE_AMENDMENT_HEADING",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:167"
+          ],
+          "quote": "Điều 2. Sửa đổi, bổ sung một số điều của Thông tư số 22/2010/TT- BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án"
+        }
+      ],
+      "mentioned_numbers": [
+        "22/2010/TT-BTP"
+      ]
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COMPOUND_ACTION",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:170"
+          ],
+          "quote": "2. Sửa đổi điểm e, bổ sung điểm e1 và điểm e2 khoản 2 Điều 2 như sau:"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COMPOUND_ACTION",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:186"
+          ],
+          "quote": "5. Bãi bỏ khoản 1, 2, 3 và sửa đổi khoản 4 Điều 6 như sau:"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "RELATION_OR_TARGET_UNRESOLVED",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:198"
+          ],
+          "quote": "2. Trung tâm Đăng ký từ chối tiếp nhận văn bản thông báo về vệc thế chấp, xóa thế chấp phương tiện giao thông trên Hệ thống đăng ký trực tuyến trong trường hợp Văn bản yêu cầu thông báo thế chấp phương tiện giao thông không kê khai đầy đủ thông tin về phương tiện giao thông theo Mẫu ban hành kèm theo Thông tư liên tịch số 15/2013/TTLT-BTP-BGTVT-BTNMT-BCA ngày 05 tháng 11 năm 2013 của Bộ Tư pháp, Bộ Giao thông vận tải, Bộ Tài nguyên và Môi trường, Bộ Công an hướng dẫn việc trao đổi, cung cấp thông tin về tài sản bảo đảm giữa cơ quan đăng ký giao dịch bảo đảm với tổ chức hành nghề công chứng, cơ quan thi hành án dân sự và cơ quan đăng ký quyền sở hữu, quyền sử dụng, quyền lưu hành tài sản (sau đây gọi là Thông tư liên tịch số 15/2013/TTLT-BTP-BGTVT-BTNMT-BCA)”."
+        }
+      ],
+      "mentioned_numbers": [
+        "15/2013/TTLT-BTP-BGTVT-BTNMT-BCA",
+        "15/2013/TTLT-BTP-BGTVT-BTNMT-BCA"
+      ]
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COMPOUND_ACTION",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:199"
+          ],
+          "quote": "8. Bãi bỏ điểm b, c khoản 1, sửa đổi điểm d khoản 1, sửa đổi khoản 2 Điều 9 như sau:"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COMPOUND_ACTION",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:203"
+          ],
+          "quote": "9. Sửa đổi điểm a và bãi bỏ điểm b khoản 2 Điều 12 như sau:"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COMPOUND_ACTION",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:205"
+          ],
+          "quote": "10. Sửa đổi khoản 1 và khoản 2, bổ sung khoản 3, 4, 5 và 6 Điều 15 như sau:"
+        }
+      ],
+      "mentioned_numbers": []
+    },
+    {
+      "source_id": "dataset:56666",
+      "reason": "COMPOUND_ACTION",
+      "evidence": [
+        {
+          "document_id": "dataset:56666",
+          "source_refs": [
+            "block:218"
+          ],
+          "quote": "12. Sửa đổi khoản 2, bổ sung khoản 3, 4 và 5 Điều 18 như sau:"
+        }
+      ],
+      "mentioned_numbers": []
+    }
+  ],
+  "index_scope": "SELECTED_DOCX_BLOCKS_ONLY",
+  "legal_effect_verified": false,
+  "lightrag_source_map": [
+    {
+      "file_source": "HCI_deca4108d8f62a7673127ec464841b92abb4e63fa3cc8cb4ac878ba18105a96d.txt",
+      "document_id": "dataset:26170",
+      "source_refs": [
+        "block:11"
+      ],
+      "text": "Căn cứ Nghị định số 83/2010/NĐ-CP ngày 23 tháng 7 năm 2010 của Chính phủ về đăng ký giao dịch bảo đảm;"
+    },
+    {
+      "file_source": "HCI_87b9fc95df2ae1962b4836829f78bf4fcb3d46216fc4dc85c2d9d9b2ed67b9a1.txt",
+      "document_id": "dataset:56666",
+      "source_refs": [
+        "block:21",
+        "block:22"
+      ],
+      "text": "Điều 1. Sửa đổi, bổ sung một số điều của Thông tư số 05/2011/TT-BTP ngày 16 tháng 02 năm 2011 của Bộ Tư pháp hướng dẫn một số vấn đề về đăng ký, cung cấp thông tin về giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án theo phương thức trực tiếp, bưu điện, fax, thư điện tử tại Trung tâm Đăng ký giao dịch, tài sản của Cục Đăng ký quốc gia giao dịch bảo đảm thuộc Bộ Tư pháp\n1. Sửa đổi khoản 2 Điều 2 như sau:"
+    },
+    {
+      "file_source": "HCI_2ef288902df8b96211b7e541d81fe5051cb973491a723c94f0d704c520ba29a3.txt",
+      "document_id": "dataset:56666",
+      "source_refs": [
+        "block:167"
+      ],
+      "text": "Điều 2. Sửa đổi, bổ sung một số điều của Thông tư số 22/2010/TT- BTP ngày 06 tháng 12 năm 2010 của Bộ Tư pháp hướng dẫn về đăng ký, cung cấp thông tin trực tuyến giao dịch bảo đảm, hợp đồng, thông báo việc kê biên tài sản thi hành án"
+    }
+  ]
+}

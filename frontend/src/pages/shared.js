@@ -213,16 +213,22 @@ if (config.mode === 'SHARED_CONTEXT') {
   analysisPanel.after(graphPanel);
 
   if (scope) {
+    const semanticLabels = {
+      LLM_LIVE: 'Đã cấu hình LLM thật',
+      LLM_MOCK: 'LLM mô phỏng (mock)',
+      LLM_CONFIG_MISSING: 'Thiếu cấu hình LLM',
+      LOCAL_BASELINE: 'Phân tích bằng quy tắc cục bộ',
+    };
     scope.replaceChildren(
-      make('strong', 'LightRAG do máy chủ quản lý'),
+      make('strong', semanticLabels[config.semantic_mode] ?? semanticLabels.LOCAL_BASELINE),
       make('span',
-        'Không nhập API key trên trình duyệt. Có thể nộp S trước để tìm V1. ' +
-        'Chuyển chế độ không làm mất báo cáo đang xem. Semantic/Scorer hiện là baseline quy tắc cục bộ.')
+        'Nộp S, chọn V1 cho từng đích rồi xem báo cáo và bằng chứng. ' +
+        'Báo cáo được giữ khi chuyển chế độ. LightRAG và LLM do máy chủ quản lý.')
     );
   }
 
   // Mount graph then move its section into graph panel
-  graphHandle = mountDocumentGraph(make, request);
+  graphHandle = mountDocumentGraph(make, request, {retrievalEnabled: config.graph_retrieval_enabled});
   const graphSection = document.querySelector('section.document-graph');
   if (graphSection) graphPanel.append(graphSection);
 
@@ -274,7 +280,9 @@ if (config.mode === 'SHARED_CONTEXT') {
 
   function render(data) {
     status.textContent = indexed
-      ? 'Chỉ mục DOCX do quản trị cấu hình'
+      ? (data.index_scope === 'SELECTED_DOCX_BLOCKS_ONLY'
+        ? `Chỉ mục mẫu: ${data.indexed_blocks} đoạn từ ${data.source_documents} văn bản · chưa index toàn văn`
+        : 'Chỉ mục DOCX do quản trị cấu hình')
       : `Kho: ${data.state} · nguồn: ${data.source_kind} · toàn văn: chưa nạp`;
     error.textContent = operationError || (data.issues || []).join(' · ');
     if (data.state === 'FAILED' && !operationError) {
