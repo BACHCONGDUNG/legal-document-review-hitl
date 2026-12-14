@@ -43,6 +43,65 @@ def dot_number(value):
     return f'{value:,}'.replace(',', '.')
 
 
+def check_semantic_statuses(page, base):
+    """Verify semantic_data_status labels sync between overview popover and graph status."""
+    cases = [
+        (
+            {
+                'nodes': [
+                    {'id': 'd1', 'number': '01/2024/QH15', 'full_text_status': 'AVAILABLE'},
+                    {'id': 'd2', 'number': '02/2024/QH15', 'full_text_status': 'AVAILABLE'},
+                ],
+                'edges': [[0, 1, 'SEMANTIC']],
+                'semantic_data_status': 'PILOT',
+            },
+            '1 — dữ liệu pilot',
+            True,
+        ),
+        (
+            {
+                'nodes': [{'id': 'd1', 'number': '01/2024/QH15', 'full_text_status': 'AVAILABLE'}],
+                'edges': [],
+                'semantic_data_status': 'REVIEW_REQUIRED',
+                'semantic_review': ['Cần rà soát đối chiếu điều khoản'],
+            },
+            '0 — cần rà soát',
+            False,
+        ),
+        (
+            {
+                'nodes': [{'id': 'd1', 'number': '01/2024/QH15', 'full_text_status': 'AVAILABLE'}],
+                'edges': [],
+                'semantic_data_status': 'LOADED',
+            },
+            '0 — đã nạp',
+            False,
+        ),
+    ]
+
+    def make_handler(body):
+        def handler(route):
+            route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+        return handler
+
+    for payload, expected_label, allow_unloaded_text in cases:
+        handler = make_handler(payload)
+        page.route('**/api/demo/document-graph/overview', handler)
+        try:
+            page.goto(base)
+            page.get_by_role('tab', name='Sơ đồ quan hệ văn bản', exact=True).click()
+            graph_region = page.get_by_role('region', name=re.compile(r'^(Sơ đồ|Đồ thị) quan hệ văn bản pháp luật$'))
+            graph_region.locator('.graph-info-trigger').hover()
+            popover = graph_region.locator('#graph-overview-info-popover')
+            expect(popover).to_be_visible()
+            expect(popover).to_contain_text(expected_label)
+            if not allow_unloaded_text:
+                expect(popover).not_to_contain_text('Chưa nạp')
+            expect(graph_region).to_contain_text(expected_label)
+        finally:
+            page.unroute('**/api/demo/document-graph/overview', handler)
+
+
 def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     path = page.get_by_role('region', name=re.compile(r'^(Sơ đồ|Đồ thị) quan hệ văn bản pháp luật$'))
     canvas = path.locator('.graph-overview-canvas')
@@ -62,8 +121,11 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     amendments = sum(edge['relation'] == 'AMENDS' for edge in graph['edges'])
     edges += int(verify_semantic)
     assert nodes and edges and amendments
-    all_edges = f'Đang hiện {dot_number(nodes)} nút · {dot_number(edges)} cạnh'
-    expect(path.get_by_text(all_edges, exact=True)).to_be_visible(timeout=REQUEST_TIMEOUT_MS)
+    all_edges_pattern = re.compile(
+        rf'^Đang hiện {re.escape(dot_number(nodes))} nút.*{re.escape(dot_number(edges))} / {re.escape(dot_number(edges))} cạnh'
+    )
+    expect(path.get_by_text(all_edges_pattern)).to_be_visible(timeout=REQUEST_TIMEOUT_MS)
+
     # Verify an actual painted Canvas, independently of the status text.
     page.wait_for_function("""
         () => {
@@ -74,24 +136,44 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
         }
     """)
     painted_ms = round((monotonic() - begin) * 1000)
-    path.get_by_role('button', name='Chỉ hiện nút', exact=True).click()
-    path.get_by_role('checkbox', name='Quan hệ trực tiếp', exact=True).check()
+
+    # Kiểm tra ô thông tin tổng quan (hover) và bộ lọc 3 chế độ cạnh
+    info_trigger = path.locator('.graph-info-trigger')
+    info_trigger.hover()
+    info_popover = path.locator('#graph-overview-info-popover')
+    expect(info_popover).to_be_visible()
+    expect(info_popover).to_contain_text('Tổng số văn bản / nút')
+
+    doc_filter = path.get_by_role('radio', name='Quan hệ văn bản', exact=True)
+    sem_filter = path.get_by_role('radio', name='Quan hệ ngữ nghĩa', exact=True)
+    both_filter = path.get_by_role('radio', name='Cả hai', exact=True)
+    expect(both_filter).to_have_attribute('aria-checked', 'true')
+
+    doc_filter.click()
+    expect(doc_filter).to_have_attribute('aria-checked', 'true')
     direct_edges = edges - int(verify_semantic)
-    filtered = (f'Đang hiện {dot_number(nodes)} nút · {dot_number(direct_edges)} / {dot_number(edges)} cạnh đang hiện'
-                if verify_semantic else all_edges)
-    expect(path.get_by_text(filtered, exact=True)).to_be_visible()
-    path.get_by_role('button', name='Hiện tất cả cạnh', exact=True).click()
-    expect(path.get_by_text(all_edges, exact=True)).to_be_visible()
+    filtered_pattern = re.compile(
+        rf'^Đang hiện {re.escape(dot_number(nodes))} nút.*{re.escape(dot_number(direct_edges))} / {re.escape(dot_number(edges))} cạnh'
+    )
+    expect(path.get_by_text(filtered_pattern)).to_be_visible()
+
+    sem_filter.click()
+    expect(sem_filter).to_have_attribute('aria-checked', 'true')
+    both_filter.click()
+    expect(both_filter).to_have_attribute('aria-checked', 'true')
+    expect(path.get_by_text(all_edges_pattern)).to_be_visible()
+
     path.get_by_role('button', name='Phóng to', exact=True).click()
     expect(path.get_by_text('140%', exact=True)).to_be_visible()
     expect(canvas).to_be_visible()
     path.get_by_role('button', name='Vừa khung', exact=True).click()
     expect(path.get_by_text('100%', exact=True)).to_be_visible()
+
     path.get_by_label('Tìm theo số hiệu hoặc tên văn bản').fill('08/2014/TT-BTP')
     path.get_by_role('button', name='Tìm văn bản', exact=True).click()
     path.locator('.graph-results').get_by_role(
         'button', name=re.compile(r'^08\/2014\/TT-BTP ·')).click()
-    path.get_by_role('button', name='Xem bằng chứng quanh nút').click()
+    path.get_by_role('button', name='Mở thông tin văn bản').click()
     path.get_by_role('button', name='Quan hệ trực tiếp · 05/2011/TT-BTP', exact=True).press('Enter')
     expect(path.locator('.graph-evidence')).to_contain_text('Sửa đổi')
     expect(path.locator('.graph-evidence')).to_contain_text('dataset:56666 · block:22')
@@ -102,19 +184,20 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
         path.get_by_label('Tìm theo số hiệu hoặc tên văn bản').fill('99/2022/NĐ-CP')
         path.get_by_role('button', name='Tìm văn bản', exact=True).click()
         path.locator('.graph-results').get_by_role('button', name=re.compile(r'^99\/2022\/NĐ-CP ·')).click()
-        path.get_by_role('button', name='Xem bằng chứng quanh nút').click()
-        semantic_filter = path.get_by_role('checkbox', name='Quan hệ ngữ nghĩa', exact=True)
+        path.get_by_role('button', name='Mở thông tin văn bản').click()
+
         semantic_edge = path.locator('.graph-edge').filter(has_text='Quan hệ ngữ nghĩa')
         expect(semantic_edge).to_have_count(1)
-        semantic_filter.uncheck()
+
+        doc_filter.click()
         expect(semantic_edge).to_have_count(0)
         expect(path.locator('.graph-edge').first).to_be_visible()
-        semantic_filter.check()
-        direct_filter = path.get_by_role('checkbox', name='Quan hệ trực tiếp', exact=True)
-        direct_filter.uncheck()
+
+        sem_filter.click()
         expect(path.locator('.graph-edge')).to_have_count(1)
         expect(semantic_edge).to_be_visible()
-        direct_filter.check()
+
+        both_filter.click()
         expect(path.locator('.graph-edge').nth(1)).to_be_visible()
         path.locator('.graph-network').screenshot(path=evidence_dir / 'rg04-do-thi.png')
         semantic_edge.click()
@@ -209,6 +292,47 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible()
     expect(page.locator('#report-items')).not_to_be_empty()
     expect(page.locator('#target-lookup')).to_be_visible()
+
+    # Kiểm tra giữ đồng thời zoom, bộ lọc và nút đang chọn khi đổi tab bằng bàn phím
+    graph_tab.click()
+    expect(graph_tab).to_have_attribute('aria-selected', 'true')
+    path.get_by_role('button', name='Toàn bộ đồ thị').click()
+    expect(canvas).to_be_visible()
+
+    path.get_by_label('Tìm theo số hiệu hoặc tên văn bản').fill('08/2014/TT-BTP')
+    path.get_by_role('button', name='Tìm văn bản', exact=True).click()
+    path.locator('.graph-results').get_by_role(
+        'button', name=re.compile('^08\\/2014\\/TT-BTP \u00b7')).click()
+    expect(path.get_by_role('button', name='Mở thông tin văn bản')).to_be_visible()
+    expect(path.locator('.graph-overview')).to_contain_text('08/2014/TT-BTP')
+
+    zoom_badge = path.locator('.graph-overview').get_by_text(re.compile(r'^\d+%$'))
+    zoom_before = zoom_badge.inner_text()
+    path.get_by_role('button', name='Phóng to', exact=True).click()
+    expect(zoom_badge).not_to_have_text(zoom_before)
+    zoom_level = zoom_badge.inner_text()
+
+    doc_filter.click()
+    expect(doc_filter).to_have_attribute('aria-checked', 'true')
+    expect(path.get_by_text(filtered_pattern)).to_be_visible()
+
+    graph_tab.focus()
+    page.keyboard.press('ArrowLeft')
+    expect(analysis_tab).to_have_attribute('aria-selected', 'true')
+    expect(analysis_tab).to_be_focused()
+    expect(path).to_be_hidden()
+
+    page.keyboard.press('ArrowRight')
+    expect(graph_tab).to_have_attribute('aria-selected', 'true')
+    expect(graph_tab).to_be_focused()
+    expect(path).to_be_visible()
+    expect(path.locator('.graph-overview').get_by_text(zoom_level, exact=True)).to_be_visible()
+    expect(doc_filter).to_have_attribute('aria-checked', 'true')
+    expect(path.get_by_text(filtered_pattern)).to_be_visible()
+    expect(path.get_by_role('button', name='Mở thông tin văn bản')).to_be_visible()
+    expect(path.locator('.graph-overview')).to_contain_text('08/2014/TT-BTP')
+
+    check_semantic_statuses(page, base)
 
     return dict(nodes=nodes, edges=edges, first_paint_ms=painted_ms,
                 sample_s='case_02', verified_source='dataset:56666 · block:22',

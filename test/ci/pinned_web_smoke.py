@@ -73,7 +73,7 @@ def main():
        graph.get_by_label('Tìm theo số hiệu hoặc tên văn bản').fill('99/2022/NĐ-CP')
        graph.get_by_role('button',name='Tìm văn bản',exact=True).click()
        graph.locator('.graph-results').get_by_role('button').filter(has_text='99/2022/NĐ-CP').first.click()
-       graph.get_by_role('button',name='Xem bằng chứng quanh nút').click()
+       graph.get_by_role('button',name='Mở thông tin văn bản').click()
        panel=graph.locator('.graph-corpus-retrieval')
        panel.get_by_role('button',name='Truy xuất ngữ cảnh của văn bản',exact=True).click()
        panel.get_by_role('button',name='Mở bằng chứng 99/2022/NĐ-CP',exact=True).click()

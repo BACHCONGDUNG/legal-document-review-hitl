@@ -108,3 +108,68 @@ body:has(.document-graph.graph-expanded) {overflow:hidden}
 #mode-panel-graph .document-graph {
   margin-top: 0;
 }
+
+/* ===== Graph info box (hover / focus / touch) ===== */
+.graph-info-box {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f7faf9;
+  cursor: help;
+  outline: none;
+}
+.graph-info-box:focus-visible,
+.graph-info-box.open {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px #54a39733;
+}
+.graph-info-detail {
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--line);
+}
+.graph-info-stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
+.graph-info-stats dt { color: var(--muted); }
+.graph-info-stats dd { margin: 0; font-weight: 600; }
+.graph-info-detail .warning { color: #856215; margin-top: 0.5rem; }
+
+/* ===== 3-option radio filter ===== */
+.graph-edge-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.65rem 0.9rem;
+  margin: 0.5rem 0;
+}
+.graph-edge-filters legend {
+  font-size: 0.8rem;
+  font-weight: 650;
+  padding: 0 0.35rem;
+}
+.graph-filter-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.graph-filter-option input {
+  margin: 0;
+  accent-color: var(--relation-color, var(--green));
+}
+.graph-filter-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--relation-color, #888);
+  flex-shrink: 0;
+}
