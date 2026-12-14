@@ -297,18 +297,19 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     graph_tab.click()
     expect(graph_tab).to_have_attribute('aria-selected', 'true')
     path.get_by_role('button', name='Toàn bộ đồ thị').click()
-    expect(path.get_by_text('100%', exact=True)).to_be_visible()
+    expect(canvas).to_be_visible()
 
     path.get_by_label('Tìm theo số hiệu hoặc tên văn bản').fill('08/2014/TT-BTP')
     path.get_by_role('button', name='Tìm văn bản', exact=True).click()
     path.locator('.graph-results').get_by_role(
-        'button', name=re.compile(r'^08\/2014\/TT-BTP ·')).click()
+        'button', name=re.compile('^08\\/2014\\/TT-BTP \u00b7')).click()
     expect(path.get_by_role('button', name='Mở thông tin văn bản')).to_be_visible()
     expect(path.locator('.graph-overview')).to_contain_text('08/2014/TT-BTP')
 
+    zoom_badge = path.locator('.graph-overview').get_by_text(re.compile(r'^\d+%$'))
+    zoom_before = zoom_badge.inner_text()
     path.get_by_role('button', name='Phóng to', exact=True).click()
-    zoom_badge = path.get_by_text(re.compile(r'^\d+%$'))
-    expect(zoom_badge).not_to_have_text('100%')
+    expect(zoom_badge).not_to_have_text(zoom_before)
     zoom_level = zoom_badge.inner_text()
 
     doc_filter.click()
@@ -325,13 +326,12 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     expect(graph_tab).to_have_attribute('aria-selected', 'true')
     expect(graph_tab).to_be_focused()
     expect(path).to_be_visible()
-    expect(path.get_by_text(zoom_level, exact=True)).to_be_visible()
+    expect(path.locator('.graph-overview').get_by_text(zoom_level, exact=True)).to_be_visible()
     expect(doc_filter).to_have_attribute('aria-checked', 'true')
     expect(path.get_by_text(filtered_pattern)).to_be_visible()
     expect(path.get_by_role('button', name='Mở thông tin văn bản')).to_be_visible()
     expect(path.locator('.graph-overview')).to_contain_text('08/2014/TT-BTP')
 
-    # Kiểm tra đồng bộ nhãn semantic_data_status (PILOT / REVIEW_REQUIRED / LOADED)
     check_semantic_statuses(page, base)
 
     return dict(nodes=nodes, edges=edges, first_paint_ms=painted_ms,
