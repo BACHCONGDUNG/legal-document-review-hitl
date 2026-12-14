@@ -81,8 +81,8 @@ function showRetrievalSources(container, graph) {
 // ---------------------------------------------------------------------------
 const MODE_ANALYSIS = 'analysis';
 const MODE_GRAPH = 'graph';
-let currentMode = MODE_ANALYSIS;
-let graphHandle = null; // from mountDocumentGraph
+let currentMode = null;
+let graphHandle = null;
 
 function createModeBar() {
   const bar = make('div', undefined, 'mode-bar');
@@ -112,7 +112,6 @@ function createModeBar() {
     currentMode = mode;
     const isAnalysis = mode === MODE_ANALYSIS;
 
-    // Update tabs
     btnAnalysis.setAttribute('aria-selected', String(isAnalysis));
     btnAnalysis.classList.toggle('active', isAnalysis);
     btnAnalysis.tabIndex = isAnalysis ? 0 : -1;
@@ -121,7 +120,6 @@ function createModeBar() {
     btnGraph.classList.toggle('active', !isAnalysis);
     btnGraph.tabIndex = isAnalysis ? -1 : 0;
 
-    // Update panels
     const analysisPanel = document.getElementById('mode-panel-analysis');
     const graphPanel = document.getElementById('mode-panel-graph');
     if (analysisPanel) {
@@ -137,7 +135,6 @@ function createModeBar() {
       ? 'hci · Phân tích văn bản sửa đổi'
       : 'hci · Sơ đồ quan hệ văn bản';
 
-    // When showing graph again → force canvas resize/redraw + restore view state
     if (!isAnalysis && graphHandle?.onPanelVisible) {
       graphHandle.onPanelVisible();
     }
@@ -150,7 +147,6 @@ function createModeBar() {
   btnAnalysis.addEventListener('click', () => setActive(MODE_ANALYSIS));
   btnGraph.addEventListener('click', () => setActive(MODE_GRAPH));
 
-  // Keyboard: Left/Right or Home/End within tablist
   bar.addEventListener('keydown', (e) => {
     const tabs = [btnAnalysis, btnGraph];
     const idx = tabs.findIndex(t => t.getAttribute('aria-selected') === 'true');
@@ -162,8 +158,7 @@ function createModeBar() {
     else return;
 
     e.preventDefault();
-    const mode = next === 0 ? MODE_ANALYSIS : MODE_GRAPH;
-    setActive(mode, {focusTab: true});
+    setActive(next === 0 ? MODE_ANALYSIS : MODE_GRAPH, {focusTab: true});
   });
 
   window.__hciSetMode = setActive;
@@ -227,7 +222,6 @@ if (config.mode === 'SHARED_CONTEXT') {
     );
   }
 
-  // Mount graph then move its section into graph panel
   graphHandle = mountDocumentGraph(make, request, {retrievalEnabled: config.graph_retrieval_enabled});
   const graphSection = document.querySelector('section.document-graph');
   if (graphSection) graphPanel.append(graphSection);
@@ -406,7 +400,8 @@ if (config.mode === 'SHARED_CONTEXT') {
       }
     }
   });
-
-  await load();
+  
   setActive(MODE_ANALYSIS);
+  await load();
+
 }
