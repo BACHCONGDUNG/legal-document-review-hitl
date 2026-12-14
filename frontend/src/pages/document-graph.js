@@ -6,7 +6,7 @@ const labels = Object.fromEntries(Object.entries(relationStyles).map(([key, valu
 const statuses = {AVAILABLE:'Có toàn văn DOCX', MISSING_FULL_TEXT:'Chưa có toàn văn', READ_ERROR:'Không đọc được DOCX'};
 const endpoint = '/api/demo/document-graph';
 
-export function mountDocumentGraph(make, request) {
+export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {}) {
   const panel = make('section', undefined, 'workspace document-graph');
   const heading = make('h2', 'Sơ đồ quan hệ văn bản pháp luật');
   heading.id = 'document-graph-title';
@@ -220,6 +220,79 @@ export function mountDocumentGraph(make, request) {
     return viewport;
   }
 
+  function retrievalControls(data, parent) {
+    const {node} = data;
+    const box = make('section', undefined, 'graph-corpus-retrieval');
+    box.append(make('h4', 'Ng\u1eef c\u1ea3nh t\u1eeb ch\u1ec9 m\u1ee5c LightRAG'));
+    if (!data.retrieval_coverage?.indexed) {
+      box.append(make('p', 'V\u0103n b\u1ea3n n\u00e0y ch\u01b0a c\u00f3 \u0111o\u1ea1n trong ch\u1ec9 m\u1ee5c m\u1eabu; kh\u00f4ng \u0111\u1ed3ng ngh\u0129a thi\u1ebfu to\u00e0n v\u0103n.'));
+      parent.append(box);
+      return;
+    }
+    box.append(make('p', 'Ch\u1ec9 truy xu\u1ea5t c\u00e1c \u0111o\u1ea1n \u0111\u00e3 index; k\u1ebft qu\u1ea3 li\u00ean quan ch\u01b0a ph\u1ea3i k\u1ebft lu\u1eadn t\u00e1c \u0111\u1ed9ng ph\u00e1p l\u00fd.'));
+    const query = make('textarea');
+    query.rows = 3;
+    query.maxLength = 1000;
+    query.setAttribute('aria-label', 'C\u00e2u h\u1ecfi ng\u1eef c\u1ea3nh cho ' + title(node));
+    query.value = [title(node), node.title].filter(Boolean).join(' ').slice(0, 420);
+    const output = make('div');
+    output.setAttribute('aria-live', 'polite');
+    const action = button('Truy xu\u1ea5t ng\u1eef c\u1ea3nh c\u1ee7a v\u0103n b\u1ea3n', async () => {
+      const selected = node.id;
+      action.disabled = true;
+      output.replaceChildren(make('p', '\u0110ang truy xu\u1ea5t v\u00e0 ki\u1ec3m tra ngu\u1ed3n\u2026'));
+      try {
+        const result = await request(endpoint + '/retrieve', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({node_id: selected, query: query.value}),
+        });
+        if (selectionId !== selected) return;
+        output.replaceChildren(
+          make('p', '\u0110\u00e3 ki\u1ec3m tra ID/hash/nguy\u00ean v\u0103n ngu\u1ed3n \u00b7 snapshot ' + result.corpus_snapshot_id),
+          make('p', 'C\u00e1c \u0111o\u1ea1n l\u00e0 \u1ee9ng vi\u00ean ng\u1eef c\u1ea3nh; ch\u01b0a x\u00e1c nh\u1eadn tr\u1ea3 l\u1eddi \u0111\u00fang c\u00e2u h\u1ecfi ho\u1eb7c ch\u1ee9ng minh t\u00e1c \u0111\u1ed9ng ph\u00e1p l\u00fd.', 'meta')
+        );
+        output.append(make('p', 'C\u00e1c \u0111o\u1ea1n d\u01b0\u1edbi \u0111\u00e2y l\u00e0 \u1ee9ng vi\u00ean ng\u1eef c\u1ea3nh, kh\u00f4ng x\u00e1c nh\u1eadn v\u0103n b\u1ea3n b\u1ecb \u1ea3nh h\u01b0\u1edfng.'));
+        for (const ref of result.evidence) {
+          const card = make('article', undefined, 'result-card');
+          card.append(
+            make('h5', (ref.selected_document ? 'V\u0103n b\u1ea3n \u0111ang ch\u1ecdn \u00b7 ' : 'Ngu\u1ed3n li\u00ean quan \u00b7 ') + (ref.number || ref.document_id)),
+            make('p', ref.document_id + ' \u00b7 ' + ref.source_refs.join(', '), 'meta')
+          );
+          const detail = make('div');
+          card.append(button('M\u1edf b\u1eb1ng ch\u1ee9ng ' + (ref.number || ref.document_id), async () => {
+            try {
+              const checked = await request('/api/demo/corpus/evidence/' + encodeURIComponent(ref.evidence_id));
+              if (selectionId !== selected) return;
+              detail.replaceChildren(
+                make('p', 'SHA-256 ' + checked.version, 'meta'),
+                make('p', checked.relative_path, 'meta'),
+                make('blockquote', checked.quote)
+              );
+            } catch (e) {
+              detail.replaceChildren(make('p', e.message, 'message error'));
+            }
+          }), detail);
+          output.append(card);
+        }
+        output.append(button('T\u1ea3i k\u1ebft qu\u1ea3 truy xu\u1ea5t (JSON)', () => {
+          const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type: 'application/json'}));
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'corpus-retrieval.json';
+          a.click();
+          URL.revokeObjectURL(url);
+        }));
+      } catch (e) {
+        if (selectionId === selected) output.replaceChildren(make('p', e.message, 'message error'));
+      } finally {
+        action.disabled = false;
+      }
+    });
+    box.append(query, action, output);
+    parent.append(box);
+  }
+
   function renderNeighborhood(data) {
     neighborhood.replaceChildren();
     const {node} = data;
@@ -233,6 +306,7 @@ export function mountDocumentGraph(make, request) {
     current.append(make('p', status(node) + ' · ' + number.format(data.total) + ' cạnh đi/đến', 'meta'));
     current.append(make('p', [node.id, node.source?.path].filter(Boolean).join(' · '), 'meta'));
     neighborhood.append(current);
+    if (retrievalEnabled) retrievalControls(data, neighborhood);
     if (!data.total) {
       neighborhood.append(drawNetwork(node, [], new Map()), make('p', 'Văn bản này chưa có cạnh theo bộ lọc đang chọn.'));
       return;
