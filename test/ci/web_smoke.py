@@ -79,10 +79,13 @@ def check_semantic_statuses(page, base):
         ),
     ]
 
-    for payload, expected_label, allow_unloaded_text in cases:
-        def handler(route, body=payload):
+    def make_handler(body):
+        def handler(route):
             route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+        return handler
 
+    for payload, expected_label, allow_unloaded_text in cases:
+        handler = make_handler(payload)
         page.route('**/api/demo/document-graph/overview', handler)
         try:
             page.goto(base)
