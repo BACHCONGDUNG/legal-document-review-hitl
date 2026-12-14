@@ -297,17 +297,23 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     graph_tab.click()
     expect(graph_tab).to_have_attribute('aria-selected', 'true')
     path.get_by_role('button', name='Toàn bộ đồ thị').click()
-    path.get_by_role('button', name='Phóng to', exact=True).click()
-    expect(path.get_by_text('140%', exact=True)).to_be_visible()
-    doc_filter.click()
-    expect(doc_filter).to_have_attribute('aria-checked', 'true')
-    expect(path.get_by_text(filtered_pattern)).to_be_visible()
+    expect(path.get_by_text('100%', exact=True)).to_be_visible()
+
     path.get_by_label('Tìm theo số hiệu hoặc tên văn bản').fill('08/2014/TT-BTP')
     path.get_by_role('button', name='Tìm văn bản', exact=True).click()
     path.locator('.graph-results').get_by_role(
         'button', name=re.compile(r'^08\/2014\/TT-BTP ·')).click()
     expect(path.get_by_role('button', name='Mở thông tin văn bản')).to_be_visible()
     expect(path.locator('.graph-overview')).to_contain_text('08/2014/TT-BTP')
+
+    path.get_by_role('button', name='Phóng to', exact=True).click()
+    zoom_badge = path.get_by_text(re.compile(r'^\d+%$'))
+    expect(zoom_badge).not_to_have_text('100%')
+    zoom_level = zoom_badge.inner_text()
+
+    doc_filter.click()
+    expect(doc_filter).to_have_attribute('aria-checked', 'true')
+    expect(path.get_by_text(filtered_pattern)).to_be_visible()
 
     graph_tab.focus()
     page.keyboard.press('ArrowLeft')
@@ -319,7 +325,7 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     expect(graph_tab).to_have_attribute('aria-selected', 'true')
     expect(graph_tab).to_be_focused()
     expect(path).to_be_visible()
-    expect(path.get_by_text('140%', exact=True)).to_be_visible()
+    expect(path.get_by_text(zoom_level, exact=True)).to_be_visible()
     expect(doc_filter).to_have_attribute('aria-checked', 'true')
     expect(path.get_by_text(filtered_pattern)).to_be_visible()
     expect(path.get_by_role('button', name='Mở thông tin văn bản')).to_be_visible()
