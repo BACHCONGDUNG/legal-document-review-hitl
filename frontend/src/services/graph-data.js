@@ -230,6 +230,8 @@ export function resolveSemanticStatusMeta(rawStatusInput, semanticRelationCount,
   let status;
   if (['PILOT', 'PILOT_DATA', 'SAMPLE'].includes(normalized)) {
     status = 'PILOT';
+  } else if (normalized === 'CORPUS_RULES') {
+    status = 'CORPUS_RULES';
   } else if (['REVIEW_REQUIRED', 'NEEDS_REVIEW', 'PENDING_REVIEW'].includes(normalized)) {
     status = 'REVIEW_REQUIRED';
   } else if (['LOADED', 'AVAILABLE', 'READY', 'INDEXED'].includes(normalized)) {
@@ -251,6 +253,13 @@ export function resolveSemanticStatusMeta(rawStatusInput, semanticRelationCount,
         semanticLoaded: true,
         semanticStatusTag: 'dữ liệu pilot',
         semanticSummaryText: `${formattedCount} — dữ liệu pilot`,
+      };
+    case 'CORPUS_RULES':
+      return {
+        semanticDataStatus: 'CORPUS_RULES',
+        semanticLoaded: true,
+        semanticStatusTag: 'quy tắc trên kho',
+        semanticSummaryText: `${formattedCount} — quy tắc trên kho`,
       };
     case 'REVIEW_REQUIRED':
       return {

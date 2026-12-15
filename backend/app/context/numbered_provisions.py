@@ -3,7 +3,7 @@
 Labels locate text; their presence, order and count are not legal requirements.
 """
 import re
-from .civil_semantic_graph import extract_block, classify_provision
+from .civil_semantic_graph import extract_block, classify_provision, provision_fragments
 
 NUMBER = re.compile(r"^\s*(\d+(?:\.\d+)*)(?:[.)/]|\s*[-–])\s+\S")
 LETTER = re.compile(r"^\s*([a-zđăâêôơư])[.)\-]\s+\S", re.I)
@@ -88,7 +88,12 @@ def numbered_segments(tree):
 
 def extract_numbered_attributes(tree, document_id):
     for segment in numbered_segments(tree):
-        values = extract_block(segment["quote"], segment["start"])
-        labels = classify_provision(segment["quote"], segment["start"])
-        if any(v["status"] == "FOUND" for v in values.values()):
-            yield dict(id=f"{document_id}:{segment['source_ref']}:{segment['start']}:{segment['end']}",document_id=document_id,article=None,clause=None,point=None,extraction_scope="SOURCE_BODY",structure_rule="LEGACY_SOURCE_BODY_V2",**segment,values=values,semantic_labels=labels)
+        for quote, start, end in provision_fragments(segment["quote"], segment["start"]):
+            values = extract_block(quote, start)
+            labels = classify_provision(quote, start)
+            if labels or any(value["status"] == "FOUND" for value in values.values()):
+                span = {**segment, "quote": quote, "start": start, "end": end}
+                yield dict(id=f"{document_id}:{segment['source_ref']}:{start}:{end}",
+                           document_id=document_id, article=None, clause=None, point=None,
+                           extraction_scope="SOURCE_BODY", structure_rule="LEGACY_SOURCE_BODY_V2",
+                           **span, values=values, semantic_labels=labels)
