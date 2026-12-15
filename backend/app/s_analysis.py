@@ -102,7 +102,7 @@ class Analysis:
             warnings = {}
             target['instruction_results'] = {}
             if completed:
-                target.update(completed)
+                target.update({name: value for name, value in completed.items() if name != 'indirect'})
                 report = target['report']
                 target['status'] = report['status']
                 analyzed += any(result['text_diff'] is not None for result in report['results'])
@@ -142,6 +142,11 @@ class Analysis:
                         })
             targets.append(target)
         retrievals = [target['retrieval'] or {} for target in targets]
+        reviewed = [(key, result['indirect']) for key, result in self.comparisons.items()
+                    if result['indirect'] is not None]
+        impacts = [{'target_id': key, **item} for key, result in reviewed for item in result['items']]
+        indirect_warnings = [(result['issue'], f'{key}: Chưa đọc được đầy đủ kết quả xét tác động.')
+                             for key, result in reviewed if result['issue']]
         retrieval_status = 'NOT_RUN'
         if any(retrieval.get('retrieval_attempted') for retrieval in retrievals):
             retrieval_status = ('COMPLETE' if all(retrieval.get('state') == 'READY'
@@ -159,20 +164,21 @@ class Analysis:
                                     'FAILED' if not analyzed else
                                     'PARTIAL' if unresolved or errors or any(
                                         t['status'] != 'SUCCESS' for t in targets) else 'COMPLETE'),
-                'retrieval': retrieval_status, 'indirect_analysis': 'NOT_RUN',
+                'retrieval': retrieval_status, 'indirect_analysis': 'PARTIAL' if reviewed else 'NOT_RUN',
             },
             'targets': targets, 'unresolved_amendments': unresolved,
             'effect_info': self.effects,
-            'indirect_impacts': None,
+            'indirect_impacts': impacts if reviewed else None,
             'status': 'PARTIAL' if useful else 'FAILED',
             'warnings': [{'code': code, 'message': message} for code, message in [
-                ('INDIRECT_ANALYSIS_NOT_RUN', 'Chưa phân tích tác động gián tiếp.'),
+                *([] if reviewed else [('INDIRECT_ANALYSIS_NOT_RUN', 'Chưa phân tích tác động gián tiếp.')]),
+                *indirect_warnings,
                 *[(code, 'Chưa nhận diện được chỉ dẫn thuộc mẫu hỗ trợ.') for code in self.lookup['issues']],
             ]],
             'errors': errors,
         }
 
-    def save_comparison(self, target_id, report, bindings, selection, context):
+    def save_comparison(self, target_id, report, bindings, selection, context, indirect=None):
         validate_report(report)
         identities = [report['base_document'], report['amendment_document'],
                       *report['reference_documents']]
@@ -185,6 +191,7 @@ class Analysis:
             'report': report, 'source_bindings': bindings,
             'selection': selection, 'version_id': bindings['v1']['version_id'],
             'retrieval': target_retrieval(report, context),
+            'indirect': indirect,
         }
 
 

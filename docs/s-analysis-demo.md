@@ -33,3 +33,5 @@ Tài liệu upload được dọn sau từng request. Báo cáo chi tiết nằm
 Kiểm thử API nằm trong test/context_suite/test_s_analysis.py. Kiểm thử UI nhiều đích dùng DOCX thật và catalog kiểm soát ở data/acceptance/run_s_analysis_ui.py. Smoke test CI web kiểm tra cả thao tác tải báo cáo cấp S.
 
 Chạy python data/acceptance/run_s_context_ui.py để kiểm giao diện khi chưa cấu hình truy xuất và khi LightRAG trả bằng chứng qua HTTP giả lập. Lượt này cần Playwright và Edge trên máy.
+
+Khi cấu hình bộ xét tác động gián tiếp, báo cáo cấp S có thể hiển thị quyết định đã xét và mở bằng chứng theo từng ý giải thích. [Hợp đồng đầu vào và cách chạy ca RG-04](indirect-impact-explanation.md).

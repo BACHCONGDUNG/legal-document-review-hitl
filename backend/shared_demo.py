@@ -79,7 +79,8 @@ def _inspect_upload(upload, document_id, role, inspect):
 
 
 def create_app(*, settings=None, runtime=None, service=None, document_graph_path=None, semantic_graph_cases=None,
-               indexed_corpus=None, snapshot_root=None, indexed_catalog=None, corpus_reader=None, knowledge_results=None):
+               indexed_corpus=None, snapshot_root=None, indexed_catalog=None, corpus_reader=None, knowledge_results=None,
+               impact_evaluator=None, impact_model=None, impact_transport=None):
     snapshot_root = Path(snapshot_root or ROOT)
     snapshot_catalog = Path(indexed_catalog or snapshot_root / CATALOG_PATH)
     binding_verifier = BindingVerifier()
@@ -253,7 +254,9 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
             raise HTTPException(503, detail=dict(code='DOCUMENT_GRAPH_INVALID',
                                 message='Không đọc được dữ liệu đồ thị.')) from None
 
-    add_analysis_routes(app, catalog, _inspect_upload, compare_with_context, service.context, decorate_lookup)
+    add_analysis_routes(app, catalog, _inspect_upload, compare_with_context, service.context, decorate_lookup,
+                        impact_evaluator=impact_evaluator, impact_model=impact_model or service.semantic_model,
+                        impact_transport=impact_transport)
 
     def integration_status():
         graph = require_document_graph()

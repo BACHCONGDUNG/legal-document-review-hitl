@@ -357,6 +357,74 @@ function selectTargetAction(text, action) {
   return actionButton;
 }
 
+function renderIndirectImpacts(summary, report) {
+  if (!report.indirect_impacts?.length) {
+    const message = report.indirect_impacts === null ? 'Tác động gián tiếp: chưa phân tích.'
+      : report.warnings.some(warning => warning.code.startsWith('INDIRECT_ASSESSMENT_'))
+        ? 'Tác động gián tiếp: chưa đọc được đầy đủ kết quả xét.'
+        : 'Tác động gián tiếp: chưa có quy định B được bàn giao trong lượt xét.';
+    summary.append(node('p',message,'review-reason'));
+    return;
+  }
+  const group = node('section');
+  group.append(node('h4','Tác động gián tiếp · Kết quả quy tắc'));
+  const statusText = {
+    POTENTIALLY_AFFECTED: 'Có khả năng bị ảnh hưởng',
+    NO_IMPACT_SHOWN: 'Chưa thấy tác động trong phạm vi đã xét',
+    NEEDS_REVIEW: 'Quy tắc yêu cầu rà soát'
+  };
+  const pointLabels = {
+    DIRECT_CHANGE: 'S thay đổi nội dung gì ở V1',
+    B_USAGE: 'B sử dụng nội dung đó ra sao',
+    RULE_BASIS: 'Căn cứ xét rà soát'
+  };
+  const reviewReasons = {
+    INDIRECT_INSUFFICIENT_EVIDENCE: 'Chưa đủ bằng chứng để diễn giải. Kết quả quy tắc vẫn được giữ.',
+    INDIRECT_LLM_SOURCE_REJECTED: 'Phản hồi LLM không khớp nguồn đã cấp. Kết quả quy tắc vẫn được giữ.',
+    INDIRECT_LLM_UNAVAILABLE: 'Chưa có LLM để diễn giải. Kết quả quy tắc vẫn được giữ.'
+  };
+  for (const impact of report.indirect_impacts) {
+    const card = node('section',null,'result-card indirect-impact');
+    const related = impact.related_provision;
+    const explanation = impact.explanation;
+    const sources = new Map(impact.evidence.map(source => [source.id,source]));
+    function appendSources(parent, title, values) {
+      if (!values.length) return;
+      const details = node('details');
+      details.append(node('summary',title));
+      for (const source of values) {
+        const side = source.purpose.split('_')[0];
+        const name = side === 'B' ? related.number : impact.target_id;
+        details.append(node('p',side + ' · ' + (side === 'S' ? report.amendment_document.filename : name)
+          + ' · ' + source.locator + ' · ' + source.source_ref,'source'),
+          node('blockquote',source.quote));
+      }
+      parent.append(details);
+    }
+    card.append(node('h5',related.number + ' · ' + related.locator),
+      node('p',statusText[impact.status] || impact.status),
+      node('p',impact.reason),
+      node('p',impact.target_id + ' · ' + impact.instruction_id,'source'));
+    if (impact.simulated_s) card.append(node('p','S mô phỏng','review-reason'));
+    if (explanation.mode === 'LLM_MOCK' || explanation.mode === 'LLM_HTTP_SIMULATED') {
+      card.append(node('p','LLM mô phỏng','source'));
+    }
+    if (explanation.state === 'NEEDS_REVIEW') {
+      renderReview(card,true,reviewReasons[explanation.issue] ||
+        'Lượt gọi LLM chưa tạo được lời giải thích. Kết quả quy tắc vẫn được giữ.');
+      appendSources(card,'Mở nguồn hiện có',impact.evidence);
+    }
+    for (const point of explanation.points) {
+      card.append(node('h6',pointLabels[point.kind]),node('p',point.text));
+      appendSources(card,'Mở bằng chứng · ' + pointLabels[point.kind],
+        point.evidence_ids.map(id=>sources.get(id)).filter(Boolean));
+    }
+    for (const limit of impact.limits) card.append(node('p',limit,'source'));
+    group.append(card);
+  }
+  summary.append(group);
+}
+
 function renderAnalysisSummary(panel, report) {
   const summary = node('section',null,'result-card');
   summary.append(node('h3','Báo cáo tổng hợp văn bản S'),
@@ -367,8 +435,8 @@ function renderAnalysisSummary(panel, report) {
       + ' ứng viên trong danh mục tại lúc tìm đích','source'),
     node('p','Truy xuất ngữ cảnh: ' + ({
       NOT_RUN: 'chưa chạy', PARTIAL: 'mới có ở một phần các đích', COMPLETE: 'đã có kết quả ở tất cả đích'
-    }[report.coverage.retrieval] || 'chưa rõ') + '.','source'),
-    node('p','Tác động gián tiếp: chưa phân tích.','review-reason'));
+    }[report.coverage.retrieval] || 'chưa rõ') + '.','source'));
+  renderIndirectImpacts(summary, report);
   if (report.unresolved_amendments.length) {
     const pending = node('details');
     pending.append(node('summary',report.unresolved_amendments.length + ' mục chưa xử lý'));
