@@ -331,12 +331,21 @@ function resetLookup() {
   if (panel) {panel.replaceChildren(); panel.hidden = true;}
 }
 
+function appendInstructionSource(parent, source) {
+  parent.append(node('p',source.source_refs.join(', '),'source'),node('blockquote',source.quote));
+  if (source.scope_quote) {
+    parent.append(node('p',['Câu dẫn xác định đích',source.scope_ref].filter(Boolean).join(' · '),'source'),
+      node('blockquote',source.scope_quote));
+  }
+  if (source.prior_amendment_numbers?.length) {
+    parent.append(node('p','Văn bản sửa đổi trung gian · ' + source.prior_amendment_numbers.join(', '),'source'));
+  }
+}
+
 function sourceInstructions(parent, instructions) {
   const details = node('details');
   details.append(node('summary',`Chỉ dẫn trong S (${instructions.length})`));
-  for (const source of instructions) {
-    details.append(node('p',source.source_refs.join(', '),'source'),node('blockquote',source.quote));
-  }
+  for (const source of instructions) appendInstructionSource(details, source);
   parent.append(details);
 }
 
@@ -354,7 +363,8 @@ function renderAnalysisSummary(panel, report) {
     node('p',report.amendment_document.filename,'source'),
     node('p',(labels[report.status] || report.status) + ' · ' + report.coverage.targets_with_diff
       + '/' + report.coverage.target_count + ' đích có kết quả so sánh'),
-    node('p',report.coverage.catalog_candidates + ' ứng viên trong danh mục tại lúc tìm đích','source'),
+    node('p',(report.lookup_catalog?.candidate_count ?? report.coverage.catalog_candidates)
+      + ' ứng viên trong danh mục tại lúc tìm đích','source'),
     node('p','Truy xuất ngữ cảnh: ' + ({
       NOT_RUN: 'chưa chạy', PARTIAL: 'mới có ở một phần các đích', COMPLETE: 'đã có kết quả ở tất cả đích'
     }[report.coverage.retrieval] || 'chưa rõ') + '.','source'),
@@ -364,9 +374,8 @@ function renderAnalysisSummary(panel, report) {
     pending.append(node('summary',report.unresolved_amendments.length + ' mục chưa xử lý'));
     for (const item of report.unresolved_amendments) {
       const label = item.target_id ? item.target_id + ' · ' : '';
-      pending.append(node('p',label + item.detail,'review-reason'),
-        node('p',item.instruction.source_refs.join(', '),'source'),
-        node('blockquote',item.instruction.quote));
+      pending.append(node('p',label + item.detail,'review-reason'));
+      appendInstructionSource(pending, item.instruction);
     }
     summary.append(pending);
   }
@@ -443,14 +452,28 @@ function renderTargets() {
     card.append(node('h4',target.document_number));
     const lookupStatus = target.lookup_status || target.status;
     const status = target.report ? `Đã có báo cáo · ${labels[target.report.status] || target.report.status}`
+      : target.cited_issuer_status === 'UNVERIFIED' ? 'Cần làm rõ cơ quan ban hành của văn bản đích.'
       : lookupStatus === 'AUTO_MATCH' ? 'Đã tìm thấy bản gốc của ca demo đã kiểm chứng.'
       : lookupStatus === 'NEEDS_V1' ? 'Kho chưa có V1 cho đích này. Hãy bổ sung file nếu có.'
+      : target.candidates.length > 1 ? 'Có nhiều ứng viên V1. Hãy chọn bản phù hợp với chỉ dẫn của S.'
       : 'Có bản ứng viên. Hãy xác nhận đúng phiên bản trước khi đối chiếu.';
     card.append(node('p',status));
     if (target.selection_reason) card.append(node('p', target.selection_reason, 'source selection-reason'));
     if (target.error) card.append(node('p',target.error.message || target.error,'report-issue error'));
     sourceInstructions(card,target.instructions);
     if (target.report) {
+      const selected = target.source_bindings?.v1;
+      if (selected && target.selection) {
+        const selection = node('details');
+        selection.append(node('summary','V1 đã dùng · ' + selected.filename),
+          node('p',target.selection.reason),
+          node('p','SHA-256 ' + selected.content_sha256,'source'),
+          node('p',target.selection.review_reason || 'Cần xác nhận phiên bản pháp lý của V1.','review-reason'));
+        if (target.selection.validation_catalog) {
+          selection.append(node('p','Danh mục kiểm tra V1 · ' + target.selection.validation_catalog.snapshot_id,'source'));
+        }
+        card.append(selection);
+      }
       card.append(selectTargetAction('Xem báo cáo đích này',()=>showReport(target.report,{withContext:!scoped})));
       if (scoped) card.append(renderTargetContext(target));
     }
@@ -467,7 +490,7 @@ function renderTargets() {
         selectTargetAction('Dùng phiên bản này',()=>runRequest(signal=>compareTarget(target,candidate,null,signal))));
       card.append(row);
     }
-    if (lookupStatus === 'NEEDS_V1' || lookupStatus === 'NEEDS_CONFIRMATION') {
+    if (scoped || lookupStatus !== 'AUTO_MATCH') {
       const upload = node('input');
       upload.type = 'file';
       upload.accept = '.docx,.pdf';
@@ -505,7 +528,10 @@ async function compareTarget(target, candidate, file, signal) {
     let base = file;
     if (candidate) {
       const response = await fetch(`/api/demo/targets/candidates/${encodeURIComponent(candidate.id)}`,{signal});
-      if (!response.ok) throw new Error('Không tải được V1 đã chọn từ kho.');
+      if (!response.ok) {
+        const payload = await response.json().catch(()=>null);
+        throw new Error(payload?.detail?.message || 'Không tải được V1 đã chọn từ kho.');
+      }
       base = new File([await response.blob()],candidate.filename);
     }
     validateFiles({...state,v1:[base]});

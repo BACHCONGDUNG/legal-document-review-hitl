@@ -22,6 +22,9 @@ WHOLE_PHRASE = re.compile(r'Thay\s+(?:cụm\s+)?từ\s+[“"](?P<old>[^”"]+)[�
 DOCUMENT_NAME = re.compile(
     r'\bvăn bản\s+.+?(?=\s+(?:bằng\s+nội dung|như sau|được\s|tại\s)|[,.;:\n]|$)', re.I)
 DOCUMENT_REFERENCE = re.compile(r'\b(?:văn bản|thông tư|nghị định|quyết định|pháp lệnh|luật)\b', re.I)
+REFERENCE_CLAUSE = re.compile(
+    r'\b(?:theo\s+quy\s+định\s+tại|dẫn\s+chiếu\s+(?:đến|tới)|căn\s+cứ\s+vào)\b', re.I)
+QUOTED_TEXT = re.compile(r'“[^”]*”|"[^"]*"')
 
 
 def issue(code, message, aid=None):
@@ -61,7 +64,9 @@ def _document_hint(text):
     """Read only the target part of a phrase command, not its quoted payload."""
     phrase = PHRASE.search(text)
     raw_target = phrase['locator'] if phrase else ('' if WHOLE_PHRASE.fullmatch(text) else text)
+    raw_target = QUOTED_TEXT.sub(' ', raw_target)
     target, prior_codes = _split_target_and_prior(raw_target)
+    target = REFERENCE_CLAUSE.split(target, maxsplit=1)[0]
     codes = list(dict.fromkeys(normalize_document_number(code) for code in DOC_CODE.findall(target)))
     prior_codes = [code for code in prior_codes if code not in codes]
     names = list(dict.fromkeys(_normalize_identity(m.group()) for m in DOCUMENT_NAME.finditer(target)))
@@ -178,6 +183,7 @@ def _article_replacement_without_heading(text, article, value):
 def iter_directives(blocks):
     """Yield the same source-bound directives for lookup and pairwise linking."""
     scope = ''
+    scope_block = None
     consumed = -1
     for index, block in enumerate(blocks):
         raw, text = block['text'], _body(block['text'])
@@ -185,6 +191,7 @@ def iter_directives(blocks):
             continue
         if re.match(r'^\s*Điều\s+\d+[a-zđ]?\s*[.:]', raw, re.I):
             scope = text
+            scope_block = block
         if not ACTION.search(text):
             continue
         # A generic amendment article heading scopes concrete child directives.
@@ -195,7 +202,7 @@ def iter_directives(blocks):
         quote = None if PHRASE.search(text) else _quoted(blocks, index)
         if quote:
             consumed = quote[2]
-        yield block, text, scope, quote
+        yield block, text, scope, quote, scope_block
 
 
 def _link_whole_phrase(boundary, block, text, scope, base_header, base_numbers, start):
@@ -252,7 +259,7 @@ def link_amendments(boundary, *, verified_base_number=None):
     if not base_numbers and verified_base_number:
         base_numbers = [verified_base_number]
     items, warnings = [], []
-    for block, text, scope, quote in iter_directives(documents['s']['blocks']):
+    for block, text, scope, quote, _ in iter_directives(documents['s']['blocks']):
         raw = block['text']
         if WHOLE_PHRASE.fullmatch(text):
             planned, issues = _link_whole_phrase(boundary,block,text,scope,base_header,base_numbers,len(items))

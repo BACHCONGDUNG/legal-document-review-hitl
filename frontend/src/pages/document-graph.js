@@ -1,6 +1,6 @@
 import {createGraphOverview} from './document-graph-overview.js';
-
 import {relationGroups, relationStyles} from './document-graph-renderer.js';
+import {resolveSemanticStatusMeta} from '../services/graph-data.js';
 
 const labels = Object.fromEntries(Object.entries(relationStyles).map(([key, value]) => [key, value.label]));
 const statuses = {AVAILABLE:'Có toàn văn DOCX', MISSING_FULL_TEXT:'Chưa có toàn văn', READ_ERROR:'Không đọc được DOCX'};
@@ -62,6 +62,7 @@ export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {
   let searchRun = 0;
   let selectionId;
   let fullMode = true;
+  let latestSemanticMeta = null;
 
   function button(text, action, css = 'secondary') {
     const control = make('button', text, css);
@@ -76,11 +77,12 @@ export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {
   const detailButton = button('Quanh một văn bản', () => setMode(false));
   switcher.append(fullButton, detailButton);
 
-  function showTotals(data) {
-    const {node_count: nodes, edge_count: edges, semantic_review: issues = []} = data;
-    totals.textContent = number.format(nodes) + ' nút · ' + number.format(edges) + ' cạnh';
-    totals.textContent += data.snapshot_status === 'MATCHED'
-      ? ' · Kho và đồ thị cùng snapshot' : ' · Chưa xác minh snapshot kho và đồ thị';
+  function showTotals(nodes, edges, issues = [], semanticMeta = latestSemanticMeta) {
+    if (semanticMeta) latestSemanticMeta = semanticMeta;
+    const semanticSuffix = latestSemanticMeta
+      ? ` · Quan hệ ngữ nghĩa: ${latestSemanticMeta.semanticSummaryText}`
+      : '';
+    totals.textContent = number.format(nodes) + ' nút · ' + number.format(edges) + ' cạnh' + semanticSuffix;
     form.hidden = !nodes;
     review.hidden = !issues.length;
     review.textContent = issues.length ? 'Quan hệ ngữ nghĩa cần rà soát · ' + issues.join(' · ') : '';
@@ -95,8 +97,11 @@ export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {
     detailButton.setAttribute('aria-pressed', String(!full));
     if (full) {
       const snapshot = await overview.load();
-      if (fullMode && snapshot) showTotals(snapshot);
-      else if (fullMode) totals.textContent = '';
+      if (fullMode && snapshot) {
+        showTotals(snapshot.totalNodes, snapshot.totalEdges, snapshot.semanticReview, snapshot);
+      } else if (fullMode) {
+        totals.textContent = '';
+      }
     } else {
       select(id);
     }
@@ -235,46 +240,74 @@ export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {
   function retrievalControls(data, parent) {
     const {node} = data;
     const box = make('section', undefined, 'graph-corpus-retrieval');
-    box.append(make('h4', 'Ngữ cảnh từ chỉ mục LightRAG'));
+    box.append(make('h4', 'Ng\u1eef c\u1ea3nh t\u1eeb ch\u1ec9 m\u1ee5c LightRAG'));
     if (!data.retrieval_coverage?.indexed) {
-      box.append(make('p', 'Văn bản này chưa có đoạn trong chỉ mục mẫu; không đồng nghĩa thiếu toàn văn.'));
-      parent.append(box); return;
+      box.append(make('p', 'V\u0103n b\u1ea3n n\u00e0y ch\u01b0a c\u00f3 \u0111o\u1ea1n trong ch\u1ec9 m\u1ee5c m\u1eabu; kh\u00f4ng \u0111\u1ed3ng ngh\u0129a thi\u1ebfu to\u00e0n v\u0103n.'));
+      parent.append(box);
+      return;
     }
-    box.append(make('p', 'Chỉ truy xuất các đoạn đã index; kết quả liên quan chưa phải kết luận tác động pháp lý.'));
-    const query = make('textarea'); query.rows = 3; query.maxLength = 1000;
-    query.setAttribute('aria-label', 'Câu hỏi ngữ cảnh cho ' + title(node));
+    box.append(make('p', 'Ch\u1ec9 truy xu\u1ea5t c\u00e1c \u0111o\u1ea1n \u0111\u00e3 index; k\u1ebft qu\u1ea3 li\u00ean quan ch\u01b0a ph\u1ea3i k\u1ebft lu\u1eadn t\u00e1c \u0111\u1ed9ng ph\u00e1p l\u00fd.'));
+    const query = make('textarea');
+    query.rows = 3;
+    query.maxLength = 1000;
+    query.setAttribute('aria-label', 'C\u00e2u h\u1ecfi ng\u1eef c\u1ea3nh cho ' + title(node));
     query.value = [title(node), node.title].filter(Boolean).join(' ').slice(0, 420);
-    const output = make('div'); output.setAttribute('aria-live', 'polite');
-    const action = button('Truy xuất ngữ cảnh của văn bản', async () => {
+    const output = make('div');
+    output.setAttribute('aria-live', 'polite');
+    const action = button('Truy xu\u1ea5t ng\u1eef c\u1ea3nh c\u1ee7a v\u0103n b\u1ea3n', async () => {
       const selected = node.id;
-      action.disabled = true; output.replaceChildren(make('p', 'Đang truy xuất và kiểm tra nguồn…'));
+      action.disabled = true;
+      output.replaceChildren(make('p', '\u0110ang truy xu\u1ea5t v\u00e0 ki\u1ec3m tra ngu\u1ed3n\u2026'));
       try {
-        const result = await request(endpoint + '/retrieve', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({node_id:selected,query:query.value})});
+        const result = await request(endpoint + '/retrieve', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({node_id: selected, query: query.value}),
+        });
         if (selectionId !== selected) return;
-        output.replaceChildren(make('p', 'Đã kiểm tra ID/hash/nguyên văn nguồn · snapshot ' + result.corpus_snapshot_id),
-          make('p','Các đoạn là ứng viên ngữ cảnh; chưa xác nhận trả lời đúng câu hỏi hoặc chứng minh tác động pháp lý.','meta'));
-        output.append(make('p', 'Các đoạn dưới đây là ứng viên ngữ cảnh, không xác nhận văn bản bị ảnh hưởng.'));
+        output.replaceChildren(
+          make('p', '\u0110\u00e3 ki\u1ec3m tra ID/hash/nguy\u00ean v\u0103n ngu\u1ed3n \u00b7 snapshot ' + result.corpus_snapshot_id),
+          make('p', 'C\u00e1c \u0111o\u1ea1n l\u00e0 \u1ee9ng vi\u00ean ng\u1eef c\u1ea3nh; ch\u01b0a x\u00e1c nh\u1eadn tr\u1ea3 l\u1eddi \u0111\u00fang c\u00e2u h\u1ecfi ho\u1eb7c ch\u1ee9ng minh t\u00e1c \u0111\u1ed9ng ph\u00e1p l\u00fd.', 'meta')
+        );
+        output.append(make('p', 'C\u00e1c \u0111o\u1ea1n d\u01b0\u1edbi \u0111\u00e2y l\u00e0 \u1ee9ng vi\u00ean ng\u1eef c\u1ea3nh, kh\u00f4ng x\u00e1c nh\u1eadn v\u0103n b\u1ea3n b\u1ecb \u1ea3nh h\u01b0\u1edfng.'));
         for (const ref of result.evidence) {
           const card = make('article', undefined, 'result-card');
-          card.append(make('h5', (ref.selected_document ? 'Văn bản đang chọn · ' : 'Nguồn liên quan · ') + (ref.number || ref.document_id)),
-            make('p',ref.document_id + ' · ' + ref.source_refs.join(', '),'meta'));
+          card.append(
+            make('h5', (ref.selected_document ? 'V\u0103n b\u1ea3n \u0111ang ch\u1ecdn \u00b7 ' : 'Ngu\u1ed3n li\u00ean quan \u00b7 ') + (ref.number || ref.document_id)),
+            make('p', ref.document_id + ' \u00b7 ' + ref.source_refs.join(', '), 'meta')
+          );
           const detail = make('div');
-          card.append(button('Mở bằng chứng ' + (ref.number || ref.document_id), async () => {
+          card.append(button('M\u1edf b\u1eb1ng ch\u1ee9ng ' + (ref.number || ref.document_id), async () => {
             try {
               const checked = await request('/api/demo/corpus/evidence/' + encodeURIComponent(ref.evidence_id));
               if (selectionId !== selected) return;
-              detail.replaceChildren(make('p','SHA-256 ' + checked.version,'meta'),make('p',checked.relative_path,'meta'),make('blockquote',checked.quote));
-            } catch (e) {detail.replaceChildren(make('p',e.message,'message error'));}
-          }),detail); output.append(card);
+              detail.replaceChildren(
+                make('p', 'SHA-256 ' + checked.version, 'meta'),
+                make('p', checked.relative_path, 'meta'),
+                make('blockquote', checked.quote)
+              );
+            } catch (e) {
+              detail.replaceChildren(make('p', e.message, 'message error'));
+            }
+          }), detail);
+          output.append(card);
         }
-        output.append(button('Tải kết quả truy xuất (JSON)', () => {
-          const url = URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
-          const a = document.createElement('a'); a.href=url;a.download='corpus-retrieval.json';a.click();URL.revokeObjectURL(url);
+        output.append(button('T\u1ea3i k\u1ebft qu\u1ea3 truy xu\u1ea5t (JSON)', () => {
+          const url = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2)], {type: 'application/json'}));
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'corpus-retrieval.json';
+          a.click();
+          URL.revokeObjectURL(url);
         }));
-      } catch (e) {if (selectionId === selected) output.replaceChildren(make('p',e.message,'message error'));}
-      finally {action.disabled=false;}
+      } catch (e) {
+        if (selectionId === selected) output.replaceChildren(make('p', e.message, 'message error'));
+      } finally {
+        action.disabled = false;
+      }
     });
-    box.append(query,action,output);parent.append(box);
+    box.append(query, action, output);
+    parent.append(box);
   }
 
   function attributeControls(node, parent) {
@@ -387,7 +420,15 @@ export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {
       const data = await request(endpoint + '?' + params);
       if (run !== selectionRun) return;
       selectionId = data.node?.id;
-      if (!fullMode) showTotals(data);
+      const semanticCountInDetail = Array.isArray(data.edges)
+        ? data.edges.filter(e => e.relation === 'SEMANTIC').length
+        : 0;
+      const detailSemanticMeta = resolveSemanticStatusMeta(
+        data.semantic_data_status ?? data.semantic_status ?? latestSemanticMeta?.semanticDataStatus,
+        latestSemanticMeta?.semanticRelationCount ?? semanticCountInDetail,
+        data.semantic_review || []
+      );
+      if (!fullMode) showTotals(data.node_count, data.edge_count, data.semantic_review, detailSemanticMeta);
       renderNeighborhood(data);
     } catch (error) {
       if (run !== selectionRun) return;
@@ -432,4 +473,9 @@ export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {
     search(input.value.trim());
   });
   setMode(true);
+  return {
+    onPanelVisible() {
+      if (fullMode) overview.resize();
+    },
+  };
 }

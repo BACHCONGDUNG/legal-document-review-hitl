@@ -1,6 +1,7 @@
 // Team-facing UI for shared demo (port 8002).
-// Two modes on the same page: Phân tích văn bản sửa đổi | Sơ đồ quan hệ văn bản
-// Mode switch never reloads the page and never clears analysis state/report.
+// Two modes: Phân tích văn bản sửa đổi | Sơ đồ quan hệ văn bản
+// - No full page reload
+// - Preserve analysis report + graph state (zoom / filter / selection)
 
 import {mountDocumentGraph} from './document-graph.js';
 
@@ -76,42 +77,49 @@ function showRetrievalSources(container, graph) {
 }
 
 // ---------------------------------------------------------------------------
-// Mode switcher (core requirement)
+// Mode switcher with full keyboard / a11y support
 // ---------------------------------------------------------------------------
 const MODE_ANALYSIS = 'analysis';
 const MODE_GRAPH = 'graph';
-let currentMode = MODE_ANALYSIS;
+let currentMode = null;
+let graphHandle = null;
 
 function createModeBar() {
   const bar = make('div', undefined, 'mode-bar');
   bar.setAttribute('role', 'tablist');
   bar.setAttribute('aria-label', 'Chế độ giao diện HCI');
 
-  const btnAnalysis = make('button', 'Phân tích văn bản sửa đổi', 'mode-btn');
+  const btnAnalysis = make('button', 'Phân tích văn bản sửa đổi', 'mode-btn active');
   btnAnalysis.type = 'button';
-  btnAnalysis.dataset.mode = MODE_ANALYSIS;
+  btnAnalysis.id = 'mode-btn-analysis';
   btnAnalysis.setAttribute('role', 'tab');
   btnAnalysis.setAttribute('aria-selected', 'true');
-  btnAnalysis.id = 'mode-btn-analysis';
+  btnAnalysis.setAttribute('aria-controls', 'mode-panel-analysis');
+  btnAnalysis.tabIndex = 0;
 
   const btnGraph = make('button', 'Sơ đồ quan hệ văn bản', 'mode-btn');
   btnGraph.type = 'button';
-  btnGraph.dataset.mode = MODE_GRAPH;
+  btnGraph.id = 'mode-btn-graph';
   btnGraph.setAttribute('role', 'tab');
   btnGraph.setAttribute('aria-selected', 'false');
-  btnGraph.id = 'mode-btn-graph';
+  btnGraph.setAttribute('aria-controls', 'mode-panel-graph');
+  btnGraph.tabIndex = -1;
 
   bar.append(btnAnalysis, btnGraph);
 
-  function setActive(mode) {
+  function setActive(mode, {focusTab = false} = {}) {
+    if (mode === currentMode && !focusTab) return;
     currentMode = mode;
     const isAnalysis = mode === MODE_ANALYSIS;
+
     btnAnalysis.setAttribute('aria-selected', String(isAnalysis));
     btnAnalysis.classList.toggle('active', isAnalysis);
+    btnAnalysis.tabIndex = isAnalysis ? 0 : -1;
+
     btnGraph.setAttribute('aria-selected', String(!isAnalysis));
     btnGraph.classList.toggle('active', !isAnalysis);
+    btnGraph.tabIndex = isAnalysis ? -1 : 0;
 
-    // Panels – keep both in DOM so state (report, selection, zoom) is preserved
     const analysisPanel = document.getElementById('mode-panel-analysis');
     const graphPanel = document.getElementById('mode-panel-graph');
     if (analysisPanel) {
@@ -126,21 +134,35 @@ function createModeBar() {
     document.title = isAnalysis
       ? 'hci · Phân tích văn bản sửa đổi'
       : 'hci · Sơ đồ quan hệ văn bản';
+
+    if (!isAnalysis && graphHandle?.onPanelVisible) {
+      graphHandle.onPanelVisible();
+    }
+
+    if (focusTab) {
+      (isAnalysis ? btnAnalysis : btnGraph).focus();
+    }
   }
 
   btnAnalysis.addEventListener('click', () => setActive(MODE_ANALYSIS));
   btnGraph.addEventListener('click', () => setActive(MODE_GRAPH));
 
   bar.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      e.preventDefault();
-      setActive(currentMode === MODE_ANALYSIS ? MODE_GRAPH : MODE_ANALYSIS);
-      (currentMode === MODE_ANALYSIS ? btnAnalysis : btnGraph).focus();
-    }
+    const tabs = [btnAnalysis, btnGraph];
+    const idx = tabs.findIndex(t => t.getAttribute('aria-selected') === 'true');
+    let next = idx;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (idx + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabs.length - 1;
+    else return;
+
+    e.preventDefault();
+    setActive(next === 0 ? MODE_ANALYSIS : MODE_GRAPH, {focusTab: true});
   });
 
   window.__hciSetMode = setActive;
-  return {bar, setActive};
+  return {bar, setActive, btnAnalysis, btnGraph};
 }
 
 // ---------------------------------------------------------------------------
@@ -155,17 +177,15 @@ if (config.mode === 'SHARED_CONTEXT') {
 
   const main = document.querySelector('main');
   const intro = document.querySelector('.intro');
-  if (intro) {
-    intro.after(bar);
-  } else {
-    main.prepend(bar);
-  }
+  if (intro) intro.after(bar);
+  else main.prepend(bar);
 
-  // Wrap existing analysis content into a dedicated panel
+  // ---- Analysis panel -------------------------------------------------------
   const analysisPanel = make('div', undefined, 'mode-panel');
   analysisPanel.id = 'mode-panel-analysis';
   analysisPanel.setAttribute('role', 'tabpanel');
   analysisPanel.setAttribute('aria-labelledby', 'mode-btn-analysis');
+  analysisPanel.tabIndex = 0;
 
   const scope = document.querySelector('.scope');
   const uploadSection = document.querySelector('[aria-labelledby="upload-title"]');
@@ -177,13 +197,14 @@ if (config.mode === 'SHARED_CONTEXT') {
 
   bar.after(analysisPanel);
 
-  // Graph mode panel
+  // ---- Graph panel ----------------------------------------------------------
   const graphPanel = make('div', undefined, 'mode-panel');
   graphPanel.id = 'mode-panel-graph';
   graphPanel.hidden = true;
   graphPanel.setAttribute('role', 'tabpanel');
   graphPanel.setAttribute('aria-labelledby', 'mode-btn-graph');
   graphPanel.setAttribute('aria-hidden', 'true');
+  graphPanel.tabIndex = 0;
   analysisPanel.after(graphPanel);
 
   if (scope) {
@@ -201,14 +222,11 @@ if (config.mode === 'SHARED_CONTEXT') {
     );
   }
 
-  // Mount graph then relocate into graph panel
-  mountDocumentGraph(make, request, {retrievalEnabled: config.graph_retrieval_enabled});
+  graphHandle = mountDocumentGraph(make, request, {retrievalEnabled: config.graph_retrieval_enabled});
   const graphSection = document.querySelector('section.document-graph');
-  if (graphSection) {
-    graphPanel.append(graphSection);
-  }
+  if (graphSection) graphPanel.append(graphSection);
 
-  // Corpus / LightRAG panel stays under analysis
+  // ---- Corpus / LightRAG (stays under analysis) -----------------------------
   const indexed = config.indexed_docx_enabled;
   const corpusTitle = indexed
     ? 'Truy xuất LightRAG trên kho DOCX đã nạp'
@@ -383,6 +401,7 @@ if (config.mode === 'SHARED_CONTEXT') {
     }
   });
 
-  await load();
   setActive(MODE_ANALYSIS);
+  await load();
+
 }

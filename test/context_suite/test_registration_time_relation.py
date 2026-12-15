@@ -171,6 +171,6 @@ class RegistrationTimeRelationTests(unittest.TestCase):
             )
             result_path = root / "output"
             run(root, catalog, result_path)
-            result = json.loads((result_path / "relations.json").read_text())
+            result = json.loads((result_path / "relations.json").read_text(encoding="utf-8"))
         self.assertEqual(result["edges"], [])
         self.assertEqual([item["status"] for item in result["other_decisions"]], ["NEEDS_REVIEW"])

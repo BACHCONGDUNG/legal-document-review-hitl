@@ -1,13 +1,13 @@
 # Bộ mẫu kiểm thử thuộc tính và quan hệ văn bản
 
-Đợt rà soát dùng bản chụp HCI tại `8e5793aa8a8a8f74d53d32d66eb9ae816f937fb3`, lấy từ `origin/main` trong repo cục bộ. Mỗi ca có nguyên văn, vị trí block và SHA-256 của DOCX. Nhãn kỳ vọng dựa vào nội dung trong phạm vi của ca. Mẫu được chọn có chủ đích để bắt lỗi, nên tỷ lệ khớp mẫu chỉ mô tả các ca đã chọn. Hash xác định bản chụp tệp. Nhận định về tình trạng hiệu lực của văn bản nằm ngoài phạm vi rà soát.
+Bộ mẫu rà soát ban đầu dùng bản chụp HCI tại `8e5793aa8a8a8f74d53d32d66eb9ae816f937fb3`, lấy từ `origin/main` trong repo cục bộ. Mỗi ca có nguyên văn, vị trí block và SHA-256 của DOCX. Nhãn kỳ vọng dựa vào nội dung trong phạm vi của ca. Mẫu được chọn có chủ đích để bắt lỗi, nên tỷ lệ khớp mẫu chỉ mô tả các ca đã chọn. Hash xác định bản chụp tệp. Nhận định về tình trạng hiệu lực của văn bản nằm ngoài phạm vi rà soát.
 
 - [Bộ mẫu trích thuộc tính](../data/knowledge-graph-review/attribute-cases.json) giữ các nhóm thuộc tính kỳ vọng theo từng quy định và kết quả của bộ trích trên cùng đoạn.
 - [Bộ mẫu quan hệ văn bản](../data/knowledge-graph-review/document-relation-cases.json) giữ 16 ca, trong đó 10 khớp kỳ vọng và 6 có sai khác. Mỗi ca ghi chiều từ văn bản chứa chỉ dẫn đến văn bản đích, phạm vi đích và kết quả xử lý. Vị trí chính là block bằng chứng đầu tiên. Chỉ dẫn kế thừa đích từ tiêu đề còn giữ block tiêu đề trong bằng chứng.
 
 ## Kết quả trên bộ mẫu thuộc tính
 
-Lượt toàn kho đọc 3.694/3.694 DOCX. Có 2.928 tệp chứa ít nhất một giá trị thuộc tính có nguồn. Trong 766 tệp còn lại, 200 chưa được nhận diện cấu trúc Điều và 566 có Điều nhưng chưa khớp mẫu trong phạm vi hỗ trợ. Mã băm snapshot của lượt trích là `0468b96763f779ff61de1bcfc9f176aff7186fe6c390c2e0dedfe0874c83eb00`.
+Lượt baseline đọc 3.694/3.694 DOCX. Có 2.928 tệp chứa ít nhất một giá trị thuộc tính có nguồn. Trong 766 tệp còn lại, 200 chưa được nhận diện cấu trúc Điều và 566 có Điều nhưng chưa khớp mẫu trong phạm vi hỗ trợ. Mã băm snapshot của lượt trích là `0468b96763f779ff61de1bcfc9f176aff7186fe6c390c2e0dedfe0874c83eb00`.
 
 Trong 10 ca từ 5 DOCX, 4 ca khớp kỳ vọng, 3 ca khớp một phần và 3 ca sai cách gắn thuộc tính. Mẫu gồm thân có Điều/Khoản/Điểm, thân không đánh số Điều, phần kèm theo, nội dung thay thế được trích dẫn và điều khoản thi hành trong chính văn bản sửa đổi.
 
@@ -106,28 +106,45 @@ Bộ trích bỏ trích dẫn sửa đổi, vai trò nằm trong dấu ngoặc k
 
 [Tám ca có nguyên văn và hash](../data/knowledge-graph-review/semantic-relation-cases.json) được gán nhãn từ sáu DOCX. Ví dụ SR-01 nối điểm a khoản 1 Điều 6 NĐ 99/2022 tới khoản 2 Điều 298 BLDS 2015 dựa vào thời điểm đăng ký. SR-02 và SR-03 bị loại vì đích dùng mốc chiếm giữ hoặc nắm giữ. SR-06 giữ Điều/Khoản/Điểm của quy định đăng ký thay đổi khi bổ sung tài sản thế chấp. SR-07 giữ hai đoạn dùng thuật ngữ giao dịch bảo đảm để tiếp tục đối chiếu phiên bản và thời gian.
 
-### Kết quả trên cùng snapshot
+### Kết quả trên snapshot của PR #17
 
-| Chỉ số | Baseline | Sau mở rộng |
+| Chỉ số | Baseline | Sau cải tiến |
 | --- | ---: | ---: |
 | DOCX đọc được | 3.694 | 3.694 |
-| DOCX có ít nhất một thuộc tính có nguồn | 2.928 | 2.928 |
+| DOCX có ít nhất một thuộc tính có nguồn | 2.928 | 2.936 |
+| DOCX chưa có thuộc tính có căn cứ | 766 | 758 |
 | Quan hệ đủ căn cứ theo quy tắc | 2 | 3 |
 | Cặp cần rà soát | 0 | 11 |
 | Cặp bị loại | 1 | 8 |
 
-Bộ kiểm tra đối chiếu bằng chứng hai đầu của cả 22 quyết định với DOCX. Cả 8 ca ngoài pilot khớp kỳ vọng, gồm 1 đủ căn cứ, 2 bị loại và 5 cần rà soát. Bốn ca pilot RG-04, RG-05, RG-06 và BLDS-319 vẫn đạt. Bộ test Python chạy 422 ca, với 5 ca bỏ qua và 1 ca thất bại dự kiến.
+Lượt trích toàn kho sau cải tiến có độ bao phủ thuộc tính 79,48%, tính theo số DOCX có ít nhất một thuộc tính có căn cứ. Còn 758 DOCX chưa có thuộc tính có căn cứ theo bộ trích hiện tại.
 
-Lượt kiểm chứng này dùng CLI. Điểm nối 8002 tiếp tục dùng bộ nạp RG-04. Việc đưa kết quả tổng quát lên đồ thị dùng chung cần chốt quy ước chiều cạnh và điểm nối theo SRS §1.9.
+Ba cặp `SUPPORTED`, tám cặp `REJECTED` và 11 cặp `NEEDS_REVIEW` là 22 quyết định trong phạm vi quy tắc `LAND_SECURITY_REGISTRATION_TIME`. Chúng chỉ phản ánh những cặp quy tắc hiện tại tìm được. Mức độ bao phủ các loại quan hệ ngữ nghĩa khác trong kho chưa được đo. Trạng thái đánh giá tác động pháp lý là `NOT_ASSESSED`.
+
+Trong đợt rà soát theo mẫu, cả tám ca ngoài pilot khớp kỳ vọng, gồm một ca đủ căn cứ, hai ca bị loại và năm ca cần rà soát. Bốn ca pilot RG-04, RG-05, RG-06 và BLDS-319 đạt ở lượt kiểm tra riêng.
+
+### Chạy toàn kho và mở UI
+
+Chạy từ gốc repo với Python 3.11 trở lên và các thư viện trong `requirements-demo.txt`. Chọn thư mục đầu ra mới cho mỗi lần dựng. Hai CLI mặc định đọc DOCX và danh mục CSV trong `data/legal-dataset-study/data`. Dựng cả hai kết quả từ cùng một checkout và giữ nguyên dữ liệu nguồn trong lúc chạy.
+
+```sh
+python -m backend.document_graph_cli --mode corpus --output-dir runtime/kg-direct
+python -m backend.civil_semantic_cli --output-dir runtime/kg-semantic
+python -m backend.shared_demo --port 8002 --document-graph-file runtime/kg-direct/document-graph.json --knowledge-graph-results runtime/kg-semantic
+```
+
+`--knowledge-graph-results` nhận thư mục kết quả toàn kho chứa `attribute-index.json`, `attributes.jsonl`, `nodes.json` và `relations.json`. Xem số liệu của lần chạy trong `statistics.json`. Đồ thị và kết quả trích phải khớp bản chụp DOCX và danh mục. Tùy chọn `--semantic-graph-cases` dành cho dữ liệu pilot RG-04 và được dùng trong một lần khởi động riêng.
+
+1. Mở [UI tại cổng 8002](http://127.0.0.1:8002/) và chọn **Sơ đồ quan hệ văn bản**.
+2. Tìm số hiệu `99/2022/NĐ-CP`, chọn văn bản trong kết quả rồi bấm **Mở thông tin văn bản**.
+3. Bấm **Xem thuộc tính cùng nguồn**. Mở một dòng để kiểm tra giá trị trích, nguyên văn, vị trí trong DOCX và thông tin bản chụp. Các quyết định bị loại hoặc cần rà soát của văn bản xuất hiện trong **Quyết định ngữ nghĩa cần xem** khi có dữ liệu.
+4. Chọn bộ lọc **Quan hệ ngữ nghĩa** và bấm một cạnh để mở bằng chứng đầu nguồn và đầu đích. Đồ thị hiển thị cạnh ngữ nghĩa khi trạng thái là `SUPPORTED` và bằng chứng đã qua kiểm tra.
 
 ### Tái lập phần 3
 
-Dùng cùng bản chụp `8e5793a` và áp dụng thay đổi của phần 3 vào bộ quy tắc cùng điều kiện lọc ca pilot. Lượt đầy đủ xuất `relations.json` và lượt pilot kiểm tra bốn ca đã có. Mỗi lệnh dựng cần thư mục đầu ra mới.
+Dùng kết quả toàn kho vừa dựng để đối chiếu tám ca ngoài pilot. Chạy riêng lượt pilot để kiểm tra bốn ca đã ghim nguồn.
 
 ```sh
-python -m backend.civil_semantic_cli --output-dir runtime/review-semantic
 python -m backend.civil_semantic_cli --verify-cases --output-dir runtime/review-semantic-pilot
-PYTHONPATH="$PWD" python "$review_workspace/test/ci/verify_knowledge_graph_review.py" \
-  --samples "$review_workspace/data/knowledge-graph-review" \
-  --semantic-relations runtime/review-semantic/relations.json --strict
+python -m test.ci.verify_knowledge_graph_review --samples data/knowledge-graph-review --semantic-relations runtime/kg-semantic/relations.json --strict
 ```

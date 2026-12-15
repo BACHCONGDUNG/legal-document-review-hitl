@@ -158,10 +158,9 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
                 catalog_revision, catalog_entries = current, entries
             return catalog_entries
 
-    def decorate_lookup(lookup):
+    def decorate_lookup(lookup, entries):
         if corpus_reader is not None:
             versions = {chunk.version for chunk in corpus_reader.registry.chunks.values()}
-            entries = catalog()
             for target in lookup['targets']:
                 for candidate in target['candidates']:
                     entry = entries.get(candidate['id'])
@@ -170,8 +169,11 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
 
     @app.post('/api/demo/targets')
     def targets(doc_s: Annotated[UploadFile, File()]):
-        return _inspect_upload(doc_s, 's', 'AMENDMENT',
-                               lambda parsed: decorate_lookup(discover_targets(parsed, catalog().values())))
+        def inspect(parsed):
+            entries = catalog()
+            return decorate_lookup(discover_targets(parsed, entries.values()), entries)
+
+        return _inspect_upload(doc_s, 's', 'AMENDMENT', inspect)
 
     @app.get('/api/demo/targets/candidates/{candidate_id}')
     def candidate_file(candidate_id: str):

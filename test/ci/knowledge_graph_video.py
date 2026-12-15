@@ -20,7 +20,7 @@ def record(page, base):
         graph.get_by_label('Tìm theo số hiệu hoặc tên văn bản').fill(number)
         graph.get_by_role('button', name='Tìm văn bản', exact=True).click()
         graph.locator('.graph-results').get_by_role('button', name=re.compile('^' + re.escape(number))).click()
-        graph.get_by_role('button', name='Xem bằng chứng quanh nút').click()
+        graph.get_by_role('button', name='Mở thông tin văn bản').click()
 
     choose('08/2014/TT-BTP')
     graph.get_by_role('button', name='Quan hệ trực tiếp · 05/2011/TT-BTP', exact=True).press('Enter')
@@ -34,8 +34,7 @@ def record(page, base):
     attributes.locator('summary').first.click()
     expect(attributes.locator('blockquote').first).to_be_visible()
     page.wait_for_timeout(1800)
-    graph.get_by_role('checkbox', name='Quan hệ trực tiếp', exact=True).uncheck()
-    graph.get_by_role('checkbox', name='Quan hệ ngữ nghĩa', exact=True).check()
+    graph.get_by_role('radio', name='Quan hệ ngữ nghĩa', exact=True).click()
     edges = graph.locator('.graph-edge').filter(has_text='Quan hệ ngữ nghĩa')
     expect(edges).to_have_count(3)
     edges.first.click()
