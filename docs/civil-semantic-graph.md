@@ -31,3 +31,22 @@ python -m backend.shared_demo --port 8002 --document-graph-file runtime/lightrag
 Tìm **99/2022/NĐ-CP**, mở **Quanh một văn bản**, rồi chọn cạnh **Quan hệ ngữ nghĩa**. Hai đầu cần khớp ID và số hiệu của nút, checksum của đồ thị và DOCX hiện có, vị trí và nguyên văn đã trích trong CLI. Nếu kiểm tra thất bại, web hiển thị lý do rà soát và vẫn mở các cạnh trực tiếp.
 
 Bộ lọc **Quan hệ trực tiếp** gom sửa đổi, bổ sung, bãi bỏ, dẫn chiếu và căn cứ. Khi mở bằng chứng, tên từng quan hệ vẫn được giữ. Cạnh **Quan hệ ngữ nghĩa** cho biết quy định ở đầu đích sử dụng nội dung gì từ quy định ở đầu nguồn.
+
+## Xét một chỉ dẫn sửa đổi trên cạnh đã có
+
+`verify_change(edge, change)` nhận một cạnh `SUPPORTED` và một chỉ dẫn đã liên kết. Khi chỉ dẫn mang `before_text`, `after_text` và `TextDiffResult`, hàm trả lời đúng một câu hỏi: thay đổi có chạm vào đoạn chữ tạo nên cạnh hay không.
+
+Các bước kiểm, dừng ở bước đầu tiên không thỏa:
+
+1. Cạnh phải `SUPPORTED`, đúng văn bản đích và đúng bản chụp của V1.
+2. Phạm vi của chỉ dẫn phải được xác định. `applicability` khác `APPLIES`, thao tác `UNRESOLVED`, mã rà soát về đích (`UNSUPPORTED_LOCATOR`, `TARGET_NOT_UNIQUE`, `UNSUPPORTED_COMPOUND_INSTRUCTION`, `QUOTED_TARGET_MISMATCH`, `TARGET_OTHER_DOCUMENT`) hoặc chỉ dẫn không nêu Điều thì trả `NEEDS_REVIEW`. Ngược lại, S nêu rõ sửa cả Điều hoặc cả khoản là một phạm vi hợp lệ: các khoản và điểm bên trong vẫn được xét.
+3. Vị trí chỉ dẫn phải trùng vị trí quy định tạo cạnh. So Điều, khoản rồi điểm; chỉ so các cấp mà cả hai bên đều nêu, nên chỉ dẫn sửa cả khoản vẫn chạm tới điểm nằm trong khoản đó. Lệch ở bất kỳ cấp nào thì trả `NO_IMPACT_SHOWN` trong phạm vi chỉ dẫn đang xét. Câu chữ hay lặp giữa các điểm liền nhau, nên vị trí mới là thứ phân định.
+4. Nguyên văn vai trò của cạnh phải xuất hiện **đúng một lần** trong `before_text`; nhiều hoặc không có thì `NEEDS_REVIEW`.
+5. Không có vùng Text Diff nào giao với khoảng vai trò thì `NO_IMPACT_SHOWN`. Phần chèn ngay tại biên của khoảng vẫn được tính là chạm.
+6. Chạy lại mẫu vai trò trên `after_text`. Không nhận dạng được vai trò cũ thì `NEEDS_REVIEW`.
+7. Vai trò vẫn nhận dạng được nhưng nguyên văn **không đổi** thì `NEEDS_REVIEW`; quy tắc chỉ đọc được phần chữ của chính nó nên không kết luận thay cho người rà soát.
+8. Nguyên văn vai trò đã khác thì `POTENTIALLY_AFFECTED`.
+
+Kết quả giữ `role_before`, `role_after`, các vùng Text Diff đã chạm, quy định ở đầu kia của cạnh và danh sách `limits`. Mọi trích dẫn là chuỗi con của nguồn đã nộp, nên bấm vào bằng chứng vẫn mở đúng vị trí. `POTENTIALLY_AFFECTED` nói rằng cách áp dụng của quy định kia **có thể** đổi theo; đây không phải kết luận pháp lý và chưa thay cho đối chiếu hồ sơ áp dụng thực tế.
+
+Kiểm thử: `python -m unittest test.context_suite.test_civil_semantic_graph -v`.
