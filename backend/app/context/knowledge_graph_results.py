@@ -27,6 +27,7 @@ class KnowledgeGraphResults:
         self.document_status = {node["document_id"]: node for node in self._read("nodes.json")}
         self.decisions = defaultdict(list)
         self.edges = []
+        self.rule_edges = []
         self.issues = []
         self.counts = Counter()
         checked = {}
@@ -60,6 +61,7 @@ class KnowledgeGraphResults:
                     "relation": "SEMANTIC", "rule_id": result["rule_id"], "evidence": evidence,
                     "status": status, "explanation": result["reason"], "impact_status": result["impact_status"],
                 })
+                self.rule_edges.append(result)
             self.counts[status] += 1
 
     def _read(self, filename):

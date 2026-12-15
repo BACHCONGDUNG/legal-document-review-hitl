@@ -14,7 +14,7 @@
 | Thuộc tính và đồ thị | Thuộc tính có span nguồn, hỗ trợ thêm thân không có Điều và phần kèm theo; quan hệ văn bản và pilot quan hệ ngữ nghĩa. | Tích hợp ranh giới phần kèm theo vào đối chiếu trực tiếp; mở rộng và đánh giá cạnh ngữ nghĩa. |
 | Semantic/Scorer | Quy tắc cục bộ giữ bằng chứng và null/review khi thiếu căn cứ. | LLM và rubric dân sự được duyệt, bộ nhãn đánh giá độc lập. |
 | Hiệu lực/chuyển tiếp | Trích và hiển thị một số mẫu có nguồn trong S. | Tính phạm vi áp dụng theo thời điểm, đối tượng và ngoại lệ. |
-| Tác động gián tiếp | Có pilot/ca quan hệ riêng. Báo cáo cấp S ghi indirect_analysis=NOT_RUN và indirect_impacts=null. | Tìm B, kiểm chứng cơ chế tác động từ trước–sau, tổng hợp bằng chứng vào báo cáo cấp S. |
+| Tác động gián tiếp | Báo cáo cấp S đối chiếu Text Diff của từng đích với các cạnh ngữ nghĩa gắn đúng bản V1 và ghi indirect_impacts (POTENTIALLY_AFFECTED / NEEDS_REVIEW / NO_IMPACT_SHOWN); còn NOT_RUN khi không có cạnh nào gắn với V1. | Tìm B, kiểm chứng cơ chế tác động từ trước–sau, tổng hợp bằng chứng vào báo cáo cấp S. |
 
 Báo cáo demo được giữ trong bộ nhớ tối đa tám lượt với thời gian không hoạt động 30 phút; ngữ cảnh được sao vào kết quả của từng đích. Ca web bật truy xuất ở PR #10 dùng LightRAG giả lập qua HTTP; ca tắt dùng cấu hình rỗng. Kiểm chứng provider thật của điểm nối cấp S còn cần thực hiện. Kết quả CI và các ca mẫu xác nhận phạm vi triển khai đã thử, còn yêu cầu nghiệm thu pháp lý và đánh giá toàn kho tiếp tục theo SRS.
 
