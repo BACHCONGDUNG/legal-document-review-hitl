@@ -357,6 +357,34 @@ function selectTargetAction(text, action) {
   return actionButton;
 }
 
+function appendIndirectImpacts(parent, report) {
+  const impacts = report.indirect_impacts || [];
+  if (!impacts.length) return;
+  const labels = {
+    POTENTIALLY_AFFECTED: 'Có thể bị ảnh hưởng', NEEDS_REVIEW: 'Cần rà soát',
+    NO_IMPACT_SHOWN: 'Chưa thấy tác động',
+  };
+  const details = node('details');
+  details.append(node('summary',impacts.length + ' nhận định tác động gián tiếp'));
+  for (const limit of report.indirect_summary?.limits || []) {
+    details.append(node('p',limit,'source'));
+  }
+  for (const impact of impacts) {
+    const related = impact.related_provision;
+    const place = related ? [related.number,
+      ['Điều ' + related.article, related.clause && 'khoản ' + related.clause,
+       related.point && 'điểm ' + related.point].filter(Boolean).join(' ')].join(' · ')
+      : 'chưa xác định quy định liên quan';
+    details.append(node('p',(labels[impact.status] || impact.status) + ' · ' + place,'review-reason'),
+      node('p','Từ chỉ dẫn sửa ' + impact.target_locator + ' của ' + impact.target_id,'source'),
+      node('p',impact.reason,'source'));
+    if (related?.source_ref) {
+      details.append(node('p',related.source_ref,'source'),node('blockquote',related.quote));
+    }
+  }
+  parent.append(details);
+}
+
 function renderAnalysisSummary(panel, report) {
   const summary = node('section',null,'result-card');
   summary.append(node('h3','Báo cáo tổng hợp văn bản S'),
@@ -368,7 +396,10 @@ function renderAnalysisSummary(panel, report) {
     node('p','Truy xuất ngữ cảnh: ' + ({
       NOT_RUN: 'chưa chạy', PARTIAL: 'mới có ở một phần các đích', COMPLETE: 'đã có kết quả ở tất cả đích'
     }[report.coverage.retrieval] || 'chưa rõ') + '.','source'),
-    node('p','Tác động gián tiếp: chưa phân tích.','review-reason'));
+    node('p','Tác động gián tiếp: ' + ({
+      NOT_RUN: 'chưa phân tích', PARTIAL: 'mới xét trong phạm vi quy tắc hiện có'
+    }[report.coverage.indirect_analysis] || 'chưa rõ') + '.','review-reason'));
+  appendIndirectImpacts(summary, report);
   if (report.unresolved_amendments.length) {
     const pending = node('details');
     pending.append(node('summary',report.unresolved_amendments.length + ' mục chưa xử lý'));

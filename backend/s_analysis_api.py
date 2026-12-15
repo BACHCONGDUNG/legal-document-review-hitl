@@ -15,7 +15,8 @@ from .app.s_analysis import Analysis, AnalysisStore, catalog_snapshot, source_bi
 from .main import DEADLINE_SECONDS, MAX_REFERENCE_FILES, _comparison_lock, _save_upload
 
 
-def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read_context, decorate_lookup=None):
+def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read_context,
+                        decorate_lookup=None, semantic_edges=None):
     store = AnalysisStore()
 
     @app.post('/api/demo/analyses')
@@ -29,7 +30,7 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
                 lookup = decorate_lookup(lookup, entries)
             binding = source_binding(parsed.document, file_digest(parsed.document.path))
             return store.add(Analysis(binding, catalog_snapshot(entries.values()), lookup,
-                                      extract_effect_info(parsed)))
+                                      extract_effect_info(parsed), semantic_edges))
 
         return inspect_upload(doc_s, 's', 'AMENDMENT', inspect)
 

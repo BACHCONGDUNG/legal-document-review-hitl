@@ -50,3 +50,9 @@ Các bước kiểm, dừng ở bước đầu tiên không thỏa:
 Kết quả giữ `role_before`, `role_after`, các vùng Text Diff đã chạm, quy định ở đầu kia của cạnh và danh sách `limits`. Mọi trích dẫn là chuỗi con của nguồn đã nộp, nên bấm vào bằng chứng vẫn mở đúng vị trí. `POTENTIALLY_AFFECTED` nói rằng cách áp dụng của quy định kia **có thể** đổi theo; đây không phải kết luận pháp lý và chưa thay cho đối chiếu hồ sơ áp dụng thực tế.
 
 Kiểm thử: `python -m unittest test.context_suite.test_civil_semantic_graph -v`.
+
+## Nối vào báo cáo cấp S
+
+Báo cáo cấp S chỉ dùng các cạnh đã qua kiểm tra nguồn của Knowledge Graph (`rule_edges`). Với mỗi đích đã có báo cáo đối chiếu, hệ thống giữ lại các cạnh có `source.version_sha256` trùng `content_sha256` của bản V1 đang dùng, rồi gọi `verify_change` cho từng chỉ dẫn của đích đó. Chỉ dẫn thuộc văn bản khác (`applicability = OTHER_DOCUMENT`) không được xét.
+
+Mỗi nhận định trong `indirect_impacts` ghi `target_id`, `amendment_id`, `target_locator`, chỉ dẫn nguồn trong S, quy định bị sửa ở V1, quy định liên quan ở B và lý do. `coverage.indirect_analysis` là `NOT_RUN` khi chưa có cạnh nào gắn với bản V1 đang dùng, và `PARTIAL` khi đã xét; không bao giờ là `COMPLETE` vì kho quy tắc hiện chỉ có một họ quy tắc. `POTENTIALLY_AFFECTED` nghĩa là người rà soát cần mở quy định của B, không phải kết luận pháp lý.

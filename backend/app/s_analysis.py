@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
+from .context import indirect_impact
 from .schemas.contracts import TargetRetrieval
 from .schemas.report_validation import validate_payload, validate_report
 
@@ -63,6 +64,7 @@ class Analysis:
     lookup_catalog: dict
     lookup: dict
     effects: list
+    semantic_edges: object = None
     analysis_id: str = field(default_factory=lambda: uuid4().hex)
     touched: float = field(default_factory=monotonic)
     lock: Lock = field(default_factory=Lock)
@@ -141,6 +143,7 @@ class Analysis:
                             'detail': item['review_reason'],
                         })
             targets.append(target)
+        impacts, indirect_status, indirect_warnings = self.indirect(targets)
         retrievals = [target['retrieval'] or {} for target in targets]
         retrieval_status = 'NOT_RUN'
         if any(retrieval.get('retrieval_attempted') for retrieval in retrievals):
@@ -159,18 +162,26 @@ class Analysis:
                                     'FAILED' if not analyzed else
                                     'PARTIAL' if unresolved or errors or any(
                                         t['status'] != 'SUCCESS' for t in targets) else 'COMPLETE'),
-                'retrieval': retrieval_status, 'indirect_analysis': 'NOT_RUN',
+                'retrieval': retrieval_status, 'indirect_analysis': indirect_status,
             },
             'targets': targets, 'unresolved_amendments': unresolved,
             'effect_info': self.effects,
-            'indirect_impacts': None,
+            'indirect_impacts': impacts,
+            'indirect_summary': indirect_impact.summary(impacts) if impacts else None,
             'status': 'PARTIAL' if useful else 'FAILED',
             'warnings': [{'code': code, 'message': message} for code, message in [
-                ('INDIRECT_ANALYSIS_NOT_RUN', 'Chưa phân tích tác động gián tiếp.'),
+                *indirect_warnings,
                 *[(code, 'Chưa nhận diện được chỉ dẫn thuộc mẫu hỗ trợ.') for code in self.lookup['issues']],
             ]],
             'errors': errors,
         }
+
+    def indirect(self, targets):
+        """Check the semantic edges of the corpus against this run's Text Diff."""
+        if self.semantic_edges is None:
+            return None, 'NOT_RUN', [('INDIRECT_ANALYSIS_NOT_RUN',
+                                      'Chưa phân tích tác động gián tiếp.')]
+        return indirect_impact.analyse(targets, self.semantic_edges() or [])
 
     def save_comparison(self, target_id, report, bindings, selection, context):
         validate_report(report)
