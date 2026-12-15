@@ -515,6 +515,22 @@ def _touched_regions(regions, span):
     return touched
 
 
+_UNIT_LEVELS = (("article", "Điều"), ("clause", "khoản"), ("point", "điểm"))
+
+
+def _other_unit(endpoint, change):
+    """Name the first locator level both sides state and disagree on.
+
+    Wording repeats between neighbouring units, so the locator decides whether
+    an instruction reaches the provision this edge is grounded on.
+    """
+    for field, label in _UNIT_LEVELS:
+        edge_value, change_value = endpoint.get(field), change.get(field)
+        if edge_value and change_value and str(change_value) != str(edge_value):
+            return f"{label} {change_value}"
+    return None
+
+
 def _impact(edge, change, status, reason, **evidence):
     return {
         "status": status, "reason": reason, "change": change, "edge_id": edge.get("id"),
@@ -553,10 +569,10 @@ def verify_change(edge, change):
             and isinstance(after, str) and regions is not None):
         return {"status": "NEEDS_REVIEW", "reason": "Cần đối chiếu trước/sau trong phạm vi cạnh.",
                 "change": change, "edge_id": edge.get("id")}
-    if (change.get("article") and edge["source"].get("article")
-            and str(change["article"]) != edge["source"]["article"]):
+    elsewhere = _other_unit(edge["source"], change)
+    if elsewhere:
         return _impact(edge, change, "NO_IMPACT_SHOWN",
-                       "Chỉ dẫn sửa Điều khác với Điều chứa quy định tạo cạnh; "
+                       f"Chỉ dẫn sửa {elsewhere} khác với vị trí quy định tạo cạnh; "
                        "trong phạm vi chỉ dẫn này chưa thấy tác động.")
     span = _single_span(before, role["value"])
     if span is None:

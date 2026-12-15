@@ -318,9 +318,37 @@ class ImpactFromTextDiffTests(unittest.TestCase):
         self.assertIn("duy nhất", result["reason"])
 
     def test_another_article_of_the_same_document_shows_no_impact(self):
-        change = self.change(self.BEFORE.replace("Sổ địa chính", "Cơ sở dữ liệu"), )
+        change = self.change(self.BEFORE.replace("Sổ địa chính", "Cơ sở dữ liệu"))
         change["article"] = "10"
-        self.assertEqual(verify_change(self.edge(), change)["status"], "NO_IMPACT_SHOWN")
+        result = verify_change(self.edge(), change)
+        self.assertEqual(result["status"], "NO_IMPACT_SHOWN")
+        self.assertIn("Điều 10", result["reason"])
+
+    def test_a_neighbouring_point_with_the_same_wording_shows_no_impact(self):
+        """Điểm b repeats the wording of điểm a, so only the locator separates them."""
+        point_b = self.BEFORE.replace("a) ", "b) ", 1)
+        change = self.change(point_b.replace("ghi, cập nhật nội dung đăng ký vào Sổ địa chính",
+                                             "cập nhật nội dung đăng ký vào Cơ sở dữ liệu", 1))
+        change["before_text"] = point_b
+        change["point"] = "b"
+        from backend.app.change_analysis.text_diff import compute_text_diff
+        change["text_diff"] = compute_text_diff(change)
+        result = verify_change(self.edge(), change)
+        self.assertEqual(result["status"], "NO_IMPACT_SHOWN")
+        self.assertIn("điểm b", result["reason"])
+
+    def test_amending_the_whole_clause_still_reaches_the_point(self):
+        """The instruction states no điểm, so the clause can carry điểm a with it."""
+        change = self.change(self.BEFORE.replace("Sổ địa chính", "Cơ sở dữ liệu"))
+        change["point"] = None
+        self.assertEqual(verify_change(self.edge(), change)["status"], "POTENTIALLY_AFFECTED")
+
+    def test_another_clause_of_the_same_article_shows_no_impact(self):
+        change = self.change(self.BEFORE.replace("Sổ địa chính", "Cơ sở dữ liệu"))
+        change["clause"] = "2"
+        result = verify_change(self.edge(), change)
+        self.assertEqual(result["status"], "NO_IMPACT_SHOWN")
+        self.assertIn("khoản 2", result["reason"])
 
     def test_a_rejected_edge_never_yields_an_impact(self):
         edge = self.edge()

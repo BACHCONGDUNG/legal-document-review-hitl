@@ -39,7 +39,7 @@ Bộ lọc **Quan hệ trực tiếp** gom sửa đổi, bổ sung, bãi bỏ, d
 Các bước kiểm, dừng ở bước đầu tiên không thỏa:
 
 1. Cạnh phải `SUPPORTED`, đúng văn bản đích và đúng bản chụp của V1.
-2. Chỉ dẫn sửa Điều khác với Điều chứa quy định tạo cạnh thì trả `NO_IMPACT_SHOWN` trong phạm vi chỉ dẫn đang xét.
+2. Vị trí chỉ dẫn phải trùng vị trí quy định tạo cạnh. So Điều, khoản rồi điểm; chỉ so các cấp mà cả hai bên đều nêu, nên chỉ dẫn sửa cả khoản vẫn chạm tới điểm nằm trong khoản đó. Lệch ở bất kỳ cấp nào thì trả `NO_IMPACT_SHOWN` trong phạm vi chỉ dẫn đang xét. Câu chữ hay lặp giữa các điểm liền nhau, nên vị trí mới là thứ phân định.
 3. Nguyên văn vai trò của cạnh phải xuất hiện **đúng một lần** trong `before_text`; nhiều hoặc không có thì `NEEDS_REVIEW`.
 4. Không có vùng Text Diff nào giao với khoảng vai trò thì `NO_IMPACT_SHOWN`. Phần chèn ngay tại biên của khoảng vẫn được tính là chạm.
 5. Chạy lại mẫu vai trò trên `after_text`. Không nhận dạng được vai trò cũ thì `NEEDS_REVIEW`.
