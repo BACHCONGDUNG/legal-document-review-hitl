@@ -8,7 +8,8 @@ Evidence comes only from the civil catalog (`ung_vien_dan_su.csv`). The catalog
 used to find V1 also holds the demo fixture and manifest files, which say
 nothing about the field of law, so they are never counted here. A document
 number alone is not identity either: when several civil rows share the number
-and the instruction does not tell them apart, the target stays "cần rà soát".
+and the instruction does not tell them apart, or when the row contradicts the
+issuer or date cited in S, the target stays "cần rà soát".
 The check never claims a document is outside civil law, because the catalog is
 not complete.
 """
@@ -16,7 +17,7 @@ import csv
 from functools import lru_cache
 
 from .document_processing.document_number import normalize_document_number
-from .document_processing.target_lookup import CIVIL_CATALOG_REL
+from .document_processing.target_lookup import CIVIL_CATALOG_REL, identity_conflict
 
 SCOPE_LIMITS = (
     "Căn cứ phạm vi chỉ dựa trên danh mục kho dân sự đang dùng; danh mục chưa đủ "
@@ -125,9 +126,17 @@ def _target_scope(target, civil_entries, rows):
         return review(f"Kho dân sự có bản mang số hiệu {number} nhưng cơ quan ban hành hoặc ngày "
                       "ban hành không khớp chỉ dẫn của S, nên chưa dùng làm căn cứ phạm vi.")
     if len(rows) > 1:
-        return review(f"Danh mục dân sự có {len(rows)} bản ghi mang số hiệu {number} mà chỉ dẫn "
-                      "chưa phân biệt được, nên chưa chốt được căn cứ phạm vi.")
+        usable = [row for row in rows
+                  if not identity_conflict(number, instructions, row["issuing_body"], row["date"])]
+        if len(usable) != 1:
+            return review(f"Danh mục dân sự có {len(rows)} bản ghi mang số hiệu {number} mà chỉ dẫn "
+                          "chưa phân biệt được, nên chưa chốt được căn cứ phạm vi.")
+        rows = usable
     row = rows[0]
+    conflict = identity_conflict(number, instructions, row["issuing_body"], row["date"])
+    if conflict:
+        return review(f"Danh mục dân sự có bản ghi mang số hiệu {number} nhưng {conflict}, "
+                      "nên chưa dùng làm căn cứ phạm vi.")
     return {**base, "status": "IN_SCOPE", "missing_v1": not row["has_file"],
             "reason": (f"{number} có trong danh mục kho dân sự.{_field_note(row)}"
                        + ("" if row["has_file"] else

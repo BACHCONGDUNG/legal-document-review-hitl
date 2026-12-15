@@ -84,6 +84,41 @@ class ScopeTests(unittest.TestCase):
         self.assertTrue(first["missing_v1"])
         self.assertIn("cần nộp V1", first["reason"])
 
+    def test_metadata_naming_another_issuer_than_s_stays_under_review(self):
+        """Chỉ dẫn ghi UBND Hà Nội, bản ghi ghi UBND Hải Phòng thì không phải cùng văn bản."""
+        quote = ("Sửa đổi Quyết định số 05/2021/QĐ-UBND ngày 10/02/2021 của Ủy ban nhân dân "
+                 "thành phố Hà Nội")
+        result = self.check(None, lookup([target("05/2021/QĐ-UBND", quote=quote)]), [],
+                            {"05/2021/QĐ-UBND": [row(issuing_body="Ủy ban nhân dân thành phố Hải Phòng")]})
+        first = result["targets"][0]
+        self.assertEqual(first["status"], "NEEDS_REVIEW")
+        self.assertIn("Hải Phòng", first["reason"])
+        self.assertIsNone(first["catalog"])
+
+    def test_metadata_matching_the_issuer_cited_in_s_is_in_scope(self):
+        quote = "Sửa đổi Quyết định số 05/2021/QĐ-UBND của Ủy ban nhân dân thành phố Hà Nội"
+        result = self.check(None, lookup([target("05/2021/QĐ-UBND", quote=quote)]), [],
+                            {"05/2021/QĐ-UBND": [row(issuing_body="Ủy ban nhân dân thành phố Hà Nội")]})
+        self.assertEqual(result["targets"][0]["status"], "IN_SCOPE")
+
+    def test_metadata_with_another_date_than_s_stays_under_review(self):
+        quote = "Sửa đổi Nghị định số 99/2022/NĐ-CP ngày 30/11/2022 của Chính phủ"
+        result = self.check(None, lookup([target("99/2022/NĐ-CP", quote=quote)]), [],
+                            {"99/2022/NĐ-CP": [row()]})
+        first = result["targets"][0]
+        self.assertEqual(first["status"], "NEEDS_REVIEW")
+        self.assertIn("01/01/2020", first["reason"])
+
+    def test_the_issuer_cited_in_s_can_pick_one_of_two_metadata_rows(self):
+        quote = "Sửa đổi Quyết định số 05/2021/QĐ-UBND của Ủy ban nhân dân thành phố Hà Nội"
+        rows = [row("1", issuing_body="Ủy ban nhân dân thành phố Hải Phòng"),
+                row("2", issuing_body="Ủy ban nhân dân thành phố Hà Nội")]
+        result = self.check(None, lookup([target("05/2021/QĐ-UBND", quote=quote)]), [],
+                            {"05/2021/QĐ-UBND": rows})
+        first = result["targets"][0]
+        self.assertEqual(first["status"], "IN_SCOPE")
+        self.assertEqual(first["catalog"]["catalog_id"], "2")
+
     def test_two_metadata_rows_without_a_docx_stay_under_review(self):
         result = self.check(None, lookup([target("21/2021/NĐ-CP")]), [],
                             {"21/2021/NĐ-CP": [row("1", has_file=False), row("2", has_file=False)]})
