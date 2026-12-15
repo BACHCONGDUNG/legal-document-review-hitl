@@ -104,10 +104,10 @@ class Analysis:
             warnings = {}
             target['instruction_results'] = {}
             if completed:
-                target.update(completed)
+                target.update({name: value for name, value in completed.items() if name != 'indirect_review'})
                 if completed['indirect_review'] is not None:
                     target['indirect_review'] = {key: value for key, value in completed['indirect_review'].items()
-                                                 if key != 'items'}
+                                                 if key not in {'items', 'references'}}
                 report = target['report']
                 target['status'] = report['status']
                 analyzed += any(result['text_diff'] is not None for result in report['results'])
@@ -156,14 +156,26 @@ class Analysis:
                                                   for retrieval in retrievals) else 'PARTIAL')
         indirect_runs = [comparison['indirect_review'] for comparison in self.comparisons.values()
                          if comparison['indirect_review']]
-        checked = [run for run in indirect_runs if run['state'] != 'NOT_RUN']
+        def review_state(run):
+            return run.get('state', run.get('status', 'NOT_RUN'))
+
+        checked = [run for run in indirect_runs if review_state(run) != 'NOT_RUN']
         indirect_status = 'NOT_RUN'
         if checked:
             indirect_status = ('COMPLETE' if len(checked) == len(targets)
-                               and all(run['state'] == 'COMPLETE' for run in checked)
+                               and all(review_state(run) == 'COMPLETE' for run in checked)
                                and not unresolved else 'PARTIAL')
-        indirect_issues = list(dict.fromkeys(message for run in indirect_runs for message in run['issues']))
-        impacts = [item for run in checked for item in run['items']] if checked else None
+        indirect_warnings = list(dict.fromkeys(
+            warning for run in indirect_runs
+            for warning in [*run.get('warnings', ()),
+                            *(('INDIRECT_ANALYSIS_LIMIT', message) for message in run.get('issues', ()))]
+        ))
+        impacts, references = [], []
+        for key, comparison in self.comparisons.items():
+            run = comparison['indirect_review']
+            if run and review_state(run) != 'NOT_RUN':
+                impacts.extend({'target_id': key, **item} for item in run['items'])
+                references.extend({'target_id': key, **item} for item in run.get('references', ()))
         return {
             'analysis_id': self.analysis_id,
             'amendment_document': self.amendment_document,
@@ -179,17 +191,19 @@ class Analysis:
                                         t['status'] != 'SUCCESS' for t in targets) else 'COMPLETE'),
                 'retrieval': retrieval_status, 'indirect_analysis': indirect_status,
                 'indirect_snapshot_ids': sorted({run['snapshot_id'] for run in checked if 'snapshot_id' in run}),
-                'indirect_scope': 'VERIFIED_GRAPH_EDGES' if checked else None,
+                'indirect_scope': ('VERIFIED_GRAPH_EDGES' if any('snapshot_id' in run for run in checked)
+                                   else None),
             },
             'targets': targets, 'unresolved_amendments': unresolved,
             'effect_info': self.effects,
-            'indirect_impacts': impacts,
+            'indirect_impacts': impacts if checked else None,
+            'indirect_references': references,
             'indirect_summary': indirect_summary(impacts) if impacts else None,
             'status': 'PARTIAL' if useful else 'FAILED',
             'warnings': [{'code': code, 'message': message} for code, message in [
                 *([('INDIRECT_ANALYSIS_NOT_RUN', 'Chưa phân tích tác động gián tiếp.')]
                   if indirect_status == 'NOT_RUN' else []),
-                *[('INDIRECT_ANALYSIS_LIMIT', message) for message in indirect_issues],
+                *indirect_warnings,
                 *[(code, 'Chưa nhận diện được chỉ dẫn thuộc mẫu hỗ trợ.') for code in self.lookup['issues']],
             ]],
             'errors': errors,

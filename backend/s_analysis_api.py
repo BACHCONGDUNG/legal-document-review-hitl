@@ -9,15 +9,20 @@ from uuid import uuid4
 from fastapi import File, Form, HTTPException, Response, UploadFile
 
 from .app.context.related_provisions import analyze_related_provisions
+from .app.change_analysis.indirect_explanation import (
+    ImpactAssessment, IndirectExplanationRun, provision_locator, rule_source_windows,
+)
+from .app.context import indirect_impact
 from .app.document_processing.effect_extractor import extract_effect_info
 from .app.document_processing.target_lookup import discover_targets, file_digest
 from .app.pipeline import PipelineInputError, run_comparison
-from .app.s_analysis import Analysis, AnalysisStore, catalog_snapshot, source_binding
+from .app.s_analysis import Analysis, AnalysisStore, catalog_snapshot, instruction_id, source_binding
 from .main import DEADLINE_SECONDS, MAX_REFERENCE_FILES, _comparison_lock, _save_upload
 
 
 def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read_context, decorate_lookup=None,
-                        *, require_graph=None, snapshot_root=None):
+                        *, require_graph=None, snapshot_root=None, impact_evaluator=None,
+                        impact_model=None, impact_transport=None):
     store = AnalysisStore()
 
     @app.post('/api/demo/analyses')
@@ -56,9 +61,12 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
                 target = analysis.target(target_id)
                 attempt = {'candidate_id': candidate_id, 'validation_catalog': None, 'error': None}
                 try:
-                    report, bindings, selection, context = compare_target(
+                    report, bindings, selection, context, indirect = compare_target(
                         analysis, target, doc_v1, doc_s, references, candidate_id,
-                        catalog, compare_with_context, read_context, attempt)
+                        catalog, compare_with_context, read_context, attempt,
+                        require_graph=require_graph, snapshot_root=snapshot_root,
+                        impact_evaluator=impact_evaluator, impact_model=impact_model,
+                        impact_transport=impact_transport)
                     if report['errors']:
                         problem = report['errors'][0]
                         attempt['error'] = {'code': problem['code'], 'message': problem['message']}
@@ -68,16 +76,6 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
                             'message': 'Lần đối chiếu mới chưa có kết quả dùng được. Báo cáo trước vẫn được giữ.',
                         }
                     else:
-                        indirect = None
-                        if require_graph and any(result['text_diff'] is not None for result in report['results']):
-                            try:
-                                graph = require_graph()
-                            except HTTPException as exc:
-                                indirect = {'state': 'NOT_RUN', 'issues': [exc.detail['message']], 'items': []}
-                            else:
-                                instructions = {tuple(item['source_refs']): item for item in target['instructions']}
-                                indirect = analyze_related_provisions(
-                                    graph, snapshot_root, target_id, report, bindings, instructions)
                         analysis.save_comparison(target_id, report, bindings, selection, context, indirect)
                 except PipelineInputError as exc:
                     attempt['error'] = {'code': exc.code, 'message': str(exc)}
@@ -91,7 +89,9 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
 
 
 def compare_target(analysis, target, base, amendment, references, candidate_id,
-                   catalog, compare_with_context, read_context, attempt):
+                   catalog, compare_with_context, read_context, attempt, *,
+                   require_graph=None, snapshot_root=None, impact_evaluator=None,
+                   impact_model=None, impact_transport=None):
     if len(references) > MAX_REFERENCE_FILES:
         raise PipelineInputError('TOO_MANY_REFERENCES', 'Quá số file tham chiếu cho phép.')
     if not _comparison_lock.acquire(blocking=False):
@@ -137,7 +137,15 @@ def compare_target(analysis, target, base, amendment, references, candidate_id,
                 'validation_catalog': attempt['validation_catalog'],
             }
 
+            source_blocks = {}
+
             def analyze(parsed, comparison_id, inner_deadline):
+                if impact_evaluator is not None or require_graph:
+                    source_blocks.update({
+                        doc.document.document_id: {block['source_ref']: block['text']
+                                                   for block in doc.tree['source_blocks']}
+                        for doc in parsed if doc.document.document_id in {'s', 'v1'}
+                    })
                 return compare_with_context(parsed, comparison_id, inner_deadline,
                                             source_catalog=entries.values, expected_base_number=expected)
 
@@ -146,6 +154,96 @@ def compare_target(analysis, target, base, amendment, references, candidate_id,
                         candidate['source'] if candidate and doc.document_id == 'v1' else None)
                         for doc in documents}
             # Take the context snapshot while the comparison lock still protects the run.
-            return report, bindings, selection, read_context(report['comparison_id'])
+            context = read_context(report['comparison_id'])
+            indirect = None
+            if impact_evaluator is not None and not report['errors'] and report['status'] != 'FAILED':
+                indirect = explain_impacts(impact_evaluator, impact_model, impact_transport, expected,
+                                           report, bindings, source_blocks, deadline)
+            elif require_graph and not report['errors'] and any(row['text_diff'] is not None
+                                                                  for row in report['results']):
+                try:
+                    graph = require_graph()
+                except HTTPException as exc:
+                    indirect = {'state': 'NOT_RUN', 'issues': [exc.detail['message']], 'items': []}
+                else:
+                    lookup = {tuple(item['source_refs']): item for item in target['instructions']}
+                    if graph.corpus_binding is None and graph.rule_edges:
+                        # Explicitly supplied rule graphs can use the explanation contract.
+                        indirect = explain_rule_impacts(graph.rule_edges, impact_model, impact_transport,
+                                                        expected, report, bindings, source_blocks, deadline)
+                    else:
+                        indirect = analyze_related_provisions(graph, snapshot_root, expected, report, bindings, lookup)
+                        if indirect['items'] or indirect.get('references'):
+                            explain_verified_impacts(indirect, graph.rule_edges, impact_model, impact_transport,
+                                                     report, bindings, source_blocks, deadline)
+            return report, bindings, selection, context, indirect
     finally:
         _comparison_lock.release()
+
+
+def explain_impacts(evaluator, model, transport, target_id, report, bindings, source_blocks, deadline):
+    try:
+        assessments = evaluator(target_id, report, bindings, source_blocks)
+        if assessments is None:
+            return None
+        rows = {row['amendment']['amendment_id']: row for row in report['results']
+                if row['text_diff'] is not None and row['amendment']['applicability'] == 'APPLIES'}
+        run = IndirectExplanationRun(model, deadline, transport=transport)
+        items, rejected = [], False
+        for impact in assessments:
+            row = rows.get(impact.text_diff['amendment_id'])
+            if (row is None or row['text_diff'] != impact.text_diff
+                    or instruction_id(row['amendment']['instruction']) != impact.instruction_id):
+                rejected = True
+                continue
+            items.append(run.explain(impact, row['amendment'], source_blocks, bindings))
+        warnings = [('INDIRECT_ASSESSMENT_MISMATCH', 'Một quyết định không khớp với chỉ dẫn và Text Diff.')] if rejected else []
+        return {'items': items, 'status': 'PARTIAL', 'warnings': warnings}
+    except (AttributeError, KeyError, OSError, TimeoutError, TypeError, ValueError):
+        return {'items': [], 'status': 'PARTIAL',
+                'warnings': [('INDIRECT_ASSESSMENT_UNAVAILABLE', 'Chưa đọc được kết quả xét tác động.')]}
+
+
+def explain_rule_impacts(edges, model, transport, target_id, report, bindings, source_blocks, deadline):
+    if edges is None:
+        return None
+    impacts, status, warnings = indirect_impact.analyse(
+        [{'target_id': target_id, 'report': report, 'source_bindings': bindings}], edges)
+    if impacts is None:
+        return {'items': [], 'status': status, 'warnings': warnings}
+    result = {'items': impacts, 'status': status, 'warnings': warnings}
+    explain_verified_impacts(result, edges, model, transport, report, bindings, source_blocks, deadline)
+    return result
+
+
+def explain_verified_impacts(result, edges, model, transport, report, bindings, source_blocks, deadline):
+    """Add source-bound explanations without changing matching or review decisions."""
+    edge_by_id = {edge.get('id'): edge for edge in edges}
+    rows = {row['amendment']['amendment_id']: row for row in report['results']}
+    run = IndirectExplanationRun(model, deadline, transport=transport)
+    for impact in [*result['items'], *result.get('references', ())]:
+        row = rows.get(impact.get('amendment_id'))
+        amendment = row['amendment'] if row else None
+        related = impact.get('related_provision')
+        edge = edge_by_id.get(impact.get('edge_id'), {})
+        impact['explanation'] = dict(state='NEEDS_REVIEW', mode=model.mode,
+                                     issue='INDIRECT_INSUFFICIENT_EVIDENCE', points=[])
+        impact['evidence'] = []
+        if related:
+            related['locator'] = provision_locator(related)
+        if amendment is not None:
+            impact['instruction_id'] = instruction_id(amendment['instruction'])
+        try:
+            sources = rule_source_windows(impact, amendment, source_blocks, bindings, edge)
+            impact['evidence'] = [source.model_dump() for source in sources]
+            if row and row['text_diff'] is not None and related:
+                assessment = ImpactAssessment(
+                    instruction_id=impact['instruction_id'], text_diff=row['text_diff'], edge_id=impact['edge_id'],
+                    related_provision={key: related[key] for key in ('document_id', 'number', 'locator', 'version_sha256')},
+                    status=impact['status'], reason=impact['reason'], limits=impact.get('limits', ()), evidence=sources,
+                )
+                explanation = run.explain(assessment, amendment, source_blocks, bindings)
+                impact.update(explanation=explanation['explanation'], evidence=explanation['evidence'])
+        except (KeyError, TypeError, ValueError):
+            # A missing source window does not discard a decision made by the rule.
+            continue

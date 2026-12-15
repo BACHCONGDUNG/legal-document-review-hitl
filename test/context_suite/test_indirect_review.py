@@ -11,6 +11,7 @@ from zipfile import ZipFile, ZipInfo
 
 from fastapi.testclient import TestClient
 
+from backend.app.change_analysis.semantic_provider import SemanticModel
 from backend.app.context.corpus_document_graph import build_corpus_graph
 from backend.app.context.document_graph import CATALOG_PATH, CORPUS_DIR
 from backend.app.document_processing.parser.legal_structure_parser import parse_docx
@@ -121,7 +122,8 @@ class IndirectReviewTests(unittest.TestCase):
 
     def setUp(self):
         app = create_app(settings={}, runtime=self.output / 'runtime', document_graph_path=self.graph_file,
-                         snapshot_root=self.root, knowledge_results=self.knowledge)
+                         snapshot_root=self.root, knowledge_results=self.knowledge,
+                         impact_model=SemanticModel(mode='LLM_MOCK'))
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
 
@@ -151,6 +153,8 @@ class IndirectReviewTests(unittest.TestCase):
         self.assertEqual(related['version_sha256'], RG07['related_document']['version_sha256'])
         self.assertIn(RG07['related_document']['quote'], related['quote'])
         self.assertTrue(semantic['context_evidence'])
+        self.assertEqual(semantic['explanation']['state'], 'EXPLAINED')
+        self.assertIn('B_USAGE', {source['purpose'] for source in semantic['evidence']})
 
     def test_rg06_another_article_excluded_even_though_semantic_edge_exists(self):
         report = compare(self.client, amendment_fixture('RG-06'))
@@ -182,6 +186,10 @@ class IndirectReviewTests(unittest.TestCase):
         self.assertEqual(report['coverage']['targets_with_diff'], 1)
         self.assertEqual(report['coverage']['indirect_analysis'], 'COMPLETE')
         self.assertEqual(report['indirect_impacts'], [])
+        reference, = report['indirect_references']
+        self.assertTrue(reference['reference_only'])
+        self.assertEqual(reference['related_provision']['number'], V1_NUMBER)
+        self.assertIn('B_REFERENCE', {source['purpose'] for source in reference['evidence']})
 
     def test_valid_new_bytes_do_not_inherit_edges_of_the_other_version(self):
         tree = parse_docx(V1)

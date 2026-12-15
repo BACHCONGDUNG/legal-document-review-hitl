@@ -6,7 +6,7 @@ import re
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
-from .civil_semantic_graph import verify_change
+from .civil_semantic_graph import sets_registration_event, verify_change
 from .document_graph import CORPUS_DIR, _CITATION, _CITES, _number
 from ..document_processing.document_adapter import adapt_documents
 from ..document_processing.parser.legal_structure_parser import parse_docx
@@ -123,7 +123,7 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
                     issues=['Không có đúng một văn bản V1 khớp số hiệu và bản chụp trong đồ thị.'])
     base_id = matches[0]['id']
     corpus = (root / CORPUS_DIR).resolve()
-    items, issues = [], []
+    items, references, issues = [], [], []
     if graph.summary.get('semantic_data_status') not in {'PILOT', 'CORPUS_RULES'}:
         issues.append('Chưa có đầy đủ cạnh ngữ nghĩa đã xác minh. Đã xét các cạnh dẫn chiếu đủ dữ liệu.')
     if graph.summary.get('semantic_data_status') == 'PILOT':
@@ -199,9 +199,9 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
                 amended, related = (first, second) if first['document_id'] == base_id else (second, first)
                 amended_role = (amended.get('semantic_role') or {}).get('code', '')
                 related_role = (related.get('semantic_role') or {}).get('code', '')
-                # The graph is undirected. Only the side using this event belongs
-                # in the list of provisions that depend on the amended wording.
-                if amended_role.startswith('sets_') and related_role.startswith('uses_'):
+                forward = sets_registration_event(amended_role) and related_role.startswith('uses_')
+                reference = amended_role.startswith('uses_') and sets_registration_event(related_role)
+                if forward or reference:
                     candidates.append((edge, _key(amended), amended, related, conditions))
         except source_errors:
             issues.append(f'Không đối chiếu được vị trí hoặc đoạn nguồn của cạnh {edge["id"]}.')
@@ -240,12 +240,16 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
             if not _contains(changed_key, dependent_key) or len(base_units.get(dependent_key, [])) != 1:
                 continue
             unit = base_units[dependent_key][0]
+            assessment_fields = {}
+            reference_only = False
             if dependency:
                 role = dependency['semantic_role']
                 start, end = (role[field] - dependency['start'] for field in ('start', 'end'))
                 if not _touched(before, changes, dependency['quote'], start, end):
                     continue
-                reason = edge['explanation']
+                reference_only = not sets_registration_event(role['code'])
+                reason = ('Quy định xác định mốc là căn cứ để đối chiếu với phần sử dụng mốc vừa thay đổi.'
+                          if reference_only else edge['explanation'])
                 if rule := rules.get(edge['id']):
                     assessment = verify_change(rule, dict(
                         target_id=base_id, target_version_sha256=digest, **_location(changed_key),
@@ -255,6 +259,9 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
                     if assessment['status'] == 'NO_IMPACT_SHOWN':
                         continue
                     reason += ' ' + assessment['reason']
+                    assessment_fields = {field: assessment[field] for field in
+                                         ('role_before', 'role_after', 'changed_regions', 'limits')
+                                         if field in assessment}
             else:
                 if dependent_key == changed_key:
                     unit_quote = before
@@ -269,12 +276,13 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
             if identity in seen:
                 continue
             seen.add(identity)
-            items.append(dict(
+            destination = references if reference_only else items
+            destination.append(dict(
                 id=f'{number}:{item["amendment_id"]}:{edge["id"]}:{related["start"]}',
                 target_id=number, amendment_id=item['amendment_id'], edge_id=edge['id'],
                 target_locator=item['target_locator'], relation_type=edge['relation'],
                 relation_status='SUPPORTED', status='NEEDS_REVIEW', review_status='NEEDS_REVIEW',
-                impact_status='NOT_ASSESSED', rule_id=edge.get('rule_id'),
+                impact_status='NOT_ASSESSED', rule_id=edge.get('rule_id'), reference_only=reference_only,
                 reason=reason, instruction=instruction, after_evidence=[
                     e for e in item['evidence'] if e['document_id'] == 's'
                     and e != item['instruction'] and e['source_refs'] != [instruction.get('scope_ref')]
@@ -284,6 +292,7 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
                 dependency=dependency, amended_provision=dependency,
                 related_provision=related, context_evidence=conditions,
                 text_diff=result['text_diff'], before_text=before, after_text=item['after_text'],
+                **assessment_fields,
             ))
-    return dict(state='PARTIAL' if issues else 'COMPLETE', items=items,
+    return dict(state='PARTIAL' if issues else 'COMPLETE', items=items, references=references,
                 issues=list(dict.fromkeys(issues)), snapshot_id=snapshot)

@@ -386,14 +386,84 @@ function appendProvisionSource(parent, title, evidence) {
   parent.append(details);
 }
 
+function renderIndirectImpacts(summary, report, impacts) {
+  const group = node('section');
+  group.append(node('h4',impacts.every(impact => impact.reference_only)
+    ? 'Căn cứ đối chiếu' : 'Tác động gián tiếp · Kết quả quy tắc'));
+  for (const limit of report.indirect_summary?.limits || []) group.append(node('p',limit,'source'));
+  const statusText = {
+    POTENTIALLY_AFFECTED: 'Có khả năng bị ảnh hưởng',
+    NO_IMPACT_SHOWN: 'Chưa thấy tác động trong phạm vi đã xét',
+    NEEDS_REVIEW: 'Quy tắc yêu cầu rà soát'
+  };
+  const pointLabels = {
+    DIRECT_CHANGE: 'S thay đổi nội dung gì ở V1',
+    B_USAGE: 'B sử dụng nội dung đó ra sao',
+    B_REFERENCE: 'Căn cứ đối chiếu · Quy định xác định mốc',
+    RULE_BASIS: 'Căn cứ xét rà soát'
+  };
+  const reviewReasons = {
+    INDIRECT_INSUFFICIENT_EVIDENCE: 'Chưa đủ bằng chứng để diễn giải. Kết quả quy tắc vẫn được giữ.',
+    INDIRECT_LLM_SOURCE_REJECTED: 'Phản hồi LLM không khớp nguồn đã cấp. Kết quả quy tắc vẫn được giữ.',
+    INDIRECT_LLM_UNAVAILABLE: 'Chưa có LLM để diễn giải. Kết quả quy tắc vẫn được giữ.'
+  };
+  for (const impact of impacts) {
+    const card = node('section',null,'result-card indirect-impact');
+    const related = impact.related_provision;
+    const explanation = impact.explanation;
+    const sources = new Map(impact.evidence.map(source => [source.id,source]));
+    function appendSources(parent, title, values) {
+      if (!values.length) return;
+      const details = node('details');
+      details.append(node('summary',title));
+      for (const source of values) {
+        const side = source.purpose.split('_')[0];
+        const name = side === 'B' ? related?.number : impact.target_id;
+        const prefix = source.purpose === 'B_REFERENCE' ? 'B · Căn cứ đối chiếu' : side;
+        details.append(node('p',prefix + ' · ' + (side === 'S' ? report.amendment_document.filename : name)
+          + ' · ' + source.locator + ' · ' + source.source_ref,'source'),
+          node('blockquote',source.quote));
+      }
+      parent.append(details);
+    }
+    card.append(node('h5',related ? related.number + ' · ' + related.locator : 'Chưa xác định quy định liên quan'),
+      node('p',statusText[impact.status] || impact.status),
+      node('p',impact.reason),
+      node('p',[impact.target_id,impact.instruction_id].filter(Boolean).join(' · '),'source'));
+    if (impact.simulated_s) card.append(node('p','S mô phỏng','review-reason'));
+    if (explanation.mode === 'LLM_MOCK' || explanation.mode === 'LLM_HTTP_SIMULATED') {
+      card.append(node('p','LLM mô phỏng','source'));
+    }
+    if (explanation.state === 'NEEDS_REVIEW') {
+      renderReview(card,true,reviewReasons[explanation.issue] ||
+        'Lượt gọi LLM chưa tạo được lời giải thích. Kết quả quy tắc vẫn được giữ.');
+      appendSources(card,'Mở nguồn hiện có',impact.evidence);
+      if (related?.quote && !impact.evidence.some(source=>source.purpose === 'B_USAGE' || source.purpose === 'B_REFERENCE')) {
+        const source = node('details');
+        source.append(node('summary','Mở đoạn nguồn B đã xét'),
+          node('p',related.locator + ' · ' + related.source_ref,'source'),node('blockquote',related.quote));
+        card.append(source);
+      }
+    }
+    for (const point of explanation.points) {
+      card.append(node('h6',pointLabels[point.kind]),node('p',point.text));
+      appendSources(card,'Mở bằng chứng · ' + pointLabels[point.kind],
+        point.evidence_ids.map(id=>sources.get(id)).filter(Boolean));
+    }
+    for (const limit of impact.limits || []) card.append(node('p',limit,'source'));
+    group.append(card);
+  }
+  summary.append(group);
+}
+
 function renderIndirectReview(parent, report) {
   const section = node('section',undefined,'impact-review');
   const state = report.coverage.indirect_analysis;
-  const items = report.indirect_impacts || [];
+  const items = (report.indirect_impacts || []).filter(impact => impact.relation_status);
   section.append(node('h4','Quy định liên quan cần rà soát'));
   if (state === 'NOT_RUN') {
     section.append(node('p','Chưa rà soát quy định liên quan.','review-reason'));
-  } else if (!items.length) {
+  } else if (!report.indirect_impacts?.length) {
     section.append(node('p','Chưa tìm thấy quy định có đủ bằng chứng trong phạm vi đã đối chiếu.'));
   }
   if (state === 'PARTIAL') {
@@ -427,6 +497,20 @@ function renderIndirectReview(parent, report) {
     for (const evidence of item.context_evidence) {
       appendProvisionSource(card,'Xem điều kiện áp dụng',evidence);
     }
+    if (item.explanation?.state === 'EXPLAINED') {
+      const explanation = node('details');
+      explanation.append(node('summary','Diễn giải từ bằng chứng'));
+      const sources = new Map(item.evidence.map(source => [source.id,source]));
+      for (const point of item.explanation.points) {
+        explanation.append(node('p',point.text));
+        for (const id of point.evidence_ids) {
+          const evidence = sources.get(id);
+          if (evidence) appendProvisionSource(explanation,evidence.locator,
+            {...evidence, source_refs:[evidence.source_ref]});
+        }
+      }
+      card.append(explanation);
+    }
     section.append(card);
   }
   parent.append(section);
@@ -444,6 +528,10 @@ function renderAnalysisSummary(panel, report) {
       NOT_RUN: 'chưa chạy', PARTIAL: 'mới có ở một phần các đích', COMPLETE: 'đã có kết quả ở tất cả đích'
     }[report.coverage.retrieval] || 'chưa rõ') + '.','source'));
   renderIndirectReview(summary, report);
+  const otherAssessments = (report.indirect_impacts || []).filter(impact => !impact.relation_status);
+  if (otherAssessments.length || report.indirect_references?.length) {
+    renderIndirectImpacts(summary, report, [...otherAssessments, ...(report.indirect_references || [])]);
+  }
   if (report.unresolved_amendments.length) {
     const pending = node('details');
     pending.append(node('summary',report.unresolved_amendments.length + ' chỉ dẫn cần rà soát'));

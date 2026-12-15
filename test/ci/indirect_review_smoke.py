@@ -31,6 +31,7 @@ def verify(page, base, *, recording):
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto(base)
+    page.locator('#target-lookup').wait_for(state='attached')
     report = submit(page, 'RG-07')
     result = report.locator('article').filter(has_text='21/2021/NĐ-CP')
     expect(result).to_have_count(1)
