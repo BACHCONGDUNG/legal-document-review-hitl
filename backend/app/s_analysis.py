@@ -10,6 +10,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from .context import indirect_impact
+from .s_scope import scope_warnings
 from .schemas.contracts import TargetRetrieval
 from .schemas.report_validation import validate_payload, validate_report
 
@@ -172,8 +173,7 @@ class Analysis:
             'indirect_summary': indirect_impact.summary(impacts) if impacts else None,
             'status': 'PARTIAL' if useful else 'FAILED',
             'warnings': [{'code': code, 'message': message} for code, message in [
-                *([('S_SCOPE_NEEDS_REVIEW', self.scope['reason'])]
-                  if self.scope and self.scope['status'] != 'IN_SCOPE' else []),
+                *scope_warnings(self.scope),
                 *indirect_warnings,
                 *[(code, 'Chưa nhận diện được chỉ dẫn thuộc mẫu hỗ trợ.') for code in self.lookup['issues']],
             ]],

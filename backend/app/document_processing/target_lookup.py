@@ -37,6 +37,8 @@ class Candidate:
     effective_date: str = ''
     validity_status: str = ''
     issuing_body: str = ''
+    field_label: str = ''
+    sector: str = ''
     origin: str = 'MANIFEST'
 
     @property
@@ -185,6 +187,8 @@ def _load_civil_candidates(root, data_dir):
                 effective_date=eff_date,
                 validity_status=validity,
                 issuing_body=body,
+                field_label=(row.get('linh_vuc') or '').strip(),
+                sector=(row.get('nganh') or '').strip(),
                 origin='CIVIL_CORPUS',
             ))
     return items

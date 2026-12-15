@@ -362,9 +362,30 @@ function scopeLine(report) {
   if (!scope) return node('p','Phạm vi dân sự: chưa kiểm tra.','source');
   const label = scope.status === 'IN_SCOPE'
     ? 'Phạm vi dân sự: có căn cứ trong kho.' : 'Phạm vi dân sự: cần rà soát.';
-  const line = node('p', label + ' ' + scope.reason,
-    scope.status === 'IN_SCOPE' ? 'source' : 'review-reason');
-  return line;
+  return node('p', label + ' ' + scope.reason,
+    scope.status === 'IN_SCOPE' && !scope.targets_needing_review ? 'source' : 'review-reason');
+}
+
+function appendScopeDetails(parent, report) {
+  const scope = report.scope_check;
+  const rows = scope ? [...scope.targets, ...scope.unresolved] : [];
+  if (!rows.length) return;
+  const details = node('details');
+  details.append(node('summary','Phạm vi theo từng đích (' + rows.length + ')'));
+  for (const limit of scope.limits || []) details.append(node('p',limit,'source'));
+  for (const row of rows) {
+    const name = row.document_number
+      || (row.mentioned_numbers?.length ? row.mentioned_numbers.join(', ') : 'Chưa rõ số hiệu');
+    details.append(node('p',(row.status === 'IN_SCOPE' ? 'Trong phạm vi · ' : 'Cần rà soát · ') + name,
+      row.status === 'IN_SCOPE' ? 'source' : 'review-reason'));
+    details.append(node('p',row.reason,'source'));
+    if (row.catalog?.title) details.append(node('p',row.catalog.title,'source'));
+    if (row.instruction_refs?.length) {
+      details.append(node('p','Chỉ dẫn trong S · ' + row.instruction_refs.join(', '),'source'));
+    }
+    if (row.instruction_quote) details.append(node('blockquote',row.instruction_quote));
+  }
+  parent.append(details);
 }
 
 function appendIndirectImpacts(parent, report) {
@@ -412,6 +433,7 @@ function renderAnalysisSummary(panel, report) {
     node('p','Tác động gián tiếp: ' + ({
       NOT_RUN: 'chưa phân tích', PARTIAL: 'mới xét trong phạm vi quy tắc hiện có'
     }[report.coverage.indirect_analysis] || 'chưa rõ') + '.','review-reason'));
+  appendScopeDetails(summary, report);
   appendIndirectImpacts(summary, report);
   if (report.unresolved_amendments.length) {
     const pending = node('details');
