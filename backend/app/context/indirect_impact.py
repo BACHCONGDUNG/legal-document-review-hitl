@@ -74,9 +74,10 @@ def _change(result, codes, document_id, version_sha256):
 
 
 def _bound_edges(edges, binding, number):
-    """Split edges of the V1 snapshot in use into usable ones and conflicting ones.
+    """Split edges touching the V1 snapshot in use into usable and conflicting.
 
-    A snapshot digest alone is not identity: if the edge was built on a document
+    The edge is undirected, so either endpoint may be the amended provision. A
+    snapshot digest alone is not identity: if that endpoint belongs to a document
     with another number, the two facts disagree and the edge is kept for review
     rather than used as a basis for an impact.
     """
@@ -85,14 +86,16 @@ def _bound_edges(edges, binding, number):
         return [], []
     usable, conflicting = [], []
     for edge in edges:
-        source = edge.get("source") or {}
-        if source.get("version_sha256") != digest:
-            continue
-        edge_number = source.get("number")
-        if number and edge_number and edge_number != number:
-            conflicting.append(edge)
-        else:
-            usable.append(edge)
+        for side in ("source", "target"):
+            endpoint = edge.get(side) or {}
+            if endpoint.get("version_sha256") != digest:
+                continue
+            edge_number = endpoint.get("number")
+            if number and edge_number and edge_number != number:
+                conflicting.append((edge, endpoint))
+            else:
+                usable.append((edge, endpoint))
+            break
     return usable, conflicting
 
 
@@ -108,12 +111,12 @@ def analyse(targets, edges):
         if not bound and not conflicting:
             continue
         checked_targets += 1
-        for edge in conflicting:
+        for edge, endpoint in conflicting:
             impacts.append({
                 "target_id": target["target_id"], "amendment_id": None,
                 "target_locator": None, "instruction": None,
                 "status": "NEEDS_REVIEW",
-                "reason": (f"Bản chụp V1 trùng hash với quy định của {edge['source'].get('number')} "
+                "reason": (f"Bản chụp V1 trùng hash với quy định của {endpoint.get('number')} "
                            f"nhưng số hiệu đích là {target['target_id']}; "
                            "chưa xác minh được danh tính nên không xét cạnh này."),
                 "edge_id": edge.get("id"), "rule_id": edge.get("rule_id"),
@@ -125,8 +128,8 @@ def analyse(targets, edges):
             item = result["amendment"]
             if item["applicability"] == "OTHER_DOCUMENT":
                 continue
-            for edge in bound:
-                change = _change(result, codes, edge["source"]["document_id"],
+            for edge, endpoint in bound:
+                change = _change(result, codes, endpoint["document_id"],
                                  target.get("source_bindings", {}).get("v1", {}).get("content_sha256"))
                 verified = verify_change(edge, change)
                 verified.pop("change", None)
