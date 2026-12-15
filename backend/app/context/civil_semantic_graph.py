@@ -122,6 +122,10 @@ RULE_ID = "LAND_SECURITY_REGISTRATION_TIME"
 # The rule is only grounded one way: the provision that sets the moment can change
 # how the provision that uses it applies, not the other way round.
 _EVENT_SETTING_ROLES = frozenset(_TARGET_ROLES_BY_SOURCE)
+
+
+def sets_registration_event(code):
+    return code in _EVENT_SETTING_ROLES
 NEGATED_PREFIX = re.compile(r"\bkhông\s+$", re.I)
 
 # These labels describe explicit wording. The relation rule verifies the roles separately.
@@ -647,7 +651,7 @@ def verify_change(edge, change):
     code, match = found
     role_after = {"quote": match.group(0), "start": match.start(), "end": match.end(),
                   "code": code, "label": ROLE_LABELS.get(code)}
-    if role.get("code") not in _EVENT_SETTING_ROLES:
+    if not sets_registration_event(role.get("code")):
         # The change sits on the side that uses the moment. The edge still points at
         # the provision that sets it, but nothing here shows that provision's own
         # application changes, so this is a reference to compare, not an impact.
