@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from urllib.parse import quote
@@ -23,6 +24,29 @@ def model_response(answer):
 
 
 class IndirectExplanationTests(unittest.TestCase):
+    def test_configured_rule_edges_flow_into_explanation_without_replacing_rule_fields(self):
+        fixture = RG04()
+        graph = SimpleNamespace(corpus_binding=None, summary={}, rule_edges=[fixture.edge])
+        with TemporaryDirectory() as runtime, patch('backend.shared_demo.load_catalog', return_value=[]), patch(
+                'backend.shared_demo.DocumentGraphView', return_value=graph):
+            path = Path(runtime)
+            app = create_app(settings={}, runtime=path, knowledge_results=path,
+                             impact_model=SemanticModel(mode='LLM_MOCK'))
+            with TestClient(app) as client:
+                source = ('rg04-s-mo-phong.docx', fixture.amendment)
+                initial = client.post('/api/demo/analyses', files={'doc_s': source}).json()
+                url = f"/api/demo/analyses/{initial['analysis_id']}"
+                report = client.post(url + '/targets/' + quote('99/2022/NĐ-CP', safe=''), files={
+                    'doc_s': source, 'doc_v1': (fixture.base_path.name, fixture.base_path.read_bytes())}).json()
+                impact, = report['indirect_impacts']
+                self.assertEqual(impact['status'], 'POTENTIALLY_AFFECTED')
+                self.assertEqual(impact['rule_id'], fixture.edge['rule_id'])
+                self.assertEqual(impact['related_provision']['source_ref'], 'block:121')
+                self.assertEqual(impact['role_before']['code'], 'sets_registration_time')
+                self.assertEqual(impact['explanation']['state'], 'EXPLAINED')
+                self.assertEqual(report['indirect_summary']['by_status'], {'POTENTIALLY_AFFECTED': 1})
+                self.assertEqual(client.get(url).json(), report)
+
     def test_source_bound_explanation_and_rule_fallbacks(self):
         for case, answer, missing_b, expected in [
             ('complete', model_response(VALID_ANSWER), False, None),

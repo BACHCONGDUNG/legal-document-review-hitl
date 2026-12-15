@@ -130,6 +130,45 @@ def _project(selection, sources, impact):
     ]
 
 
+def rule_source_windows(rule, amendment, source_blocks, bindings, b_role):
+    """Build source windows from a PR #23 decision and an already verified edge."""
+    sources = []
+
+    def append_direct(id_, purpose, doc, refs, locator, quote):
+        for ref in refs:
+            block = source_blocks[doc].get(ref, '')
+            if quote and quote in block:
+                sources.append(ImpactSource(
+                    id=id_, purpose=purpose, document_id=doc, source_ref=ref, locator=locator,
+                    quote=quote, block_text=block, version_sha256=bindings[doc]['content_sha256'],
+                ))
+                break
+
+    if amendment is not None:
+        instruction = amendment['instruction']
+        append_direct('s-instruction', 'S_INSTRUCTION', 's', instruction['source_refs'],
+                      'Chỉ dẫn sửa đổi', instruction['quote'])
+        for key, purpose, doc in [('role_before', 'V1_BEFORE', 'v1'), ('role_after', 'S_AFTER', 's')]:
+            role = rule.get(key)
+            if role:
+                refs = [ref for item in amendment['evidence'] if item['document_id'] == doc
+                        for ref in item['source_refs']]
+                append_direct(key, purpose, doc, refs, amendment['target_locator'], role['quote'])
+    related = rule.get('related_provision')
+    if related and b_role and b_role in related['quote']:
+        sources.append(ImpactSource(
+            id='b-usage', purpose='B_USAGE', document_id=related['document_id'], source_ref=related['source_ref'],
+            locator=provision_locator(related), quote=b_role, block_text=related['quote'],
+            version_sha256=related['version_sha256'],
+        ))
+    return sources
+
+
+def provision_locator(related):
+    levels = [('Điều', 'article'), ('khoản', 'clause'), ('điểm', 'point')]
+    return ' / '.join(f'{label} {related[key]}' for label, key in levels if related.get(key)) or related['source_ref']
+
+
 class IndirectExplanationRun:
     def __init__(self, model, deadline, *, transport=None):
         self.model = model

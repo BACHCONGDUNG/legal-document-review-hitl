@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
+from .context import indirect_impact
 from .schemas.contracts import TargetRetrieval
 from .schemas.report_validation import validate_payload, validate_report
 
@@ -142,11 +143,11 @@ class Analysis:
                         })
             targets.append(target)
         retrievals = [target['retrieval'] or {} for target in targets]
-        reviewed = [(key, result['indirect']) for key, result in self.comparisons.items()
-                    if result['indirect'] is not None]
-        impacts = [{'target_id': key, **item} for key, result in reviewed for item in result['items']]
-        indirect_warnings = [(result['issue'], f'{key}: Chưa đọc được đầy đủ kết quả xét tác động.')
-                             for key, result in reviewed if result['issue']]
+        indirect_runs = [(key, result['indirect']) for key, result in self.comparisons.items()
+                         if result['indirect'] is not None]
+        reviewed = any(result['status'] == 'PARTIAL' for _, result in indirect_runs)
+        impacts = [{'target_id': key, **item} for key, result in indirect_runs for item in result['items']]
+        indirect_warnings = dict.fromkeys(warning for _, result in indirect_runs for warning in result['warnings'])
         retrieval_status = 'NOT_RUN'
         if any(retrieval.get('retrieval_attempted') for retrieval in retrievals):
             retrieval_status = ('COMPLETE' if all(retrieval.get('state') == 'READY'
@@ -169,10 +170,11 @@ class Analysis:
             'targets': targets, 'unresolved_amendments': unresolved,
             'effect_info': self.effects,
             'indirect_impacts': impacts if reviewed else None,
+            'indirect_summary': indirect_impact.summary(impacts) if impacts else None,
             'status': 'PARTIAL' if useful else 'FAILED',
             'warnings': [{'code': code, 'message': message} for code, message in [
-                *([] if reviewed else [('INDIRECT_ANALYSIS_NOT_RUN', 'Chưa phân tích tác động gián tiếp.')]),
-                *indirect_warnings,
+                *(indirect_warnings or (() if reviewed else
+                   [('INDIRECT_ANALYSIS_NOT_RUN', 'Chưa phân tích tác động gián tiếp.')])),
                 *[(code, 'Chưa nhận diện được chỉ dẫn thuộc mẫu hỗ trợ.') for code in self.lookup['issues']],
             ]],
             'errors': errors,

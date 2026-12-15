@@ -94,6 +94,7 @@ class DocumentGraphView:
         self.edges = graph['edges']
         self.semantic_review = []
         self.knowledge = None
+        self.rule_edges = []
         semantic_status = 'NOT_LOADED'
         if knowledge_results is not None:
             try:
@@ -104,6 +105,7 @@ class DocumentGraphView:
                 semantic_status = 'REVIEW_REQUIRED'
             else:
                 self.edges = self.knowledge.edges + self.edges
+                self.rule_edges = self.knowledge.rule_edges
                 self.semantic_review = self.knowledge.issues
                 semantic_status = 'REVIEW_REQUIRED' if self.semantic_review else 'CORPUS_RULES'
         elif semantic_path is not None:

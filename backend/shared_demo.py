@@ -254,7 +254,16 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
             raise HTTPException(503, detail=dict(code='DOCUMENT_GRAPH_INVALID',
                                 message='Không đọc được dữ liệu đồ thị.')) from None
 
+    def semantic_rule_edges():
+        if knowledge_results is None:
+            return None
+        try:
+            return require_document_graph().rule_edges
+        except HTTPException:
+            return []
+
     add_analysis_routes(app, catalog, _inspect_upload, compare_with_context, service.context, decorate_lookup,
+                        semantic_edges=semantic_rule_edges if knowledge_results is not None else None,
                         impact_evaluator=impact_evaluator, impact_model=impact_model or service.semantic_model,
                         impact_transport=impact_transport)
 

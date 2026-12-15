@@ -368,6 +368,7 @@ function renderIndirectImpacts(summary, report) {
   }
   const group = node('section');
   group.append(node('h4','Tác động gián tiếp · Kết quả quy tắc'));
+  for (const limit of report.indirect_summary?.limits || []) group.append(node('p',limit,'source'));
   const statusText = {
     POTENTIALLY_AFFECTED: 'Có khả năng bị ảnh hưởng',
     NO_IMPACT_SHOWN: 'Chưa thấy tác động trong phạm vi đã xét',
@@ -394,17 +395,17 @@ function renderIndirectImpacts(summary, report) {
       details.append(node('summary',title));
       for (const source of values) {
         const side = source.purpose.split('_')[0];
-        const name = side === 'B' ? related.number : impact.target_id;
+        const name = side === 'B' ? related?.number : impact.target_id;
         details.append(node('p',side + ' · ' + (side === 'S' ? report.amendment_document.filename : name)
           + ' · ' + source.locator + ' · ' + source.source_ref,'source'),
           node('blockquote',source.quote));
       }
       parent.append(details);
     }
-    card.append(node('h5',related.number + ' · ' + related.locator),
+    card.append(node('h5',related ? related.number + ' · ' + related.locator : 'Chưa xác định quy định liên quan'),
       node('p',statusText[impact.status] || impact.status),
       node('p',impact.reason),
-      node('p',impact.target_id + ' · ' + impact.instruction_id,'source'));
+      node('p',[impact.target_id,impact.instruction_id].filter(Boolean).join(' · '),'source'));
     if (impact.simulated_s) card.append(node('p','S mô phỏng','review-reason'));
     if (explanation.mode === 'LLM_MOCK' || explanation.mode === 'LLM_HTTP_SIMULATED') {
       card.append(node('p','LLM mô phỏng','source'));
@@ -413,6 +414,12 @@ function renderIndirectImpacts(summary, report) {
       renderReview(card,true,reviewReasons[explanation.issue] ||
         'Lượt gọi LLM chưa tạo được lời giải thích. Kết quả quy tắc vẫn được giữ.');
       appendSources(card,'Mở nguồn hiện có',impact.evidence);
+      if (related?.quote && !impact.evidence.some(source=>source.purpose === 'B_USAGE')) {
+        const source = node('details');
+        source.append(node('summary','Mở đoạn nguồn B đã xét'),
+          node('p',related.locator + ' · ' + related.source_ref,'source'),node('blockquote',related.quote));
+        card.append(source);
+      }
     }
     for (const point of explanation.points) {
       card.append(node('h6',pointLabels[point.kind]),node('p',point.text));

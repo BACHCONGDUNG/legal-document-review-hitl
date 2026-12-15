@@ -1,10 +1,10 @@
 # Diễn giải tác động gián tiếp trong báo cáo cấp S
 
-Nhánh `ducanh/indirect_impact_explanation` tách từ `01f74cfd1decd727d576f8a452df68387b6b0233` sau [PR #22](https://github.com/BACHCONGDUNG/legal-document-review-hitl/pull/22). Nam phụ trách tìm B và xét từng quy định. Phần này diễn giải kết quả xét đã có. Hợp đồng dưới đây đã dùng được với ca thử RG-04 và đang chờ Nam xác nhận cho luồng toàn kho.
+Nhánh `ducanh/indirect_impact_explanation` tách từ `01f74cfd1decd727d576f8a452df68387b6b0233` sau [PR #22](https://github.com/BACHCONGDUNG/legal-document-review-hitl/pull/22), rồi tích hợp thay đổi ở [PR #23](https://github.com/BACHCONGDUNG/legal-document-review-hitl/pull/23). Nam phụ trách tìm B và xét từng quy định. Phần này diễn giải kết quả xét đã có. Với `--knowledge-graph-results`, backend sử dụng kết quả xét của PR #23 và các đầu cạnh đã qua kiểm tra nguồn của đồ thị. Hợp đồng bàn giao dưới đây đang chờ Nam xác nhận cho bộ xét của Nam.
 
 ## Điểm nối đề xuất với Nam
 
-Truyền `impact_evaluator` vào `backend.shared_demo.create_app`. Hàm nhận `(target_id, comparison_report, source_bindings, source_blocks)` sau khi báo cáo cặp của đích có dữ liệu dùng được. Hàm trả về các `ImpactAssessment`, mỗi phần tử cho một chỉ dẫn và một quy định B. Trả `None` nếu đích chưa được xét, hoặc danh sách rỗng nếu đã xét và không có quy định B để bàn giao. Hook chạy nội bộ ở backend.
+Truyền `impact_evaluator` vào `backend.shared_demo.create_app` để cấp kết quả từ bộ xét khác, như bộ thử RG-04. Hàm nhận `(target_id, comparison_report, source_bindings, source_blocks)` sau khi báo cáo cặp của đích có dữ liệu dùng được. Hàm trả về các `ImpactAssessment`, mỗi phần tử cho một chỉ dẫn và một quy định B. Trả `None` nếu đích chưa được xét, hoặc danh sách rỗng nếu đã xét và không có quy định B để bàn giao. Hook chạy nội bộ ở backend.
 
 | Trường | Ý nghĩa |
 | --- | --- |
@@ -14,7 +14,7 @@ Truyền `impact_evaluator` vào `backend.shared_demo.create_app`. Hàm nhận `
 | `evidence[]` | Mỗi đoạn có ID duy nhất, `purpose` (`S_INSTRUCTION`, `S_AFTER`, `V1_BEFORE`, `B_USAGE`), `document_id`, `version_sha256`, `source_ref`, `locator`, `quote` và `block_text`. Có thể gửi danh sách thiếu đoạn nếu còn thiếu nguồn. |
 | `simulated_s` | Đặt `true` khi S là tài liệu mô phỏng. UI và JSON giữ nhãn này. |
 
-S và V1 dùng ID cục bộ `s` và `v1`. `source_blocks` chứa các block thực tế của hai file trong lượt so sánh. B dùng ID của kho và bản chụp do bộ xét cung cấp. Bộ xét phải lấy `block_text` và hash của B từ cùng bản chụp đã đối chiếu. Backend so quote với block, ID và phiên bản tương ứng. `block_text` chỉ dùng để xác minh và được loại khỏi prompt lẫn báo cáo. Mô-đun kiểm cả đoạn trước và sau nằm trong bằng chứng của thao tác và chạm vùng Text Diff.
+S và V1 dùng ID cục bộ `s` và `v1`. `source_blocks` chứa các block thực tế của hai file trong lượt so sánh. B dùng ID của kho và bản chụp do bộ xét cung cấp. Bộ xét phải lấy `block_text` và hash của B từ cùng bản chụp đã đối chiếu. Với đồ thị PR #23, cửa sổ nguồn B là phần nguyên văn đã được kiểm ở đầu cạnh. Backend so quote với cửa sổ nguồn, ID và phiên bản tương ứng. `block_text` chỉ dùng để xác minh và được loại khỏi prompt lẫn báo cáo. Mô-đun kiểm cả đoạn trước và sau nằm trong bằng chứng của thao tác và chạm vùng Text Diff.
 
 ## Hiển thị và xử lý thiếu căn cứ
 

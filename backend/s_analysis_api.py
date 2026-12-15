@@ -8,7 +8,10 @@ from uuid import uuid4
 
 from fastapi import File, Form, HTTPException, Response, UploadFile
 
-from .app.change_analysis.indirect_explanation import IndirectExplanationRun
+from .app.change_analysis.indirect_explanation import (
+    ImpactAssessment, IndirectExplanationRun, provision_locator, rule_source_windows,
+)
+from .app.context import indirect_impact
 from .app.document_processing.effect_extractor import extract_effect_info
 from .app.document_processing.target_lookup import discover_targets, file_digest
 from .app.pipeline import PipelineInputError, run_comparison
@@ -17,7 +20,7 @@ from .main import DEADLINE_SECONDS, MAX_REFERENCE_FILES, _comparison_lock, _save
 
 
 def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read_context, decorate_lookup=None,
-                        *, impact_evaluator=None, impact_model=None, impact_transport=None):
+                        *, semantic_edges=None, impact_evaluator=None, impact_model=None, impact_transport=None):
     store = AnalysisStore()
 
     @app.post('/api/demo/analyses')
@@ -59,7 +62,7 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
                     report, bindings, selection, context, indirect = compare_target(
                         analysis, target, doc_v1, doc_s, references, candidate_id,
                         catalog, compare_with_context, read_context, attempt,
-                        impact_evaluator=impact_evaluator, impact_model=impact_model,
+                        semantic_edges=semantic_edges, impact_evaluator=impact_evaluator, impact_model=impact_model,
                         impact_transport=impact_transport)
                     if report['errors']:
                         problem = report['errors'][0]
@@ -84,7 +87,7 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
 
 def compare_target(analysis, target, base, amendment, references, candidate_id,
                    catalog, compare_with_context, read_context, attempt, *,
-                   impact_evaluator=None, impact_model=None, impact_transport=None):
+                   semantic_edges=None, impact_evaluator=None, impact_model=None, impact_transport=None):
     if len(references) > MAX_REFERENCE_FILES:
         raise PipelineInputError('TOO_MANY_REFERENCES', 'Quá số file tham chiếu cho phép.')
     if not _comparison_lock.acquire(blocking=False):
@@ -133,7 +136,7 @@ def compare_target(analysis, target, base, amendment, references, candidate_id,
             source_blocks = {}
 
             def analyze(parsed, comparison_id, inner_deadline):
-                if impact_evaluator is not None:
+                if impact_evaluator is not None or semantic_edges is not None:
                     source_blocks.update({
                         doc.document.document_id: {block['source_ref']: block['text']
                                                    for block in doc.tree['source_blocks']}
@@ -152,6 +155,9 @@ def compare_target(analysis, target, base, amendment, references, candidate_id,
             if impact_evaluator is not None and not report['errors'] and report['status'] != 'FAILED':
                 indirect = explain_impacts(impact_evaluator, impact_model, impact_transport, expected,
                                            report, bindings, source_blocks, deadline)
+            elif semantic_edges is not None and not report['errors']:
+                indirect = explain_rule_impacts(semantic_edges(), impact_model, impact_transport, expected,
+                                                report, bindings, source_blocks, deadline)
             return report, bindings, selection, context, indirect
     finally:
         _comparison_lock.release()
@@ -173,6 +179,48 @@ def explain_impacts(evaluator, model, transport, target_id, report, bindings, so
                 rejected = True
                 continue
             items.append(run.explain(impact, row['amendment'], source_blocks, bindings))
-        return {'items': items, 'issue': 'INDIRECT_ASSESSMENT_MISMATCH' if rejected else None}
+        warnings = [('INDIRECT_ASSESSMENT_MISMATCH', 'Một quyết định không khớp với chỉ dẫn và Text Diff.')] if rejected else []
+        return {'items': items, 'status': 'PARTIAL', 'warnings': warnings}
     except (AttributeError, KeyError, OSError, TimeoutError, TypeError, ValueError):
-        return {'items': [], 'issue': 'INDIRECT_ASSESSMENT_UNAVAILABLE'}
+        return {'items': [], 'status': 'PARTIAL',
+                'warnings': [('INDIRECT_ASSESSMENT_UNAVAILABLE', 'Chưa đọc được kết quả xét tác động.')]}
+
+
+def explain_rule_impacts(edges, model, transport, target_id, report, bindings, source_blocks, deadline):
+    if edges is None:
+        return None
+    impacts, status, warnings = indirect_impact.analyse(
+        [{'target_id': target_id, 'report': report, 'source_bindings': bindings}], edges)
+    if impacts is None:
+        return {'items': [], 'status': status, 'warnings': warnings}
+    edge_by_id = {edge.get('id'): edge for edge in edges}
+    rows = {row['amendment']['amendment_id']: row for row in report['results']}
+    run = IndirectExplanationRun(model, deadline, transport=transport)
+    for impact in impacts:
+        row = rows.get(impact.get('amendment_id'))
+        amendment = row['amendment'] if row else None
+        related = impact.get('related_provision')
+        edge = edge_by_id.get(impact.get('edge_id'), {})
+        b_role = ((edge.get('target') or {}).get('values', {}).get('semantic_role') or {}).get('value')
+        impact['explanation'] = dict(state='NEEDS_REVIEW', mode=model.mode,
+                                     issue='INDIRECT_INSUFFICIENT_EVIDENCE', points=[])
+        impact['evidence'] = []
+        if related:
+            related['locator'] = provision_locator(related)
+        if amendment is not None:
+            impact['instruction_id'] = instruction_id(amendment['instruction'])
+        try:
+            sources = rule_source_windows(impact, amendment, source_blocks, bindings, b_role)
+            impact['evidence'] = [source.model_dump() for source in sources]
+            if row and row['text_diff'] is not None and related:
+                assessment = ImpactAssessment(
+                    instruction_id=impact['instruction_id'], text_diff=row['text_diff'], edge_id=impact['edge_id'],
+                    related_provision={key: related[key] for key in ('document_id', 'number', 'locator', 'version_sha256')},
+                    status=impact['status'], reason=impact['reason'], limits=impact.get('limits', ()), evidence=sources,
+                )
+                explanation = run.explain(assessment, amendment, source_blocks, bindings)
+                impact.update(explanation=explanation['explanation'], evidence=explanation['evidence'])
+        except (KeyError, TypeError, ValueError):
+            # A missing source window does not discard a decision made by the rule.
+            continue
+    return {'items': impacts, 'status': status, 'warnings': warnings}
