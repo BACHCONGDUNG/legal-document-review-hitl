@@ -86,12 +86,14 @@ def main():
             page = context.new_page()
             video = page.video
             try:
-                verify(page, base, recording=bool(args.video))
+                try:
+                    verify(page, base, recording=bool(args.video))
+                finally:
+                    context.close()
+                if args.video and video:
+                    video.save_as(args.video)
             finally:
-                context.close()
                 browser.close()
-            if args.video and video:
-                video.save_as(args.video)
     print('PASS RG-07 sources and RG-06 exclusion in Chromium')
 
 
