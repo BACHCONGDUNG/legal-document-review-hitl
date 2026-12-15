@@ -65,6 +65,7 @@ class Analysis:
     lookup: dict
     effects: list
     semantic_edges: object = None
+    scope: dict = None
     analysis_id: str = field(default_factory=lambda: uuid4().hex)
     touched: float = field(default_factory=monotonic)
     lock: Lock = field(default_factory=Lock)
@@ -164,12 +165,15 @@ class Analysis:
                                         t['status'] != 'SUCCESS' for t in targets) else 'COMPLETE'),
                 'retrieval': retrieval_status, 'indirect_analysis': indirect_status,
             },
+            'scope_check': self.scope,
             'targets': targets, 'unresolved_amendments': unresolved,
             'effect_info': self.effects,
             'indirect_impacts': impacts,
             'indirect_summary': indirect_impact.summary(impacts) if impacts else None,
             'status': 'PARTIAL' if useful else 'FAILED',
             'warnings': [{'code': code, 'message': message} for code, message in [
+                *([('S_SCOPE_NEEDS_REVIEW', self.scope['reason'])]
+                  if self.scope and self.scope['status'] != 'IN_SCOPE' else []),
                 *indirect_warnings,
                 *[(code, 'Chưa nhận diện được chỉ dẫn thuộc mẫu hỗ trợ.') for code in self.lookup['issues']],
             ]],

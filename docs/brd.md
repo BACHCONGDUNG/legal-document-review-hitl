@@ -210,6 +210,7 @@ Bổ sung nghiệp vụ quan hệ ngày 27/11/2026:
 
 | Mã | Yêu cầu | Điều kiện đáp ứng từ góc nhìn người dùng |
 | --- | --- | --- |
+| BR-17b | Xác định phạm vi của S khi nộp | Khi nhận S, hệ thống nói rõ S có căn cứ thuộc kho dân sự hay chưa, kèm văn bản làm căn cứ. Không có căn cứ thì giữ trạng thái cần rà soát, không kết luận S nằm ngoài luật dân sự. |
 | BR-18 | Phân biệt hai loại quan hệ | Phân biệt quan hệ văn bản do A nhắc B và quan hệ ngữ nghĩa dựa trên nội dung. Quan hệ văn bản là cạnh có hướng A → B; quan hệ ngữ nghĩa là cạnh vô hướng, chỉ nối hai quy định có liên hệ về nghĩa. Hai loại cạnh độc lập, có thể cùng tồn tại giữa một cặp văn bản. |
 | BR-19 | Giải thích quan hệ và tình trạng nguồn | Mỗi quan hệ có căn cứ, trạng thái kiểm chứng và lý do còn thiếu. Người dùng phân biệt độ đầy đủ của nguồn ở nút, độ tin cậy của quan hệ ở cạnh và nhận định tác động do thay đổi cụ thể. |
 

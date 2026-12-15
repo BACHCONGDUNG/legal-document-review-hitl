@@ -357,6 +357,16 @@ function selectTargetAction(text, action) {
   return actionButton;
 }
 
+function scopeLine(report) {
+  const scope = report.scope_check;
+  if (!scope) return node('p','Phạm vi dân sự: chưa kiểm tra.','source');
+  const label = scope.status === 'IN_SCOPE'
+    ? 'Phạm vi dân sự: có căn cứ trong kho.' : 'Phạm vi dân sự: cần rà soát.';
+  const line = node('p', label + ' ' + scope.reason,
+    scope.status === 'IN_SCOPE' ? 'source' : 'review-reason');
+  return line;
+}
+
 function appendIndirectImpacts(parent, report) {
   const impacts = report.indirect_impacts || [];
   if (!impacts.length) return;
@@ -398,6 +408,7 @@ function renderAnalysisSummary(panel, report) {
     node('p','Truy xuất ngữ cảnh: ' + ({
       NOT_RUN: 'chưa chạy', PARTIAL: 'mới có ở một phần các đích', COMPLETE: 'đã có kết quả ở tất cả đích'
     }[report.coverage.retrieval] || 'chưa rõ') + '.','source'),
+    scopeLine(report),
     node('p','Tác động gián tiếp: ' + ({
       NOT_RUN: 'chưa phân tích', PARTIAL: 'mới xét trong phạm vi quy tắc hiện có'
     }[report.coverage.indirect_analysis] || 'chưa rõ') + '.','review-reason'));

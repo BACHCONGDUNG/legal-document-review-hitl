@@ -9,9 +9,11 @@ from uuid import uuid4
 from fastapi import File, Form, HTTPException, Response, UploadFile
 
 from .app.document_processing.effect_extractor import extract_effect_info
-from .app.document_processing.target_lookup import discover_targets, file_digest
+from .app.document_processing.target_lookup import (
+    base_document_numbers, discover_targets, file_digest)
 from .app.pipeline import PipelineInputError, run_comparison
 from .app.s_analysis import Analysis, AnalysisStore, catalog_snapshot, source_binding
+from .app.s_scope import check_scope
 from .main import DEADLINE_SECONDS, MAX_REFERENCE_FILES, _comparison_lock, _save_upload
 
 
@@ -29,8 +31,11 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
             if decorate_lookup is not None:
                 lookup = decorate_lookup(lookup, entries)
             binding = source_binding(parsed.document, file_digest(parsed.document.path))
+            numbers = base_document_numbers(parsed.tree['source_blocks'])[1]
+            scope = check_scope(numbers[0] if len(numbers) == 1 else None,
+                                lookup, entries.values())
             return store.add(Analysis(binding, catalog_snapshot(entries.values()), lookup,
-                                      extract_effect_info(parsed), semantic_edges))
+                                      extract_effect_info(parsed), semantic_edges, scope))
 
         return inspect_upload(doc_s, 's', 'AMENDMENT', inspect)
 
