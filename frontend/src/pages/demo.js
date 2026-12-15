@@ -357,34 +357,79 @@ function selectTargetAction(text, action) {
   return actionButton;
 }
 
-function appendIndirectImpacts(parent, report) {
-  const impacts = report.indirect_impacts || [];
-  if (!impacts.length) return;
-  const labels = {
-    POTENTIALLY_AFFECTED: 'Có thể bị ảnh hưởng', NEEDS_REVIEW: 'Cần rà soát',
-    NO_IMPACT_SHOWN: 'Chưa thấy tác động',
-  };
-  const details = node('details');
-  details.append(node('summary',impacts.length + ' nhận định tác động gián tiếp'));
-  for (const limit of report.indirect_summary?.limits || []) {
-    details.append(node('p',limit,'source'));
+function provisionLabel(provision) {
+  const {article, clause, point} = provision;
+  return [point && `điểm ${point}`, clause && `khoản ${clause}`, article && `Điều ${article}`]
+    .filter(Boolean).join(' ');
+}
+
+function appendProvisionSource(parent, title, evidence) {
+  const details = node('details',undefined,'evidence');
+  details.append(node('summary',title),node('p',[
+    evidence.document_number || evidence.document_id, provisionLabel(evidence),
+    evidence.source_refs.join(', '), evidence.version_sha256 && `SHA-256 ${evidence.version_sha256}`
+  ].filter(Boolean).join(' · '),'source'));
+  const text = evidence.source_text || evidence.quote;
+  const quote = evidence.semantic_role?.value || evidence.quote;
+  const location = evidence.source_text && evidence.start != null
+    ? (evidence.semantic_role?.start ?? evidence.start) : 0;
+  const chars = Array.from(text);
+  const length = Array.from(quote).length;
+  const excerpt = node('blockquote');
+  if (chars.slice(location, location + length).join('') === quote) {
+    excerpt.append(document.createTextNode(chars.slice(0,location).join('')),node('mark',quote),
+      document.createTextNode(chars.slice(location + length).join('')));
+  } else {
+    excerpt.textContent = text;
   }
-  for (const impact of impacts) {
-    const related = impact.related_provision;
-    const place = related ? [related.number,
-      ['Điều ' + related.article, related.clause && 'khoản ' + related.clause,
-       related.point && 'điểm ' + related.point].filter(Boolean).join(' ')].join(' · ')
-      : 'chưa xác định quy định liên quan';
-    details.append(node('p',(labels[impact.status] || impact.status) + ' · ' + place,'review-reason'));
-    if (impact.target_locator) {
-      details.append(node('p','Từ chỉ dẫn sửa ' + impact.target_locator + ' của ' + impact.target_id,'source'));
-    }
-    details.append(node('p',impact.reason,'source'));
-    if (related?.source_ref) {
-      details.append(node('p',related.source_ref,'source'),node('blockquote',related.quote));
-    }
-  }
+  details.append(excerpt);
   parent.append(details);
+}
+
+function renderIndirectReview(parent, report) {
+  const section = node('section',undefined,'impact-review');
+  const state = report.coverage.indirect_analysis;
+  const items = report.indirect_impacts || [];
+  section.append(node('h4','Quy định liên quan cần rà soát'));
+  if (state === 'NOT_RUN') {
+    section.append(node('p','Chưa rà soát quy định liên quan.','review-reason'));
+  } else if (!items.length) {
+    section.append(node('p','Chưa tìm thấy quy định có đủ bằng chứng trong phạm vi đã đối chiếu.'));
+  }
+  if (state === 'PARTIAL') {
+    section.append(node('p','Phạm vi rà soát chưa đầy đủ.','review-reason'));
+  }
+  for (const warning of report.warnings.filter(issue => issue.code === 'INDIRECT_ANALYSIS_LIMIT')) {
+    section.append(node('p',warning.message,'review-reason'));
+  }
+  for (const item of items) {
+    const related = item.related_provision;
+    const card = node('article',undefined,'result-card');
+    card.append(node('h5',`${related.document_number || related.document_id} · ${provisionLabel(related)}`),
+      node('span','Cần rà soát','badge warning'),
+      node('p',item.relation_type === 'CITES' ? 'Dẫn chiếu trực tiếp' : 'Quan hệ ngữ nghĩa','meta'),
+      node('p',item.reason),node('p','Tác động pháp lý chưa được đánh giá.','review-reason'));
+
+    const instruction = node('details');
+    instruction.append(node('summary','Xem chỉ dẫn sửa đổi và câu dẫn'),
+      node('p',`${item.amendment_source.filename} · ${item.amendment_source.version_id}`,'source'));
+    appendInstructionSource(instruction,item.instruction);
+    for (const evidence of item.after_evidence) renderEvidence(instruction,evidence,{s:item.amendment_source});
+    card.append(instruction);
+    appendProvisionSource(card,'Xem vị trí bị sửa trong V1',item.changed_provision);
+    const comparison = node('details');
+    comparison.append(node('summary','So sánh trước và sau'),
+      pane('Trước sửa đổi',item.before_text,item.text_diff.changes,'old'),
+      pane('Sau sửa đổi',item.after_text,item.text_diff.changes,'new'));
+    card.append(comparison);
+    appendProvisionSource(card,'Xem đoạn V1 được quy định liên quan sử dụng',item.dependency);
+    appendProvisionSource(card,'Xem vị trí và đoạn nguồn của quy định liên quan',related);
+    for (const evidence of item.context_evidence) {
+      appendProvisionSource(card,'Xem điều kiện áp dụng',evidence);
+    }
+    section.append(card);
+  }
+  parent.append(section);
 }
 
 function renderAnalysisSummary(panel, report) {
@@ -397,17 +442,15 @@ function renderAnalysisSummary(panel, report) {
       + ' ứng viên trong danh mục tại lúc tìm đích','source'),
     node('p','Truy xuất ngữ cảnh: ' + ({
       NOT_RUN: 'chưa chạy', PARTIAL: 'mới có ở một phần các đích', COMPLETE: 'đã có kết quả ở tất cả đích'
-    }[report.coverage.retrieval] || 'chưa rõ') + '.','source'),
-    node('p','Tác động gián tiếp: ' + ({
-      NOT_RUN: 'chưa phân tích', PARTIAL: 'mới xét trong phạm vi quy tắc hiện có'
-    }[report.coverage.indirect_analysis] || 'chưa rõ') + '.','review-reason'));
-  appendIndirectImpacts(summary, report);
+    }[report.coverage.retrieval] || 'chưa rõ') + '.','source'));
+  renderIndirectReview(summary, report);
   if (report.unresolved_amendments.length) {
     const pending = node('details');
-    pending.append(node('summary',report.unresolved_amendments.length + ' mục chưa xử lý'));
+    pending.append(node('summary',report.unresolved_amendments.length + ' chỉ dẫn cần rà soát'));
     for (const item of report.unresolved_amendments) {
-      const label = item.target_id ? item.target_id + ' · ' : '';
-      pending.append(node('p',label + item.detail,'review-reason'));
+      const label = [item.target_id,item.target_locator].filter(Boolean).join(' · ');
+      if (label) pending.append(node('p',label,'source'));
+      pending.append(node('p',item.detail,'review-reason'));
       appendInstructionSource(pending, item.instruction);
     }
     summary.append(pending);

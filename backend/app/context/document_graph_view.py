@@ -45,6 +45,8 @@ def semantic_endpoint(nodes, root, node_id, endpoint, *, require_role=False):
     evidence = {**{field: endpoint[field] for field in fields},
                 'document_id': node_id, 'source_refs': [endpoint['source_ref']],
                 'version_sha256': digest, 'path': node['source']['path']}
+    if role := match['values'].get('semantic_role'):
+        evidence['semantic_role'] = role
     if require_role:
         if (not match['values'].get('semantic_role')
                 or any(endpoint.get(key) != value for key, value in match.items())):
@@ -80,7 +82,7 @@ def load_rg04(path, nodes, root):
         return None, issues
     return dict(
         id='semantic:RG-04', case_id='RG-04', source_id=edge['source_id'], target_id=edge['target_id'],
-        relation='SEMANTIC', evidence=evidence,
+        relation='SEMANTIC', evidence=evidence, status='SUPPORTED', rule_id=edge['rule_id'],
         explanation=('Điểm a khoản 1 Điều 6 xác định mốc đăng ký quyền sử dụng đất. '
                      'Khoản 2 Điều 23 sử dụng mốc đăng ký để xác định hiệu lực đối kháng.'),
     ), []

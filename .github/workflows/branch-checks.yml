@@ -103,6 +103,8 @@ jobs:
         run: python -m test.ci.pinned_web_smoke --output-dir "$RUNNER_TEMP/pinned-web-check"
       - name: Verify pinned retrieval with semantic LLM mock
         run: python -m test.ci.pinned_web_smoke --semantic-mode mock --output-dir "$RUNNER_TEMP/pinned-llm-web-check"
+      - name: Verify RG-06 exclusion and RG-07 source navigation
+        run: python -m test.ci.indirect_review_smoke
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

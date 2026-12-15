@@ -148,3 +148,24 @@ Dùng kết quả toàn kho vừa dựng để đối chiếu tám ca ngoài pil
 python -m backend.civil_semantic_cli --verify-cases --output-dir runtime/review-semantic-pilot
 python -m test.ci.verify_knowledge_graph_review --samples data/knowledge-graph-review --semantic-relations runtime/kg-semantic/relations.json --strict
 ```
+
+## Rà soát quy định liên quan theo từng chỉ dẫn sửa đổi
+
+Báo cáo cấp S dùng câu dẫn của khoản hoặc tiêu đề Điều bao ngoài nếu chỉ dẫn con thiếu số hiệu và ngữ cảnh xác định được đích. Khi đối chiếu V1, vị trí phải khớp duy nhất theo Điều, Khoản, Điểm. Giao diện giữ trích đoạn chỉ dẫn, câu dẫn được dùng và vị trí nguồn. Chỉ dẫn mơ hồ, vị trí thiếu hoặc trùng và phạm vi Mẫu hay Phụ lục chưa hỗ trợ được ghi riêng cùng lý do.
+
+Cạnh dẫn chiếu đi từ B tới V1. Bước kiểm tra đọc lại câu dẫn chiếu của B và đối chiếu vị trí trong đúng bản chụp. Cạnh ngữ nghĩa pilot đi từ quy định V1 xác định mốc đăng ký tới quy định B sử dụng mốc. Thay đổi chữ phải chạm phần xác định mốc trong đoạn đã kiểm chứng. Khi đạt điều kiện, người dùng mở được chỉ dẫn trong S, vị trí bị sửa trong V1, phần trước và sau, vị trí liên quan trong B và căn cứ kèm theo. Trạng thái hiển thị là **Cần rà soát**.
+
+| Ca | Phần đã đối chiếu | Kỳ vọng |
+| --- | --- | --- |
+| RG-07 | Điểm a khoản 1 Điều 6 của 99/2022/NĐ-CP và khoản 2 Điều 23 của 21/2021/NĐ-CP | Có mục cần rà soát với bằng chứng S, V1, B và điều kiện áp dụng. |
+| RG-06 | Chỉ dẫn thay tên tại khoản 1 Điều 10 của 99/2022/NĐ-CP và cạnh dùng mốc tại Điều 6 | Không có mục cần rà soát từ chỉ dẫn này. |
+| Dẫn chiếu trực tiếp | Cùng điểm a, khác điểm, khác khoản hoặc chỉ ghi số Điều | Chỉ nhận dẫn chiếu đủ rõ tới phần đã sửa. |
+| Khác bản chụp | Số hiệu V1 khớp nhưng SHA-256 khác | Ghi giới hạn, giữ bằng chứng trực tiếp và không dùng cạnh của phiên bản khác. |
+
+Test dùng V1 và B có hash được ghim trong kho. Hai tệp S sinh từ dữ liệu ca chỉ chứa chỉ dẫn cần thử. RG-07 giữ nguyên các phần ngoài thay đổi được kiểm tra để xác định liên hệ với đúng mốc đăng ký. Các tệp S này phục vụ kiểm thử theo phạm vi ca.
+
+```sh
+python -m unittest test.context_suite.test_indirect_review -v
+python -m test.ci.indirect_review_smoke
+python -m test.ci.indirect_review_smoke --chromium-channel chrome --video runtime/rg06-rg07.webm
+```

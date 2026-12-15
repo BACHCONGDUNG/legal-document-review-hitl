@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from fastapi import File, Form, HTTPException, Response, UploadFile
 
+from .app.context.related_provisions import analyze_related_provisions
 from .app.document_processing.effect_extractor import extract_effect_info
 from .app.document_processing.target_lookup import discover_targets, file_digest
 from .app.pipeline import PipelineInputError, run_comparison
@@ -15,8 +16,8 @@ from .app.s_analysis import Analysis, AnalysisStore, catalog_snapshot, source_bi
 from .main import DEADLINE_SECONDS, MAX_REFERENCE_FILES, _comparison_lock, _save_upload
 
 
-def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read_context,
-                        decorate_lookup=None, semantic_edges=None):
+def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read_context, decorate_lookup=None,
+                        *, require_graph=None, snapshot_root=None):
     store = AnalysisStore()
 
     @app.post('/api/demo/analyses')
@@ -30,7 +31,7 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
                 lookup = decorate_lookup(lookup, entries)
             binding = source_binding(parsed.document, file_digest(parsed.document.path))
             return store.add(Analysis(binding, catalog_snapshot(entries.values()), lookup,
-                                      extract_effect_info(parsed), semantic_edges))
+                                      extract_effect_info(parsed)))
 
         return inspect_upload(doc_s, 's', 'AMENDMENT', inspect)
 
@@ -67,7 +68,17 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
                             'message': 'Lần đối chiếu mới chưa có kết quả dùng được. Báo cáo trước vẫn được giữ.',
                         }
                     else:
-                        analysis.save_comparison(target_id, report, bindings, selection, context)
+                        indirect = None
+                        if require_graph and any(result['text_diff'] is not None for result in report['results']):
+                            try:
+                                graph = require_graph()
+                            except HTTPException as exc:
+                                indirect = {'state': 'NOT_RUN', 'issues': [exc.detail['message']], 'items': []}
+                            else:
+                                instructions = {tuple(item['source_refs']): item for item in target['instructions']}
+                                indirect = analyze_related_provisions(
+                                    graph, snapshot_root, target_id, report, bindings, instructions)
+                        analysis.save_comparison(target_id, report, bindings, selection, context, indirect)
                 except PipelineInputError as exc:
                     attempt['error'] = {'code': exc.code, 'message': str(exc)}
                 except HTTPException as exc:
