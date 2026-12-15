@@ -11,7 +11,7 @@ from fastapi import File, Form, HTTPException, Response, UploadFile
 from .app.document_processing.effect_extractor import extract_effect_info
 from .app.document_processing.target_lookup import discover_targets, file_digest
 from .app.pipeline import PipelineInputError, run_comparison
-from .app.s_analysis import Analysis, AnalysisStore, snapshot_id, source_binding
+from .app.s_analysis import Analysis, AnalysisStore, catalog_snapshot, source_binding
 from .main import DEADLINE_SECONDS, MAX_REFERENCE_FILES, _comparison_lock, _save_upload
 
 
@@ -23,12 +23,12 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
         response.headers['Cache-Control'] = 'no-store'
 
         def inspect(parsed):
-            entries = tuple(catalog().values())
-            lookup = discover_targets(parsed, entries)
+            entries = catalog()
+            lookup = discover_targets(parsed, entries.values())
             if decorate_lookup is not None:
-                lookup = decorate_lookup(lookup)
+                lookup = decorate_lookup(lookup, entries)
             binding = source_binding(parsed.document, file_digest(parsed.document.path))
-            return store.add(Analysis(binding, snapshot_id(entries), len(entries), lookup,
+            return store.add(Analysis(binding, catalog_snapshot(entries.values()), lookup,
                                       extract_effect_info(parsed)))
 
         return inspect_upload(doc_s, 's', 'AMENDMENT', inspect)
@@ -52,24 +52,26 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
         try:
             with store.access(analysis_id) as analysis:
                 target = analysis.target(target_id)
+                attempt = {'candidate_id': candidate_id, 'validation_catalog': None, 'error': None}
                 try:
                     report, bindings, selection, context = compare_target(
                         analysis, target, doc_v1, doc_s, references, candidate_id,
-                        catalog, compare_with_context, read_context)
+                        catalog, compare_with_context, read_context, attempt)
                     if report['errors']:
                         problem = report['errors'][0]
-                        analysis.attempt_errors[target_id] = {'code': problem['code'], 'message': problem['message']}
+                        attempt['error'] = {'code': problem['code'], 'message': problem['message']}
                     elif report['status'] == 'FAILED' and target_id in analysis.comparisons:
-                        analysis.attempt_errors[target_id] = {
+                        attempt['error'] = {
                             'code': 'REPLACEMENT_COMPARISON_FAILED',
                             'message': 'Lần đối chiếu mới chưa có kết quả dùng được. Báo cáo trước vẫn được giữ.',
                         }
                     else:
                         analysis.save_comparison(target_id, report, bindings, selection, context)
                 except PipelineInputError as exc:
-                    analysis.attempt_errors[target_id] = {'code': exc.code, 'message': str(exc)}
+                    attempt['error'] = {'code': exc.code, 'message': str(exc)}
                 except HTTPException as exc:
-                    analysis.attempt_errors[target_id] = exc.detail
+                    attempt['error'] = exc.detail
+                analysis.latest_attempts[target_id] = attempt
                 return analysis.report()
         finally:
             for upload in [doc_v1, doc_s, *references]:
@@ -77,7 +79,7 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
 
 
 def compare_target(analysis, target, base, amendment, references, candidate_id,
-                   catalog, compare_with_context, read_context, decorate_lookup=None):
+                   catalog, compare_with_context, read_context, attempt):
     if len(references) > MAX_REFERENCE_FILES:
         raise PipelineInputError('TOO_MANY_REFERENCES', 'Quá số file tham chiếu cho phép.')
     if not _comparison_lock.acquire(blocking=False):
@@ -95,29 +97,37 @@ def compare_target(analysis, target, base, amendment, references, candidate_id,
             digests = {doc.document_id: file_digest(doc.path) for doc in documents}
             if digests['s'] != analysis.amendment_document['content_sha256']:
                 raise PipelineInputError('ANALYSIS_SOURCE_MISMATCH', 'File S đã thay đổi. Hãy tìm đích lại.')
+            if digests['s'] == digests['v1']:
+                raise PipelineInputError('V1_IS_AMENDMENT', 'File V1 trùng nội dung với file S. Hãy nộp văn bản đích.')
             expected = target['document_number']
             candidate = next((value for value in target['candidates'] if value['id'] == candidate_id), None)
-            if candidate_id and (not candidate or
-                    sha256(f"{expected}:{digests['v1']}".encode()).hexdigest() != candidate_id):
-                raise PipelineInputError('V1_CANDIDATE_CHANGED', 'File V1 không khớp ứng viên đã chọn trong lượt này.')
+            entries = catalog()
+            attempt['validation_catalog'] = catalog_snapshot(entries.values())
+            if candidate_id:
+                current = entries.get(candidate_id)
+                try:
+                    matches_source = current is not None and current.matches_file()
+                except OSError:
+                    matches_source = False
+                if (not candidate or not matches_source
+                        or any(candidate.get(key) != value for key, value in current.summary().items())
+                        or sha256(f"{expected}:{digests['v1']}".encode()).hexdigest() != candidate_id):
+                    raise PipelineInputError(
+                        'V1_CANDIDATE_CHANGED',
+                        'V1 trong kho đã đổi, không còn hoặc không khớp file đã chọn. Hãy thử V1 khác cho đích này.')
             selection = {
                 'kind': ('DEMO_AUTO_MATCH' if target['status'] == 'AUTO_MATCH' else 'CATALOG_SELECTED')
                         if candidate else 'UPLOADED',
                 'candidate_id': candidate_id,
                 'reason': target['selection_reason'] if candidate else 'V1 do người dùng bổ sung.',
                 'historical_version_verified': False,
+                'review_reason': 'Cần xác nhận V1 đúng phiên bản ngay trước khi áp dụng sửa đổi của S.',
+                'validation_catalog': attempt['validation_catalog'],
             }
 
             def analyze(parsed, comparison_id, inner_deadline):
-                def identity_catalog():
-                    entries = tuple(catalog().values())
-                    if snapshot_id(entries) != analysis.catalog_snapshot_id:
-                        raise PipelineInputError('V1_CATALOG_CHANGED',
-                                                 'Danh mục V1 đã đổi. Hãy tìm lại văn bản gốc từ S.')
-                    return entries
-
                 return compare_with_context(parsed, comparison_id, inner_deadline,
-                                            source_catalog=identity_catalog, expected_base_number=expected)
+                                            source_catalog=entries.values, expected_base_number=expected)
 
             report = run_comparison(documents, str(uuid4()), deadline=deadline, analysis_runner=analyze)
             bindings = {doc.document_id: source_binding(doc, digests[doc.document_id],

@@ -34,6 +34,7 @@ class SharedTargetLookupTests(unittest.TestCase):
             self.assertEqual(lookup.status_code, 200, lookup.text)
             target, = lookup.json()['targets']
             self.assertEqual((target['document_number'], target['status']), ('22/2019/TT-NHNN', 'AUTO_MATCH'))
+            self.assertEqual(target['cited_issuer_status'], 'RECOGNIZED')
             candidate, = target['candidates']
             response = client.get('/api/demo/targets/candidates/' + candidate['id'])
             self.assertEqual(response.status_code, 200)
@@ -164,7 +165,7 @@ class CivilCorpusTargetLookupTests(unittest.TestCase):
         self.assertGreater(len(self.catalog), 2600)
 
     def test_prior_amended_target_requires_confirmation_and_links_18_directives(self):
-        amendment = self.lightrag / '152_2024_N\u0110-CP.docx'
+        amendment = self.lightrag / '152_2024_N\u0110-CP-171896.docx'
         if not amendment.is_file():
             self.skipTest('Civil corpus DOCX not present')
         with TestClient(create_app(settings={})) as client:
@@ -186,7 +187,7 @@ class CivilCorpusTargetLookupTests(unittest.TestCase):
             self.assertEqual(file_resp.status_code, 200)
 
     def test_multiple_candidates_require_confirmation(self):
-        amendment = self.lightrag / '85_2011_NĐ-CP.docx'
+        amendment = self.lightrag / '85_2011_NĐ-CP-26735.docx'
         if not amendment.is_file():
             self.skipTest('Civil corpus DOCX not present')
         with TestClient(create_app(settings={})) as client:
@@ -197,7 +198,7 @@ class CivilCorpusTargetLookupTests(unittest.TestCase):
             self.assertGreaterEqual(len(targets['100/2006/NĐ-CP']['candidates']), 2)
 
     def test_multi_target_s_preserves_found_target_when_others_missing(self):
-        amendment = self.lightrag / '01_2017_NĐ-CP.docx'
+        amendment = self.lightrag / '01_2017_NĐ-CP-119683.docx'
         if not amendment.is_file():
             self.skipTest('Civil corpus DOCX not present')
         with TestClient(create_app(settings={})) as client:
