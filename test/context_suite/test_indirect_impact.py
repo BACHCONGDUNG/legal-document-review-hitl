@@ -48,16 +48,27 @@ TOUCHED = BEFORE.replace("ghi, cập nhật nội dung đăng ký vào Sổ đ�
 class LocatorTests(unittest.TestCase):
     def test_reads_the_levels_the_instruction_states(self):
         self.assertEqual(indirect_impact.parse_locator("Điều 6 / khoản 1 / điểm a"),
-                         {"article": "6", "clause": "1", "point": "a"})
+                         {"article": "6", "clause": "1", "point": "a", "unreadable": []})
 
     def test_keeps_unstated_levels_empty(self):
         self.assertEqual(indirect_impact.parse_locator("Điều 23"),
-                         {"article": "23", "clause": None, "point": None})
+                         {"article": "23", "clause": None, "point": None, "unreadable": []})
 
-    def test_an_unreadable_locator_states_nothing(self):
-        for locator in (None, "", "toàn văn", "Phụ lục II"):
+    def test_source_detail_after_the_separator_is_not_a_unit(self):
+        self.assertEqual(
+            indirect_impact.parse_locator("Điều 6 / khoản 1 / điểm a · block:60 · ký tự 12:30"),
+            {"article": "6", "clause": "1", "point": "a", "unreadable": []})
+
+    def test_a_part_the_rule_cannot_read_is_reported(self):
+        self.assertEqual(indirect_impact.parse_locator("Điều 6 / khoản 1 / các điểm b và c"),
+                         {"article": "6", "clause": "1", "point": None,
+                          "unreadable": ["các điểm b và c"]})
+
+    def test_an_unreadable_locator_states_no_unit(self):
+        for locator in (None, ""):
             self.assertEqual(indirect_impact.parse_locator(locator),
-                             {"article": None, "clause": None, "point": None})
+                             {"article": None, "clause": None, "point": None, "unreadable": []})
+        self.assertEqual(indirect_impact.parse_locator("Phạm vi văn bản")["article"], None)
 
 
 class AnalyseTests(unittest.TestCase):
@@ -124,6 +135,29 @@ class AnalyseTests(unittest.TestCase):
         impacts, status, _ = indirect_impact.analyse([entry], [edge()])
         self.assertIsNone(impacts)
         self.assertEqual(status, "NOT_RUN")
+
+    def test_an_unread_point_keeps_the_scope_open(self):
+        """Nêu điểm nhưng chưa đọc được khác hẳn với nêu rõ sửa cả khoản."""
+        impacts, _, _ = indirect_impact.analyse(
+            [target([amendment(TOUCHED, locator="Điều 6 / khoản 1 / các điểm b và c")])], [edge()])
+        self.assertEqual(impacts[0]["status"], "NEEDS_REVIEW")
+        self.assertIn("UNSUPPORTED_LOCATOR", impacts[0]["reason"])
+
+    def test_the_same_hash_under_another_number_is_kept_for_review(self):
+        entry = target([amendment(TOUCHED)])
+        entry["target_id"] = "98/2022/NĐ-CP"
+        impacts, status, _ = indirect_impact.analyse([entry], [edge()])
+        self.assertEqual(status, "PARTIAL")
+        self.assertEqual([impact["status"] for impact in impacts], ["NEEDS_REVIEW"])
+        self.assertIn("98/2022/NĐ-CP", impacts[0]["reason"])
+        self.assertIsNone(impacts[0]["amendment_id"])
+        self.assertIsNone(impacts[0]["related_provision"])
+
+    def test_an_edge_without_a_number_still_runs(self):
+        entry = edge()
+        entry["source"].pop("number")
+        impacts, _, _ = indirect_impact.analyse([target([amendment(TOUCHED)])], [entry])
+        self.assertEqual(impacts[0]["status"], "POTENTIALLY_AFFECTED")
 
     def test_an_instruction_without_a_text_diff_stays_under_review(self):
         item = amendment(TOUCHED)

@@ -375,9 +375,11 @@ function appendIndirectImpacts(parent, report) {
       ['Điều ' + related.article, related.clause && 'khoản ' + related.clause,
        related.point && 'điểm ' + related.point].filter(Boolean).join(' ')].join(' · ')
       : 'chưa xác định quy định liên quan';
-    details.append(node('p',(labels[impact.status] || impact.status) + ' · ' + place,'review-reason'),
-      node('p','Từ chỉ dẫn sửa ' + impact.target_locator + ' của ' + impact.target_id,'source'),
-      node('p',impact.reason,'source'));
+    details.append(node('p',(labels[impact.status] || impact.status) + ' · ' + place,'review-reason'));
+    if (impact.target_locator) {
+      details.append(node('p','Từ chỉ dẫn sửa ' + impact.target_locator + ' của ' + impact.target_id,'source'));
+    }
+    details.append(node('p',impact.reason,'source'));
     if (related?.source_ref) {
       details.append(node('p',related.source_ref,'source'),node('blockquote',related.quote));
     }
