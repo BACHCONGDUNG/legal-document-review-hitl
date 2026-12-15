@@ -17,6 +17,7 @@ from .app.document_processing.target_lookup import (
     base_document_numbers, discover_targets, file_digest)
 from .app.pipeline import PipelineInputError, run_comparison
 from .app.s_analysis import Analysis, AnalysisStore, catalog_snapshot, instruction_id, source_binding
+from .app.context.version_history import check_versions, version_warnings
 from .app.s_scope import check_scope, civil_metadata
 from .main import DEADLINE_SECONDS, MAX_REFERENCE_FILES, _comparison_lock, _save_upload
 
@@ -24,7 +25,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read_context, decorate_lookup=None,
-                        *, semantic_edges=None, impact_evaluator=None, impact_model=None, impact_transport=None):
+                        *, semantic_edges=None, version_history=None, impact_evaluator=None,
+                        impact_model=None, impact_transport=None):
     store = AnalysisStore()
 
     @app.post('/api/demo/analyses')
@@ -38,10 +40,14 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
                 lookup = decorate_lookup(lookup, entries)
             binding = source_binding(parsed.document, file_digest(parsed.document.path))
             numbers = base_document_numbers(parsed.tree['source_blocks'])[1]
-            scope = check_scope(numbers[0] if len(numbers) == 1 else None,
-                                lookup, entries.values(), civil_metadata(ROOT))
+            own_number = numbers[0] if len(numbers) == 1 else None
+            scope = check_scope(own_number, lookup, entries.values(), civil_metadata(ROOT))
+            effects = extract_effect_info(parsed)
+            versions = check_versions(version_history() if version_history else None, lookup,
+                                      lookup['amendment_document']['document_date'], own_number,
+                                      binding['content_sha256'], effects)
             return store.add(Analysis(binding, catalog_snapshot(entries.values()), lookup,
-                                      extract_effect_info(parsed), scope))
+                                      effects, scope, versions))
 
         return inspect_upload(doc_s, 's', 'AMENDMENT', inspect)
 

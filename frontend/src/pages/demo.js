@@ -389,6 +389,71 @@ function appendScopeDetails(parent, report) {
   parent.append(details);
 }
 
+function versionLine(report) {
+  const check = report.version_check;
+  if (!check) return node('p','Phiên bản tại thời điểm S: chưa dựng được chuỗi (chưa có đồ thị kho).','source');
+  if (check.status === 'NOT_RUN') return node('p','Phiên bản tại thời điểm S: ' + check.reason,'source');
+  const label = check.status === 'CURRENT_AT_S'
+    ? 'Phiên bản tại thời điểm S: chưa thấy sửa đổi nào trước ngày của S.'
+    : 'Phiên bản tại thời điểm S: cần rà soát.';
+  return node('p', label + ' ' + check.reason,
+    check.status === 'CURRENT_AT_S' ? 'source' : 'review-reason');
+}
+
+function appendVersionDetails(parent, report) {
+  const check = report.version_check;
+  if (!check || !check.targets?.length) return;
+  const statusText = {
+    CURRENT_AT_S: 'Chưa thấy sửa đổi trước ngày của S',
+    AMENDED_BEFORE_S: 'Đã bị sửa đổi, bổ sung trước ngày của S',
+    REPEALED_BEFORE_S: 'Đã bị bãi bỏ trước ngày của S',
+    NEEDS_REVIEW: 'Cần rà soát'
+  };
+  const details = node('details');
+  details.append(node('summary','Chuỗi phiên bản theo từng đích (' + check.targets.length + ')'));
+  if (check.amendment_date) {
+    details.append(node('p','Mốc thời điểm: ' + check.amendment_date + ' · ' + check.amendment_date_label,'source'));
+    const basis = check.amendment_date_evidence;
+    if (basis?.quote) {
+      details.append(node('p','Căn cứ mốc · ' + (basis.source_refs || []).join(', '),'source'),
+        node('blockquote',basis.quote));
+    }
+  }
+  if (check.amendment_identified === false) {
+    details.append(node('p','Chưa đọc được số hiệu của S nên chưa loại trừ được chính S khỏi chuỗi.','review-reason'));
+  }
+  for (const limit of check.limits || []) details.append(node('p',limit,'source'));
+  for (const row of check.targets) {
+    details.append(node('p',(statusText[row.status] || row.status) + ' · ' + row.document_number,
+      row.status === 'CURRENT_AT_S' ? 'source' : 'review-reason'));
+    details.append(node('p',row.reason,'source'));
+    if (row.effective_date) details.append(node('p','Bản trong kho có hiệu lực từ ' + row.effective_date,'source'));
+    appendAmendmentRows(details, 'Có hiệu lực trước mốc', row.amendments_before);
+    appendAmendmentRows(details, 'Có hiệu lực đúng mốc', row.amendments_same_day);
+    appendAmendmentRows(details, 'Có hiệu lực sau mốc', row.amendments_after);
+    appendAmendmentRows(details, 'Chưa đọc được ngày có hiệu lực', row.amendments_undated);
+  }
+  parent.append(details);
+}
+
+function appendAmendmentRows(parent, title, rows) {
+  if (!rows?.length) return;
+  const group = node('details');
+  group.append(node('summary',title + ' (' + rows.length + ')'));
+  for (const row of rows) {
+    group.append(node('p',[row.effective_date || 'chưa rõ ngày', row.document_number, row.relation_label]
+      .filter(Boolean).join(' · ')));
+    if (row.title) group.append(node('p',row.title,'source'));
+    for (const instruction of row.instructions || []) {
+      const where = instruction.scope?.length ? ' · ' + instruction.scope.join(', ') : '';
+      group.append(node('p',instruction.relation_label + where + ' · '
+        + (instruction.evidence?.source_refs || []).join(', '),'source'));
+      if (instruction.evidence?.quote) group.append(node('blockquote',instruction.evidence.quote));
+    }
+  }
+  parent.append(group);
+}
+
 function renderIndirectImpacts(summary, report) {
   if (!report.indirect_impacts?.length) {
     const message = report.indirect_impacts === null ? 'Tác động gián tiếp: chưa phân tích.'
@@ -477,8 +542,10 @@ function renderAnalysisSummary(panel, report) {
     node('p','Truy xuất ngữ cảnh: ' + ({
       NOT_RUN: 'chưa chạy', PARTIAL: 'mới có ở một phần các đích', COMPLETE: 'đã có kết quả ở tất cả đích'
     }[report.coverage.retrieval] || 'chưa rõ') + '.','source'),
-    scopeLine(report));
+    scopeLine(report),
+    versionLine(report));
   appendScopeDetails(summary, report);
+  appendVersionDetails(summary, report);
   renderIndirectImpacts(summary, report);
   if (report.unresolved_amendments.length) {
     const pending = node('details');
