@@ -400,7 +400,13 @@ def _incompatible_periods(source_period, target_period):
 
 
 def relate(documents):
-    """Match explicitly grounded provisions, using the pilot's direction and output format."""
+    """Match explicitly grounded provisions and output undirected semantic edges.
+
+    A semantic edge only states that two provisions are tied by the same event;
+    it carries no legal direction, so ``directed`` is false. ``source`` and
+    ``target`` record which side the rule read as setting the event and which as
+    using it, not an order of effect between the two documents.
+    """
     roles = defaultdict(list)
     document_versions = defaultdict(set)
     documents_by_snapshot = {}
@@ -474,7 +480,7 @@ def relate(documents):
                 decisions.append({
                     "id": f"{RULE_ID}:{source['id']}:{target['id']}",
                     "type": "SEMANTIC", "relation": "REGISTRATION_TIME_APPLIES", "rule_id": RULE_ID,
-                    "direction": "SOURCE_SETS_EVENT_USED_BY_TARGET", "status": status, "reason": reason,
+                    "directed": False, "status": status, "reason": reason,
                     "source_id": source["document_id"], "target_id": target["document_id"],
                     "source": source, "target": target, "scope": scope,
                     "context_evidence": conditions, "impact_status": "NOT_ASSESSED",
@@ -555,37 +561,49 @@ def _other_unit(endpoint, change):
     return None
 
 
-def _impact(edge, change, status, reason, **evidence):
+def _impact(edge, change, status, reason, amended, related, **evidence):
     return {
         "status": status, "reason": reason, "change": change, "edge_id": edge.get("id"),
         "rule_id": edge.get("rule_id"), "scope": edge.get("scope"),
-        "amended_provision": _endpoint_view(edge["source"]),
-        "related_provision": _endpoint_view(edge["target"]) if edge.get("target") else None,
+        "amended_provision": _endpoint_view(amended),
+        "related_provision": _endpoint_view(related) if related else None,
         "limits": list(_IMPACT_LIMITS), **evidence,
     }
 
 
-def verify_change(edge, change):
-    """Check only the supplied amendment instruction against this edge's source.
+def amended_endpoint(edge, document_id):
+    """Return (đầu bị sửa, đầu còn lại) because a semantic edge has no direction."""
+    for near, far in (("source", "target"), ("target", "source")):
+        endpoint = edge.get(near)
+        if endpoint and endpoint.get("document_id") == document_id:
+            return endpoint, edge.get(far)
+    return None, None
 
-    With before_text, after_text and Text Diff, the check asks one question: does
-    the change touch the wording this edge is grounded on? Anything the rule
-    cannot settle stays NEEDS_REVIEW rather than becoming an impact claim.
+
+def verify_change(edge, change):
+    """Check only the supplied amendment instruction against this edge.
+
+    The edge is undirected, so the instruction may amend either endpoint; the
+    other endpoint is the provision that may have to be reviewed. With
+    before_text, after_text and Text Diff, the check asks one question: does the
+    change touch the wording this edge is grounded on? Anything the rule cannot
+    settle stays NEEDS_REVIEW rather than becoming an impact claim.
     """
-    if edge["status"] != "SUPPORTED" or edge["source"]["document_id"] != change["target_id"]:
+    amended, related = amended_endpoint(edge, change["target_id"])
+    if edge["status"] != "SUPPORTED" or amended is None:
         return {"status": "NEEDS_REVIEW", "reason": "Chưa xác minh được liên kết với đích sửa."}
     if (change.get("target_version_sha256") is not None
-            and change["target_version_sha256"] != edge["source"].get("version_sha256")):
+            and change["target_version_sha256"] != amended.get("version_sha256")):
         return {"status": "NEEDS_REVIEW", "reason": "Bản chụp V1 không khớp cạnh ngữ nghĩa."}
     if (change.get("kind") == "RENAME_ONLY" and change["evidence"].get("quote")
-            and change.get("article") and edge["source"].get("article")):
-        if str(change["article"]) != edge["source"]["article"]:
+            and change.get("article") and amended.get("article")):
+        if str(change["article"]) != amended["article"]:
             return {
                 "status": "NO_IMPACT_SHOWN",
                 "reason": "Chỉ dẫn đổi tên cơ quan tại Điều khác chưa cho thấy thay đổi mốc đăng ký của cạnh.",
                 "change": change, "edge_id": edge.get("id"),
             }
-    role = (edge["source"].get("values") or {}).get("semantic_role")
+    role = (amended.get("values") or {}).get("semantic_role")
     before, after = change.get("before_text"), change.get("after_text")
     diff = change.get("text_diff")
     regions = diff.get("changes") if isinstance(diff, dict) else diff
@@ -597,30 +615,32 @@ def verify_change(edge, change):
     if unresolved:
         return _impact(edge, change, "NEEDS_REVIEW",
                        f"Chưa đủ căn cứ xác định phạm vi chỉ dẫn ({unresolved}); "
-                       "chưa rõ chỉ dẫn chạm tới đơn vị nào nên không xét tác động.")
-    elsewhere = _other_unit(edge["source"], change)
+                       "chưa rõ chỉ dẫn chạm tới đơn vị nào nên không xét tác động.",
+                       amended, related)
+    elsewhere = _other_unit(amended, change)
     if elsewhere:
         return _impact(edge, change, "NO_IMPACT_SHOWN",
                        f"Chỉ dẫn sửa {elsewhere} khác với vị trí quy định tạo cạnh; "
-                       "trong phạm vi chỉ dẫn này chưa thấy tác động.")
+                       "trong phạm vi chỉ dẫn này chưa thấy tác động.",
+                       amended, related)
     span = _single_span(before, role["value"])
     if span is None:
         return _impact(edge, change, "NEEDS_REVIEW",
                        "Không xác định được duy nhất vị trí quy định của cạnh "
-                       "trong nội dung trước sửa đổi.")
+                       "trong nội dung trước sửa đổi.", amended, related)
     role_before = {"quote": role["value"], "start": span[0], "end": span[1],
                    "code": role.get("code"), "label": ROLE_LABELS.get(role.get("code"))}
     touched = _touched_regions(regions, span)
     if not touched:
         return _impact(edge, change, "NO_IMPACT_SHOWN",
                        "Thay đổi không chạm phần quy định mà đầu kia của cạnh sử dụng.",
-                       role_before=role_before, changed_regions=[])
+                       amended, related, role_before=role_before, changed_regions=[])
     found = _find_registration_role(after)
     if found is None or found[0] != role.get("code"):
         return _impact(edge, change, "NEEDS_REVIEW",
                        "Thay đổi chạm quy định của cạnh nhưng quy tắc hiện có không nhận dạng "
                        "được vai trò tương ứng trong nội dung sau sửa đổi.",
-                       role_before=role_before, changed_regions=touched)
+                       amended, related, role_before=role_before, changed_regions=touched)
     code, match = found
     role_after = {"quote": match.group(0), "start": match.start(), "end": match.end(),
                   "code": code, "label": ROLE_LABELS.get(code)}
@@ -628,8 +648,10 @@ def verify_change(edge, change):
         return _impact(edge, change, "NEEDS_REVIEW",
                        "Thay đổi chạm đoạn chứa quy định nhưng câu xác định mốc giữ nguyên; "
                        "cần rà soát phần thay đổi còn lại.",
-                       role_before=role_before, role_after=role_after, changed_regions=touched)
+                       amended, related, role_before=role_before, role_after=role_after,
+                       changed_regions=touched)
     return _impact(edge, change, "POTENTIALLY_AFFECTED",
                    "Thay đổi nằm trong phần quy định mà đầu kia của cạnh sử dụng và nội dung "
                    "xác định mốc đã khác; cách áp dụng của quy định kia có thể đổi theo.",
-                   role_before=role_before, role_after=role_after, changed_regions=touched)
+                   amended, related, role_before=role_before, role_after=role_after,
+                   changed_regions=touched)

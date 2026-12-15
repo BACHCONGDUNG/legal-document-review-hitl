@@ -28,6 +28,19 @@ def edge():
     }
 
 
+USE_EVENT = ("thời điểm đăng ký tại cơ quan có thẩm quyền theo quy định của pháp luật liên quan "
+             "là thời điểm biện pháp bảo đảm phát sinh hiệu lực đối kháng với người thứ ba")
+USE_BEFORE = f"2. Trường hợp biện pháp bảo đảm phải đăng ký thì {USE_EVENT}."
+
+
+def two_way_edge():
+    """Hai đầu cạnh đều có vai trò ngữ nghĩa, nên sửa đầu nào cũng xét được."""
+    result = edge()
+    result["target"].update(quote=USE_BEFORE, values={
+        "semantic_role": {"value": USE_EVENT, "code": "uses_registration_time"}})
+    return result
+
+
 def amendment(after, locator="Điều 6 / khoản 1 / điểm a", **extra):
     item = {"amendment_id": "s:amendment_1", "operation": "AMEND", "applicability": "APPLIES",
             "target_locator": locator, "before_text": BEFORE, "after_text": after,
@@ -158,6 +171,23 @@ class AnalyseTests(unittest.TestCase):
         entry["source"].pop("number")
         impacts, _, _ = indirect_impact.analyse([target([amendment(TOUCHED)])], [entry])
         self.assertEqual(impacts[0]["status"], "POTENTIALLY_AFFECTED")
+
+    def test_an_s_amending_the_other_endpoint_points_back(self):
+        """Cạnh vô hướng: S sửa 21/2021 thì quy định liên quan là 99/2022."""
+        after = USE_BEFORE.replace(" theo quy định của pháp luật liên quan", "", 1)
+        item = {"amendment": {"amendment_id": "s:amendment_1", "operation": "AMEND",
+                              "applicability": "APPLIES", "target_locator": "Điều 23 / khoản 2",
+                              "before_text": USE_BEFORE, "after_text": after,
+                              "instruction": {"document_id": "s", "source_refs": ["block:4"],
+                                              "quote": "sửa đổi khoản 2 Điều 23"}}}
+        item["text_diff"] = compute_text_diff(item["amendment"])
+        entry = target([item], digest="sha-b")
+        entry["target_id"] = "21/2021/NĐ-CP"
+        impacts, status, _ = indirect_impact.analyse([entry], [two_way_edge()])
+        self.assertEqual(status, "PARTIAL")
+        self.assertEqual(impacts[0]["status"], "POTENTIALLY_AFFECTED")
+        self.assertEqual(impacts[0]["amended_provision"]["number"], "21/2021/NĐ-CP")
+        self.assertEqual(impacts[0]["related_provision"]["number"], "99/2022/NĐ-CP")
 
     def test_an_instruction_without_a_text_diff_stays_under_review(self):
         item = amendment(TOUCHED)

@@ -55,7 +55,7 @@ class RegistrationTimeRelationTests(unittest.TestCase):
         target = self.target(REGISTERED_EFFECT)
         edge, = relate([target, self.source])
         self.assertEqual(edge["status"], "SUPPORTED")
-        self.assertEqual(edge["direction"], "SOURCE_SETS_EVENT_USED_BY_TARGET")
+        self.assertIs(edge["directed"], False)
         self.assertEqual((edge["source_id"], edge["target_id"]), ("dataset:source", "dataset:target"))
         self.assertEqual((edge["source"]["article"], edge["target"]["article"]), ("8", "19"))
         self.assertEqual((edge["source"]["quote"], edge["target"]["quote"]), (LAND_EVENT, REGISTERED_EFFECT))
