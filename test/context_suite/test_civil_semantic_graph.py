@@ -337,6 +337,32 @@ class ImpactFromTextDiffTests(unittest.TestCase):
         self.assertEqual(result["status"], "NO_IMPACT_SHOWN")
         self.assertIn("điểm b", result["reason"])
 
+    def test_a_stated_whole_article_reaches_the_point_inside_it(self):
+        """S nêu rõ sửa cả Điều 6: điểm a nằm trong Điều đó vẫn được xét."""
+        change = self.change(self.BEFORE.replace("Sổ địa chính", "Cơ sở dữ liệu"))
+        change.update(applicability="APPLIES", operation="AMEND", clause=None, point=None)
+        self.assertEqual(verify_change(self.edge(), change)["status"], "POTENTIALLY_AFFECTED")
+
+    def test_an_unresolved_scope_stays_under_review(self):
+        """Cùng một locator trống, nhưng vì chưa phân giải được thì phải rà soát."""
+        change = self.change(self.BEFORE.replace("Sổ địa chính", "Cơ sở dữ liệu"))
+        change.update(applicability="UNRESOLVED", operation="UNRESOLVED", clause=None, point=None)
+        result = verify_change(self.edge(), change)
+        self.assertEqual(result["status"], "NEEDS_REVIEW")
+        self.assertIn("phạm vi chỉ dẫn", result["reason"])
+
+    def test_a_compound_instruction_stays_under_review(self):
+        change = self.change(self.BEFORE.replace("Sổ địa chính", "Cơ sở dữ liệu"))
+        change["review_codes"] = ["UNSUPPORTED_COMPOUND_INSTRUCTION"]
+        result = verify_change(self.edge(), change)
+        self.assertEqual(result["status"], "NEEDS_REVIEW")
+        self.assertIn("UNSUPPORTED_COMPOUND_INSTRUCTION", result["reason"])
+
+    def test_an_instruction_without_a_locator_stays_under_review(self):
+        change = self.change(self.BEFORE.replace("Sổ địa chính", "Cơ sở dữ liệu"))
+        change.update(article=None, clause=None, point=None)
+        self.assertEqual(verify_change(self.edge(), change)["status"], "NEEDS_REVIEW")
+
     def test_amending_the_whole_clause_still_reaches_the_point(self):
         """The instruction states no điểm, so the clause can carry điểm a with it."""
         change = self.change(self.BEFORE.replace("Sổ địa chính", "Cơ sở dữ liệu"))

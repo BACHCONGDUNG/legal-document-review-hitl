@@ -516,6 +516,30 @@ def _touched_regions(regions, span):
 
 
 _UNIT_LEVELS = (("article", "Điều"), ("clause", "khoản"), ("point", "điểm"))
+_SCOPE_UNRESOLVED_CODES = frozenset({
+    "UNSUPPORTED_LOCATOR", "TARGET_NOT_UNIQUE", "UNSUPPORTED_COMPOUND_INSTRUCTION",
+    "QUOTED_TARGET_MISMATCH", "TARGET_OTHER_DOCUMENT",
+})
+
+
+def _unresolved_scope(change):
+    """Name why the instruction's own scope is not established, if it is not.
+
+    A stated whole Điều is a scope: the instruction reaches the khoản and điểm
+    inside it. A locator nobody could resolve is not, and stays under review.
+    """
+    applicability = change.get("applicability")
+    if applicability and applicability != "APPLIES":
+        return f"applicability = {applicability}"
+    if change.get("operation") == "UNRESOLVED":
+        return "chưa xác định thao tác của chỉ dẫn"
+    codes = change.get("review_codes") or ([change["review_code"]] if change.get("review_code") else [])
+    named = sorted(set(codes) & _SCOPE_UNRESOLVED_CODES)
+    if named:
+        return ", ".join(named)
+    if not change.get("article"):
+        return "chỉ dẫn không nêu Điều của đích"
+    return None
 
 
 def _other_unit(endpoint, change):
@@ -569,6 +593,11 @@ def verify_change(edge, change):
             and isinstance(after, str) and regions is not None):
         return {"status": "NEEDS_REVIEW", "reason": "Cần đối chiếu trước/sau trong phạm vi cạnh.",
                 "change": change, "edge_id": edge.get("id")}
+    unresolved = _unresolved_scope(change)
+    if unresolved:
+        return _impact(edge, change, "NEEDS_REVIEW",
+                       f"Chưa đủ căn cứ xác định phạm vi chỉ dẫn ({unresolved}); "
+                       "chưa rõ chỉ dẫn chạm tới đơn vị nào nên không xét tác động.")
     elsewhere = _other_unit(edge["source"], change)
     if elsewhere:
         return _impact(edge, change, "NO_IMPACT_SHOWN",

@@ -39,12 +39,13 @@ Bộ lọc **Quan hệ trực tiếp** gom sửa đổi, bổ sung, bãi bỏ, d
 Các bước kiểm, dừng ở bước đầu tiên không thỏa:
 
 1. Cạnh phải `SUPPORTED`, đúng văn bản đích và đúng bản chụp của V1.
-2. Vị trí chỉ dẫn phải trùng vị trí quy định tạo cạnh. So Điều, khoản rồi điểm; chỉ so các cấp mà cả hai bên đều nêu, nên chỉ dẫn sửa cả khoản vẫn chạm tới điểm nằm trong khoản đó. Lệch ở bất kỳ cấp nào thì trả `NO_IMPACT_SHOWN` trong phạm vi chỉ dẫn đang xét. Câu chữ hay lặp giữa các điểm liền nhau, nên vị trí mới là thứ phân định.
-3. Nguyên văn vai trò của cạnh phải xuất hiện **đúng một lần** trong `before_text`; nhiều hoặc không có thì `NEEDS_REVIEW`.
-4. Không có vùng Text Diff nào giao với khoảng vai trò thì `NO_IMPACT_SHOWN`. Phần chèn ngay tại biên của khoảng vẫn được tính là chạm.
-5. Chạy lại mẫu vai trò trên `after_text`. Không nhận dạng được vai trò cũ thì `NEEDS_REVIEW`.
-6. Vai trò vẫn nhận dạng được nhưng nguyên văn **không đổi** thì `NEEDS_REVIEW`; quy tắc chỉ đọc được phần chữ của chính nó nên không kết luận thay cho người rà soát.
-7. Nguyên văn vai trò đã khác thì `POTENTIALLY_AFFECTED`.
+2. Phạm vi của chỉ dẫn phải được xác định. `applicability` khác `APPLIES`, thao tác `UNRESOLVED`, mã rà soát về đích (`UNSUPPORTED_LOCATOR`, `TARGET_NOT_UNIQUE`, `UNSUPPORTED_COMPOUND_INSTRUCTION`, `QUOTED_TARGET_MISMATCH`, `TARGET_OTHER_DOCUMENT`) hoặc chỉ dẫn không nêu Điều thì trả `NEEDS_REVIEW`. Ngược lại, S nêu rõ sửa cả Điều hoặc cả khoản là một phạm vi hợp lệ: các khoản và điểm bên trong vẫn được xét.
+3. Vị trí chỉ dẫn phải trùng vị trí quy định tạo cạnh. So Điều, khoản rồi điểm; chỉ so các cấp mà cả hai bên đều nêu, nên chỉ dẫn sửa cả khoản vẫn chạm tới điểm nằm trong khoản đó. Lệch ở bất kỳ cấp nào thì trả `NO_IMPACT_SHOWN` trong phạm vi chỉ dẫn đang xét. Câu chữ hay lặp giữa các điểm liền nhau, nên vị trí mới là thứ phân định.
+4. Nguyên văn vai trò của cạnh phải xuất hiện **đúng một lần** trong `before_text`; nhiều hoặc không có thì `NEEDS_REVIEW`.
+5. Không có vùng Text Diff nào giao với khoảng vai trò thì `NO_IMPACT_SHOWN`. Phần chèn ngay tại biên của khoảng vẫn được tính là chạm.
+6. Chạy lại mẫu vai trò trên `after_text`. Không nhận dạng được vai trò cũ thì `NEEDS_REVIEW`.
+7. Vai trò vẫn nhận dạng được nhưng nguyên văn **không đổi** thì `NEEDS_REVIEW`; quy tắc chỉ đọc được phần chữ của chính nó nên không kết luận thay cho người rà soát.
+8. Nguyên văn vai trò đã khác thì `POTENTIALLY_AFFECTED`.
 
 Kết quả giữ `role_before`, `role_after`, các vùng Text Diff đã chạm, quy định ở đầu kia của cạnh và danh sách `limits`. Mọi trích dẫn là chuỗi con của nguồn đã nộp, nên bấm vào bằng chứng vẫn mở đúng vị trí. `POTENTIALLY_AFFECTED` nói rằng cách áp dụng của quy định kia **có thể** đổi theo; đây không phải kết luận pháp lý và chưa thay cho đối chiếu hồ sơ áp dụng thực tế.
 
