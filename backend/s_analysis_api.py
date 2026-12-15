@@ -201,7 +201,6 @@ def explain_rule_impacts(edges, model, transport, target_id, report, bindings, s
         amendment = row['amendment'] if row else None
         related = impact.get('related_provision')
         edge = edge_by_id.get(impact.get('edge_id'), {})
-        b_role = ((edge.get('target') or {}).get('values', {}).get('semantic_role') or {}).get('value')
         impact['explanation'] = dict(state='NEEDS_REVIEW', mode=model.mode,
                                      issue='INDIRECT_INSUFFICIENT_EVIDENCE', points=[])
         impact['evidence'] = []
@@ -210,7 +209,7 @@ def explain_rule_impacts(edges, model, transport, target_id, report, bindings, s
         if amendment is not None:
             impact['instruction_id'] = instruction_id(amendment['instruction'])
         try:
-            sources = rule_source_windows(impact, amendment, source_blocks, bindings, b_role)
+            sources = rule_source_windows(impact, amendment, source_blocks, bindings, edge)
             impact['evidence'] = [source.model_dump() for source in sources]
             if row and row['text_diff'] is not None and related:
                 assessment = ImpactAssessment(

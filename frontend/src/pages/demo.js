@@ -377,6 +377,7 @@ function renderIndirectImpacts(summary, report) {
   const pointLabels = {
     DIRECT_CHANGE: 'S thay đổi nội dung gì ở V1',
     B_USAGE: 'B sử dụng nội dung đó ra sao',
+    B_REFERENCE: 'Căn cứ đối chiếu · Quy định xác định mốc',
     RULE_BASIS: 'Căn cứ xét rà soát'
   };
   const reviewReasons = {
@@ -396,7 +397,8 @@ function renderIndirectImpacts(summary, report) {
       for (const source of values) {
         const side = source.purpose.split('_')[0];
         const name = side === 'B' ? related?.number : impact.target_id;
-        details.append(node('p',side + ' · ' + (side === 'S' ? report.amendment_document.filename : name)
+        const prefix = source.purpose === 'B_REFERENCE' ? 'B · Căn cứ đối chiếu' : side;
+        details.append(node('p',prefix + ' · ' + (side === 'S' ? report.amendment_document.filename : name)
           + ' · ' + source.locator + ' · ' + source.source_ref,'source'),
           node('blockquote',source.quote));
       }
@@ -414,7 +416,7 @@ function renderIndirectImpacts(summary, report) {
       renderReview(card,true,reviewReasons[explanation.issue] ||
         'Lượt gọi LLM chưa tạo được lời giải thích. Kết quả quy tắc vẫn được giữ.');
       appendSources(card,'Mở nguồn hiện có',impact.evidence);
-      if (related?.quote && !impact.evidence.some(source=>source.purpose === 'B_USAGE')) {
+      if (related?.quote && !impact.evidence.some(source=>source.purpose === 'B_USAGE' || source.purpose === 'B_REFERENCE')) {
         const source = node('details');
         source.append(node('summary','Mở đoạn nguồn B đã xét'),
           node('p',related.locator + ' · ' + related.source_ref,'source'),node('blockquote',related.quote));

@@ -44,8 +44,27 @@ class IndirectExplanationTests(unittest.TestCase):
                 self.assertEqual(impact['related_provision']['source_ref'], 'block:121')
                 self.assertEqual(impact['role_before']['code'], 'sets_registration_time')
                 self.assertEqual(impact['explanation']['state'], 'EXPLAINED')
+                usage, = [item for item in impact['evidence'] if item['purpose'] == 'B_USAGE']
+                self.assertEqual((usage['document_id'], usage['source_ref']), ('dataset:147004', 'block:121'))
+                self.assertEqual(usage['quote'], fixture.edge['target']['values']['semantic_role']['value'])
                 self.assertEqual(report['indirect_summary']['by_status'], {'POTENTIALLY_AFFECTED': 1})
                 self.assertEqual(client.get(url).json(), report)
+
+                source = ('rg04-s-mo-phong-nguoc.docx', fixture.reverse_amendment())
+                initial = client.post('/api/demo/analyses', files={'doc_s': source}).json()
+                url = f"/api/demo/analyses/{initial['analysis_id']}"
+                report = client.post(url + '/targets/' + quote('21/2021/NĐ-CP', safe=''), files={
+                    'doc_s': source, 'doc_v1': (fixture.b_path.name, fixture.b_path.read_bytes())}).json()
+                impact, = report['indirect_impacts']
+                self.assertEqual(impact['status'], 'NEEDS_REVIEW')
+                self.assertEqual(impact['related_provision']['number'], '99/2022/NĐ-CP')
+                selected, = [item for item in impact['evidence'] if item['purpose'] == 'B_REFERENCE']
+                self.assertEqual((selected['document_id'], selected['source_ref']), ('dataset:159372', 'block:60'))
+                self.assertEqual(selected['quote'], fixture.edge['source']['values']['semantic_role']['value'])
+                self.assertEqual(impact['explanation']['state'], 'EXPLAINED')
+                point, = [item for item in impact['explanation']['points'] if item['kind'] == 'B_REFERENCE']
+                self.assertEqual(point['evidence_ids'], [selected['id']])
+                self.assertNotIn('Quy định B sử dụng', point['text'])
 
     def test_source_bound_explanation_and_rule_fallbacks(self):
         for case, answer, missing_b, expected in [

@@ -41,6 +41,12 @@ class RG04:
         self.amendment = amendment
         self.s_sha256 = sha256(amendment).hexdigest()
 
+    def reverse_amendment(self):
+        after = self.edge['target']['quote'].replace(' theo quy định của pháp luật liên quan', '', 1)
+        return docx('S MÔ PHỎNG · RG-04 · chiều đối chiếu',
+                    'Điều 1. Sửa đổi một số điều của Nghị định số 21/2021/NĐ-CP',
+                    'Sửa đổi khoản 2 Điều 23 như sau:', '“' + after + '”')
+
     def __call__(self, target_id, report, bindings, blocks):
         edge = self.edge
         if (target_id != edge['source']['number'] or bindings['s']['content_sha256'] != self.s_sha256

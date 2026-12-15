@@ -11,7 +11,7 @@ Truyền `impact_evaluator` vào `backend.shared_demo.create_app` để cấp k�
 | `instruction_id`, `text_diff` | ID chỉ dẫn cấp S có dạng `s:block:N` và toàn bộ `TextDiffResult` lấy từ báo cáo cặp. `text_diff.amendment_id` định danh thao tác nếu một chỉ dẫn có nhiều thao tác. Backend kiểm tra ID chỉ dẫn, ID thao tác và nội dung diff khớp báo cáo của đích đang chạy. |
 | `edge_id`, `related_provision` | ID cạnh hoặc quyết định xét và định danh quy định B, gồm `document_id`, `number`, `locator`, `version_sha256`. |
 | `status`, `reason`, `limits` | Trạng thái, căn cứ và giới hạn do phía xét cạnh cung cấp. Trạng thái dùng `POTENTIALLY_AFFECTED`, `NEEDS_REVIEW` hoặc `NO_IMPACT_SHOWN`. Báo cáo giữ chính xác những trường này. |
-| `evidence[]` | Mỗi đoạn có ID duy nhất, `purpose` (`S_INSTRUCTION`, `S_AFTER`, `V1_BEFORE`, `B_USAGE`), `document_id`, `version_sha256`, `source_ref`, `locator`, `quote` và `block_text`. Có thể gửi danh sách thiếu đoạn nếu còn thiếu nguồn. |
+| `evidence[]` | Mỗi đoạn có ID duy nhất, `purpose` (`S_INSTRUCTION`, `S_AFTER`, `V1_BEFORE`, `B_USAGE` hoặc `B_REFERENCE`), `document_id`, `version_sha256`, `source_ref`, `locator`, `quote` và `block_text`. Có thể gửi danh sách thiếu đoạn nếu còn thiếu nguồn. |
 | `simulated_s` | Đặt `true` khi S là tài liệu mô phỏng. UI và JSON giữ nhãn này. |
 
 S và V1 dùng ID cục bộ `s` và `v1`. `source_blocks` chứa các block thực tế của hai file trong lượt so sánh. B dùng ID của kho và bản chụp do bộ xét cung cấp. Bộ xét phải lấy `block_text` và hash của B từ cùng bản chụp đã đối chiếu. Với đồ thị PR #23, cửa sổ nguồn B là phần nguyên văn đã được kiểm ở đầu cạnh. Backend so quote với cửa sổ nguồn, ID và phiên bản tương ứng. `block_text` chỉ dùng để xác minh và được loại khỏi prompt lẫn báo cáo. Mô-đun kiểm cả đoạn trước và sau nằm trong bằng chứng của thao tác và chạm vùng Text Diff.
@@ -40,5 +40,6 @@ python -m test.ci.indirect_impact_web --port 8002 --output-dir runtime/lightrag/
 | Đủ bằng chứng | Mock chọn bốn ID hợp lệ. UI hiển thị ba ý và mở trích đoạn theo từng ý. |
 | Thiếu bằng chứng | Cố ý bỏ đoạn B. UI giữ `POTENTIALLY_AFFECTED`, hiện cần kiểm tra và cho mở các đoạn S/V1 còn lại. |
 | Lỗi LLM | HTTP giả lập 503 qua transport LLM hiện có. UI giữ quyết định quy tắc, thông báo lượt diễn giải lỗi và cho mở nguồn đã có. |
+| Hai đầu cạnh theo PR #25 | Sửa phía xác định mốc thì mở đoạn sử dụng mốc ở `21/2021/NĐ-CP`, `block:121`. S mô phỏng sửa chiều ngược ở khoản 2 Điều 23 của `21/2021/NĐ-CP` thì mở đoạn xác định mốc ở `99/2022/NĐ-CP`, `block:60`, với nhãn căn cứ đối chiếu. Kết quả xét chiều ngược giữ `NEEDS_REVIEW`. |
 
 Mẫu thử kiểm luồng bàn giao và hiển thị. Kết quả tìm B trên toàn kho, lịch sử hiệu lực và áp dụng cho hồ sơ thật cần đánh giá riêng. Chưa có nghiệm thu provider thật trong ca này. Các thay đổi chưa có đủ đoạn S/V1 trước–sau, chẳng hạn nội dung sau chỉ được suy ra, tiếp tục hiện phần quy tắc để rà soát.
