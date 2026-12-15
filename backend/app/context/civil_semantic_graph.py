@@ -482,8 +482,56 @@ def relate(documents):
     return decisions
 
 
+_IMPACT_LIMITS = (
+    "Nhận định giới hạn trong phạm vi quy tắc của cạnh; chưa kiểm chứng hồ sơ áp dụng thực tế.",
+    "Chưa xác minh lịch sử hiệu lực của hai văn bản tại thời điểm chỉ dẫn có hiệu lực.",
+)
+_ENDPOINT_FIELDS = ("document_id", "number", "article", "clause", "point", "source_ref",
+                    "start", "end", "quote", "version_sha256", "path")
+
+
+def _endpoint_view(endpoint):
+    return {field: endpoint.get(field) for field in _ENDPOINT_FIELDS}
+
+
+def _single_span(text, value):
+    """Locate value when it appears exactly once; ambiguity stays unresolved."""
+    first = text.find(value)
+    if first < 0 or text.find(value, first + 1) >= 0:
+        return None
+    return first, first + len(value)
+
+
+def _touched_regions(regions, span):
+    """Text Diff regions that overlap the span, insertions at its edges included."""
+    start, end = span
+    touched = []
+    for region in regions:
+        low, high = region["old_start"], region["old_end"]
+        inserted = low == high and start <= low <= end
+        overlapped = low < high and low < end and start < high
+        if inserted or overlapped:
+            touched.append(region)
+    return touched
+
+
+def _impact(edge, change, status, reason, **evidence):
+    return {
+        "status": status, "reason": reason, "change": change, "edge_id": edge.get("id"),
+        "rule_id": edge.get("rule_id"), "scope": edge.get("scope"),
+        "amended_provision": _endpoint_view(edge["source"]),
+        "related_provision": _endpoint_view(edge["target"]) if edge.get("target") else None,
+        "limits": list(_IMPACT_LIMITS), **evidence,
+    }
+
+
 def verify_change(edge, change):
-    """Check only the supplied amendment instruction against this edge's source."""
+    """Check only the supplied amendment instruction against this edge's source.
+
+    With before_text, after_text and Text Diff, the check asks one question: does
+    the change touch the wording this edge is grounded on? Anything the rule
+    cannot settle stays NEEDS_REVIEW rather than becoming an impact claim.
+    """
     if edge["status"] != "SUPPORTED" or edge["source"]["document_id"] != change["target_id"]:
         return {"status": "NEEDS_REVIEW", "reason": "Chưa xác minh được liên kết với đích sửa."}
     if (change.get("target_version_sha256") is not None
@@ -497,5 +545,46 @@ def verify_change(edge, change):
                 "reason": "Chỉ dẫn đổi tên cơ quan tại Điều khác chưa cho thấy thay đổi mốc đăng ký của cạnh.",
                 "change": change, "edge_id": edge.get("id"),
             }
-    return {"status": "NEEDS_REVIEW", "reason": "Cần đối chiếu trước/sau trong phạm vi cạnh.",
-            "change": change, "edge_id": edge.get("id")}
+    role = (edge["source"].get("values") or {}).get("semantic_role")
+    before, after = change.get("before_text"), change.get("after_text")
+    diff = change.get("text_diff")
+    regions = diff.get("changes") if isinstance(diff, dict) else diff
+    if not (role and role.get("value") and isinstance(before, str)
+            and isinstance(after, str) and regions is not None):
+        return {"status": "NEEDS_REVIEW", "reason": "Cần đối chiếu trước/sau trong phạm vi cạnh.",
+                "change": change, "edge_id": edge.get("id")}
+    if (change.get("article") and edge["source"].get("article")
+            and str(change["article"]) != edge["source"]["article"]):
+        return _impact(edge, change, "NO_IMPACT_SHOWN",
+                       "Chỉ dẫn sửa Điều khác với Điều chứa quy định tạo cạnh; "
+                       "trong phạm vi chỉ dẫn này chưa thấy tác động.")
+    span = _single_span(before, role["value"])
+    if span is None:
+        return _impact(edge, change, "NEEDS_REVIEW",
+                       "Không xác định được duy nhất vị trí quy định của cạnh "
+                       "trong nội dung trước sửa đổi.")
+    role_before = {"quote": role["value"], "start": span[0], "end": span[1],
+                   "code": role.get("code"), "label": ROLE_LABELS.get(role.get("code"))}
+    touched = _touched_regions(regions, span)
+    if not touched:
+        return _impact(edge, change, "NO_IMPACT_SHOWN",
+                       "Thay đổi không chạm phần quy định mà đầu kia của cạnh sử dụng.",
+                       role_before=role_before, changed_regions=[])
+    found = _find_registration_role(after)
+    if found is None or found[0] != role.get("code"):
+        return _impact(edge, change, "NEEDS_REVIEW",
+                       "Thay đổi chạm quy định của cạnh nhưng quy tắc hiện có không nhận dạng "
+                       "được vai trò tương ứng trong nội dung sau sửa đổi.",
+                       role_before=role_before, changed_regions=touched)
+    code, match = found
+    role_after = {"quote": match.group(0), "start": match.start(), "end": match.end(),
+                  "code": code, "label": ROLE_LABELS.get(code)}
+    if role_after["quote"] == role_before["quote"]:
+        return _impact(edge, change, "NEEDS_REVIEW",
+                       "Thay đổi chạm đoạn chứa quy định nhưng câu xác định mốc giữ nguyên; "
+                       "cần rà soát phần thay đổi còn lại.",
+                       role_before=role_before, role_after=role_after, changed_regions=touched)
+    return _impact(edge, change, "POTENTIALLY_AFFECTED",
+                   "Thay đổi nằm trong phần quy định mà đầu kia của cạnh sử dụng và nội dung "
+                   "xác định mốc đã khác; cách áp dụng của quy định kia có thể đổi theo.",
+                   role_before=role_before, role_after=role_after, changed_regions=touched)

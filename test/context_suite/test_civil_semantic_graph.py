@@ -238,3 +238,99 @@ class CivilSemanticCliTests(unittest.TestCase):
                          {"RG-04": True, "RG-05": True, "RG-06": True, "BLDS-319": True})
         impact = next(item["impact"] for item in cases if item["case"] == "RG-06")
         self.assertEqual(impact["status"], "NO_IMPACT_SHOWN")
+
+
+class ImpactFromTextDiffTests(unittest.TestCase):
+    """The edge plus a Text Diff decides whether the change touches the wording."""
+
+    SET_EVENT = ("Thời điểm có hiệu lực của đăng ký đối với quyền sử dụng đất, tài sản gắn liền "
+                 "với đất là thời điểm cơ quan đăng ký ghi, cập nhật nội dung đăng ký vào "
+                 "Sổ địa chính")
+    BEFORE = f"a) {SET_EVENT}; đối với tàu bay là thời điểm cơ quan đăng ký ghi vào Sổ đăng bạ tàu bay Việt Nam;"
+
+    def edge(self):
+        return {
+            "id": "LAND_SECURITY_REGISTRATION_TIME:v1:b", "type": "SEMANTIC",
+            "rule_id": "LAND_SECURITY_REGISTRATION_TIME", "status": "SUPPORTED",
+            "scope": {"asset": "quyền sử dụng đất"},
+            "source": {"document_id": "dataset:159372", "number": "99/2022/NĐ-CP",
+                       "article": "6", "clause": "1", "point": "a", "source_ref": "block:60",
+                       "version_sha256": "sha-v1", "quote": self.BEFORE,
+                       "values": {"semantic_role": {"value": self.SET_EVENT,
+                                                    "code": "sets_registration_time"}}},
+            "target": {"document_id": "dataset:147004", "number": "21/2021/NĐ-CP",
+                       "article": "23", "clause": "2", "source_ref": "block:121",
+                       "version_sha256": "sha-b", "quote": "thời điểm đăng ký tại cơ quan có thẩm quyền"},
+        }
+
+    def change(self, after, **extra):
+        from backend.app.change_analysis.text_diff import compute_text_diff
+        item = {"amendment_id": "s:amendment_1", "before_text": self.BEFORE, "after_text": after}
+        return {"target_id": "dataset:159372", "target_version_sha256": "sha-v1",
+                "article": "6", "clause": "1", "point": "a", **item,
+                "text_diff": compute_text_diff(item), **extra}
+
+    def test_change_inside_the_grounded_wording_is_a_potential_impact(self):
+        after = self.BEFORE.replace("ghi, cập nhật nội dung đăng ký vào Sổ địa chính",
+                                    "cập nhật nội dung đăng ký vào Cơ sở dữ liệu", 1)
+        result = verify_change(self.edge(), self.change(after))
+        self.assertEqual(result["status"], "POTENTIALLY_AFFECTED")
+        self.assertIn("Cơ sở dữ liệu", result["role_after"]["quote"])
+        self.assertIn("Sổ địa chính", result["role_before"]["quote"])
+        self.assertTrue(result["changed_regions"])
+        self.assertEqual(result["related_provision"]["number"], "21/2021/NĐ-CP")
+        self.assertEqual(result["related_provision"]["clause"], "2")
+        self.assertTrue(result["limits"])
+        for region in result["changed_regions"]:
+            self.assertEqual(self.BEFORE[region["old_start"]:region["old_end"]], region["old_text"])
+
+    def test_change_outside_the_grounded_wording_shows_no_impact(self):
+        after = self.BEFORE.replace("Sổ đăng bạ tàu bay Việt Nam", "Sổ đăng bạ tàu bay", 1)
+        result = verify_change(self.edge(), self.change(after))
+        self.assertEqual(result["status"], "NO_IMPACT_SHOWN")
+        self.assertEqual(result["changed_regions"], [])
+
+    def test_insertion_at_the_edge_of_the_wording_is_counted_and_reviewed(self):
+        """The rule still reads its own wording, so it reports what it cannot settle."""
+        after = self.BEFORE.replace("Sổ địa chính", "Sổ địa chính điện tử", 1)
+        result = verify_change(self.edge(), self.change(after))
+        self.assertEqual(result["status"], "NEEDS_REVIEW")
+        self.assertIn("giữ nguyên", result["reason"])
+        self.assertTrue(result["changed_regions"])
+
+    def test_unreadable_new_wording_stays_under_review(self):
+        after = "a) Thời điểm có hiệu lực của đăng ký được xác định theo quy định của Bộ trưởng."
+        result = verify_change(self.edge(), self.change(after))
+        self.assertEqual(result["status"], "NEEDS_REVIEW")
+        self.assertNotIn("role_after", result)
+
+    def test_ambiguous_wording_is_not_resolved(self):
+        edge = self.edge()
+        doubled = f"{self.BEFORE} {self.SET_EVENT}."
+        edge["source"]["quote"] = doubled
+        change = self.change(doubled)
+        change["before_text"] = doubled
+        change["after_text"] = doubled.replace("Sổ địa chính", "Cơ sở dữ liệu")
+        from backend.app.change_analysis.text_diff import compute_text_diff
+        change["text_diff"] = compute_text_diff(change)
+        result = verify_change(edge, change)
+        self.assertEqual(result["status"], "NEEDS_REVIEW")
+        self.assertIn("duy nhất", result["reason"])
+
+    def test_another_article_of_the_same_document_shows_no_impact(self):
+        change = self.change(self.BEFORE.replace("Sổ địa chính", "Cơ sở dữ liệu"), )
+        change["article"] = "10"
+        self.assertEqual(verify_change(self.edge(), change)["status"], "NO_IMPACT_SHOWN")
+
+    def test_a_rejected_edge_never_yields_an_impact(self):
+        edge = self.edge()
+        edge["status"] = "REJECTED"
+        after = self.BEFORE.replace("Sổ địa chính", "Cơ sở dữ liệu")
+        self.assertEqual(verify_change(edge, self.change(after))["status"], "NEEDS_REVIEW")
+
+    def test_without_a_text_diff_the_check_stays_as_before(self):
+        change = {"target_id": "dataset:159372", "target_version_sha256": "sha-v1",
+                  "kind": "RENAME_ONLY", "article": "6", "evidence": {"quote": "Đổi tên cơ quan"}}
+        result = verify_change(self.edge(), change)
+        self.assertEqual(result["status"], "NEEDS_REVIEW")
+        self.assertEqual(result["reason"], "Cần đối chiếu trước/sau trong phạm vi cạnh.")
