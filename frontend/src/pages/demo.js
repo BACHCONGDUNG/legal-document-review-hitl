@@ -380,6 +380,7 @@ function appendScopeDetails(parent, report) {
       row.status === 'IN_SCOPE' ? 'source' : 'review-reason'));
     details.append(node('p',row.reason,'source'));
     if (row.catalog?.title) details.append(node('p',row.catalog.title,'source'));
+    if (row.missing_v1) details.append(node('p','Kho chưa có DOCX của đích này.','review-reason'));
     if (row.instruction_refs?.length) {
       details.append(node('p','Chỉ dẫn trong S · ' + row.instruction_refs.join(', '),'source'));
     }
