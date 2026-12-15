@@ -13,10 +13,14 @@ from .app.change_analysis.indirect_explanation import (
 )
 from .app.context import indirect_impact
 from .app.document_processing.effect_extractor import extract_effect_info
-from .app.document_processing.target_lookup import discover_targets, file_digest
+from .app.document_processing.target_lookup import (
+    base_document_numbers, discover_targets, file_digest)
 from .app.pipeline import PipelineInputError, run_comparison
 from .app.s_analysis import Analysis, AnalysisStore, catalog_snapshot, instruction_id, source_binding
+from .app.s_scope import check_scope, civil_metadata
 from .main import DEADLINE_SECONDS, MAX_REFERENCE_FILES, _comparison_lock, _save_upload
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read_context, decorate_lookup=None,
@@ -33,8 +37,11 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
             if decorate_lookup is not None:
                 lookup = decorate_lookup(lookup, entries)
             binding = source_binding(parsed.document, file_digest(parsed.document.path))
+            numbers = base_document_numbers(parsed.tree['source_blocks'])[1]
+            scope = check_scope(numbers[0] if len(numbers) == 1 else None,
+                                lookup, entries.values(), civil_metadata(ROOT))
             return store.add(Analysis(binding, catalog_snapshot(entries.values()), lookup,
-                                      extract_effect_info(parsed)))
+                                      extract_effect_info(parsed), scope))
 
         return inspect_upload(doc_s, 's', 'AMENDMENT', inspect)
 
