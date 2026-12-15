@@ -173,7 +173,7 @@ class AnalyseTests(unittest.TestCase):
         self.assertEqual(impacts[0]["status"], "POTENTIALLY_AFFECTED")
 
     def test_an_s_amending_the_other_endpoint_points_back(self):
-        """Cạnh vô hướng: S sửa 21/2021 thì quy định liên quan là 99/2022."""
+        """Cạnh vô hướng: S sửa 21/2021 thì nêu 99/2022 là căn cứ cần đối chiếu."""
         after = USE_BEFORE.replace(" theo quy định của pháp luật liên quan", "", 1)
         item = {"amendment": {"amendment_id": "s:amendment_1", "operation": "AMEND",
                               "applicability": "APPLIES", "target_locator": "Điều 23 / khoản 2",
@@ -185,7 +185,7 @@ class AnalyseTests(unittest.TestCase):
         entry["target_id"] = "21/2021/NĐ-CP"
         impacts, status, _ = indirect_impact.analyse([entry], [two_way_edge()])
         self.assertEqual(status, "PARTIAL")
-        self.assertEqual(impacts[0]["status"], "POTENTIALLY_AFFECTED")
+        self.assertEqual(impacts[0]["status"], "NEEDS_REVIEW")
         self.assertEqual(impacts[0]["amended_provision"]["number"], "21/2021/NĐ-CP")
         self.assertEqual(impacts[0]["related_provision"]["number"], "99/2022/NĐ-CP")
 

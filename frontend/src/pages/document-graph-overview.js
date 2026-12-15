@@ -119,11 +119,13 @@ function createLegendElement(make) {
       label: 'Quan hệ văn bản (nét liền · A → B: văn bản A tác động/dẫn chiếu B)',
       color: relationStyles.AMENDS.color,
       dash: '',
+      arrow: true,
     },
     {
-      label: 'Quan hệ ngữ nghĩa (nét đứt · liên kết quy định giữa A và B)',
+      label: 'Quan hệ ngữ nghĩa (nét đứt · cạnh hai chiều, liên kết quy định giữa A và B)',
       color: relationStyles.SEMANTIC.color,
       dash: '7 3 2 3',
+      arrow: false,
     },
   ];
 
@@ -137,15 +139,18 @@ function createLegendElement(make) {
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
     line.setAttribute('x1', '1');
     line.setAttribute('y1', '6');
-    line.setAttribute('x2', '29');
+    line.setAttribute('x2', item.arrow ? '29' : '35');
     line.setAttribute('y2', '6');
     line.setAttribute('stroke', item.color);
     line.setAttribute('stroke-width', '2.4');
     if (item.dash) line.setAttribute('stroke-dasharray', item.dash);
-    const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    arrow.setAttribute('d', 'M 27 2 L 35 6 L 27 10 z');
-    arrow.setAttribute('fill', item.color);
-    svg.append(line, arrow);
+    svg.append(line);
+    if (item.arrow) {
+      const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      arrow.setAttribute('d', 'M 27 2 L 35 6 L 27 10 z');
+      arrow.setAttribute('fill', item.color);
+      svg.append(arrow);
+    }
     entry.append(svg, make('span', item.label));
     legend.append(entry);
   }

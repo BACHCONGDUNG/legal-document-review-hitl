@@ -401,14 +401,23 @@ class ImpactFromTextDiffTests(unittest.TestCase):
                 "article": "23", "clause": "2", **item,
                 "text_diff": compute_text_diff(item), **extra}
 
-    def test_a_change_on_the_other_endpoint_points_back_to_the_first(self):
-        """Cạnh ngữ nghĩa không có hướng, nên sửa đầu nào cũng xét được."""
+    def test_a_change_on_the_using_side_is_a_reference_to_compare(self):
+        """Tra cứu được từ cả hai đầu, nhưng chiều này chưa có bằng chứng tác động."""
         after = self.USE_BEFORE.replace(" theo quy định của pháp luật liên quan", "", 1)
         result = verify_change(self.two_way_edge(), self.use_change(after))
-        self.assertEqual(result["status"], "POTENTIALLY_AFFECTED")
+        self.assertEqual(result["status"], "NEEDS_REVIEW")
+        self.assertIn("căn cứ", result["reason"])
         self.assertEqual(result["amended_provision"]["number"], "21/2021/NĐ-CP")
         self.assertEqual(result["related_provision"]["number"], "99/2022/NĐ-CP")
         self.assertEqual(result["related_provision"]["point"], "a")
+        self.assertTrue(result["changed_regions"])
+
+    def test_the_same_change_on_the_setting_side_stays_a_potential_impact(self):
+        after = self.BEFORE.replace("ghi, cập nhật nội dung đăng ký vào Sổ địa chính",
+                                    "cập nhật nội dung đăng ký vào Cơ sở dữ liệu", 1)
+        result = verify_change(self.two_way_edge(), self.change(after))
+        self.assertEqual(result["status"], "POTENTIALLY_AFFECTED")
+        self.assertEqual(result["amended_provision"]["number"], "99/2022/NĐ-CP")
 
     def test_a_change_elsewhere_in_the_other_endpoint_shows_no_impact(self):
         after = self.USE_BEFORE.replace("phải đăng ký", "phải đăng ký theo thỏa thuận", 1)
