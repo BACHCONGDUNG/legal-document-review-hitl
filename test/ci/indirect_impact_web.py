@@ -29,7 +29,8 @@ def submit_report(page, url, source, v1, target):
 
 
 def check_rule_directions(page, fixture, source, reverse_source, output, port, record):
-    graph = SimpleNamespace(corpus_binding=None, summary={}, rule_edges=[fixture.edge])
+    graph = SimpleNamespace(corpus_binding=None, summary={}, overview={'nodes': [], 'edges': []},
+                            rule_edges=[fixture.edge])
     app = create_app(settings={}, runtime=output, knowledge_results=output,
                      impact_model=SemanticModel(mode='LLM_MOCK'))
     results = []
@@ -83,6 +84,8 @@ def run(output, port, record, channel):
         video = page.video
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
+        page.on('response', lambda response: errors.append(f'HTTP 500: {response.url}')
+                if response.status == 500 else None)
         try:
             for scenario in ('complete', 'missing', 'error'):
                 bad_http = scenario == 'error'
