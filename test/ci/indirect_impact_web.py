@@ -68,11 +68,11 @@ def run(output, port, record, channel):
                                         issue=impact['explanation']['issue'], rule_status=impact['status']))
             assert [item['issue'] for item in results] == [None, 'INDIRECT_INSUFFICIENT_EVIDENCE', 'LLM_PROVIDER_ERROR']
             assert not errors, errors
-        finally:
             context.close()
+            if record:
+                video.save_as(output / 'rg04-ui-8002.webm')
+        finally:
             browser.close()
-        if record:
-            video.save_as(output / 'rg04-ui-8002.webm')
     metadata = dict(
         commit=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         port=port, simulated_s=True, model='mock and simulated HTTP failure', results=results,
