@@ -55,6 +55,8 @@ export function getFullTextStatusLabel(status) {
 
 export function describeEdgeDirection(relation, isOutgoing, peerLabel) {
   const target = peerLabel || 'văn bản liền kề';
+  // A semantic edge only links two provisions by meaning; it has no direction.
+  if (relation === 'SEMANTIC') return `Liên kết ngữ nghĩa ↔ ${target}`;
   if (isOutgoing) {
     switch (relation) {
       case 'AMENDS':
@@ -67,8 +69,6 @@ export function describeEdgeDirection(relation, isOutgoing, peerLabel) {
         return `Văn bản này dẫn chiếu → ${target}`;
       case 'BASIS':
         return `Văn bản này lấy ${target} làm căn cứ`;
-      case 'SEMANTIC':
-        return `Liên kết ngữ nghĩa từ văn bản này → ${target}`;
       default:
         return `Văn bản này (${RELATION_LABELS[relation] || relation}) → ${target}`;
     }
@@ -84,8 +84,6 @@ export function describeEdgeDirection(relation, isOutgoing, peerLabel) {
       return `${target} dẫn chiếu → văn bản này`;
     case 'BASIS':
       return `${target} dùng văn bản này làm căn cứ`;
-    case 'SEMANTIC':
-      return `Liên kết ngữ nghĩa từ ${target} → văn bản này`;
     default:
       return `${target} (${RELATION_LABELS[relation] || relation}) → văn bản này`;
   }
@@ -427,7 +425,7 @@ export function normalizeNodeDetailPayload(raw, fallbackNode = null) {
       peerId,
       peer,
       relationLabel: RELATION_LABELS[relation] || relation,
-      directionLabel: isOutgoing ? 'Đi →' : '← Đến',
+      directionLabel: isSemantic ? '↔ Hai chiều' : isOutgoing ? 'Đi →' : '← Đến',
       directionDescription: describeEdgeDirection(relation, isOutgoing, peer.displayTitle),
       evidence: normalizeEvidenceList(edge.evidence),
       scope: Array.isArray(edge.scope) ? edge.scope : [],

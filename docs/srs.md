@@ -11,7 +11,7 @@
 | **V1 / S / V2** | Văn bản ban đầu / văn bản sửa đổi / bản đầy đủ sau sửa đổi. V2 không phải đầu vào hoặc đầu ra bắt buộc. |
 | **Reference document** | Nguồn ngữ cảnh truy xuất từ kho dân sự hoặc do người dùng bổ sung khi cần. |
 | **Quan hệ văn bản** | Cạnh có hướng A → B khi A nhắc B, giữ nguồn nhắc và căn cứ phân giải đích; nhắc tên không tự đồng nghĩa sửa đổi. |
-| **Quan hệ ngữ nghĩa** | Quan hệ dựa trên nội dung/quy định có nguồn của A/B dù không nhắc tên nhau; khác với Semantic Diff trước–sau và chưa tự chứng minh tác động. |
+| **Quan hệ ngữ nghĩa** | Cạnh vô hướng dựa trên nội dung/quy định có nguồn của A/B dù không nhắc tên nhau; khác với Semantic Diff trước–sau và chưa tự chứng minh tác động. |
 
 | **Meaningful change** | Thay đổi làm đổi nội dung quy định; sửa diễn đạt chỉ được coi là không đổi nghĩa khi giữ nguyên nội dung. |
 | **Critical change** | Thay đổi nghĩa đáp ứng tiêu chí CRITICAL trong bộ tiêu chí nhóm thống nhất; thêm/xóa Điều không tự động là critical |
@@ -401,9 +401,9 @@ Bổ sung ngày 27/11/2026, cụ thể hóa [BRD §8.7](brd.md#87-hai-loại-qua
 | --- | --- |
 | Nút văn bản | Định danh toàn kho, định danh phiên bản và snapshot, số hiệu/tên khi biết, nguồn và vị trí file, hash khi có. Nút chưa phân giải giữ dấu hiệu gốc và lý do; không giả định đủ metadata/toàn văn. |
 | Thuộc tính ngữ nghĩa | Chủ thể, đối tượng, hoạt động, quyền/nghĩa vụ, điều kiện/ngoại lệ và phạm vi không gian/thời gian khi có căn cứ. Mỗi giá trị gắn quy định/Điều/Khoản/Điểm hoặc block nguồn, phiên bản và nguyên văn. Thiếu thì ghi chưa biết, không suy từ nhãn chủ đề. |
-| Cạnh dùng chung | ID, đầu nguồn/đích, loại quan hệ văn bản hay ngữ nghĩa, ý nghĩa quan hệ theo chiều, căn cứ/đoạn nguồn, phạm vi quy định liên quan, snapshot/phiên bản, cách tạo và trạng thái kiểm chứng cùng lý do. Cùng cặp nút được có nhiều cạnh và hai loại cạnh độc lập. |
+| Cạnh dùng chung | ID, hai đầu cạnh, loại quan hệ văn bản hay ngữ nghĩa, có hướng hay vô hướng, ý nghĩa quan hệ, căn cứ/đoạn nguồn, phạm vi quy định liên quan, snapshot/phiên bản, cách tạo và trạng thái kiểm chứng cùng lý do. Cùng cặp nút được có nhiều cạnh và hai loại cạnh độc lập. |
 | Quan hệ văn bản | Chiều A → B là A nhắc B. Bằng chứng nhắc tên nằm ở A; định danh/phiên bản B cần căn cứ phân giải riêng. Nhãn sửa đổi/bổ sung/bãi bỏ chỉ được gán khi xác định được vai trò chỉ dẫn và đích; tham chiếu chưa rõ được giữ để rà soát. |
-| Quan hệ ngữ nghĩa | Giữ thuộc tính/quy định giao nhau và bằng chứng từ cả A/B, giải thích vì sao tạo liên hệ. Có thể đề xuất từ retrieval nhưng phải đối chiếu nguồn để xác minh. Quan hệ hai chiều cần căn cứ cho từng chiều, không suy nghịch đảo. |
+| Quan hệ ngữ nghĩa | Cạnh vô hướng (`directed` là false): giữ thuộc tính/quy định giao nhau và bằng chứng từ cả A/B, giải thích vì sao tạo liên hệ. Hai đầu chỉ ghi bên nào xác định mốc và bên nào sử dụng mốc, không phải chiều tác động. Có thể đề xuất từ retrieval nhưng phải đối chiếu nguồn để xác minh. |
 | Kết quả kiểm chứng tác động | Nối tới thay đổi trực tiếp, cạnh/căn cứ được dùng và quy định B. Phân biệt có tác động có căn cứ, không thấy tác động với phần đã xét, chưa đủ căn cứ và bước chưa chạy/lỗi; tên trường và enum cần review riêng. |
 | Trạng thái nút/cạnh | Tách độ đầy đủ nguồn, xác minh định danh/phiên bản và xác minh quan hệ. Độ sẵn sàng nguồn không chứng minh cạnh đúng hoặc kết luận tác động đúng; màu chỉ là biểu diễn của trạng thái đã chốt. |
 

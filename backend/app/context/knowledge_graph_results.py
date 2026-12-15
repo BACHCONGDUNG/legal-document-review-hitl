@@ -59,6 +59,7 @@ class KnowledgeGraphResults:
                 self.edges.append({
                     "id": result["id"], "source_id": result["source_id"], "target_id": result["target_id"],
                     "relation": "SEMANTIC", "rule_id": result["rule_id"], "evidence": evidence,
+                    "directed": False,
                     "status": status, "explanation": result["reason"], "impact_status": result["impact_status"],
                 })
                 self.rule_edges.append(result)
@@ -85,7 +86,7 @@ class KnowledgeGraphResults:
         for regenerated in relate(documents.values()):
             if (regenerated["id"] == result["id"] and regenerated["status"] == "SUPPORTED"
                     and all(regenerated[field] == result[field] for field in
-                            ("reason", "direction", "relation", "scope", "source_id", "target_id"))
+                            ("reason", "directed", "relation", "scope", "source_id", "target_id"))
                     and regenerated["context_evidence"] == result["context_evidence"]):
                 return evidence
         raise ValueError("RELATION_RULE_NOT_VERIFIED")

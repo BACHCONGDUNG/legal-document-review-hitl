@@ -138,7 +138,7 @@ python -m backend.shared_demo --port 8002 --document-graph-file runtime/kg-direc
 1. Mở [UI tại cổng 8002](http://127.0.0.1:8002/) và chọn **Sơ đồ quan hệ văn bản**.
 2. Tìm số hiệu `99/2022/NĐ-CP`, chọn văn bản trong kết quả rồi bấm **Mở thông tin văn bản**.
 3. Bấm **Xem thuộc tính cùng nguồn**. Mở một dòng để kiểm tra giá trị trích, nguyên văn, vị trí trong DOCX và thông tin bản chụp. Các quyết định bị loại hoặc cần rà soát của văn bản xuất hiện trong **Quyết định ngữ nghĩa cần xem** khi có dữ liệu.
-4. Chọn bộ lọc **Quan hệ ngữ nghĩa** và bấm một cạnh để mở bằng chứng đầu nguồn và đầu đích. Đồ thị hiển thị cạnh ngữ nghĩa khi trạng thái là `SUPPORTED` và bằng chứng đã qua kiểm tra.
+4. Chọn bộ lọc **Quan hệ ngữ nghĩa** và bấm một cạnh để mở bằng chứng ở hai đầu cạnh (đầu xác định mốc và đầu sử dụng mốc). Đồ thị hiển thị cạnh ngữ nghĩa khi trạng thái là `SUPPORTED` và bằng chứng đã qua kiểm tra.
 
 ### Tái lập phần 3
 
