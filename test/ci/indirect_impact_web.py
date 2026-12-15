@@ -19,7 +19,9 @@ from test.context_suite.indirect_fixture import RG04, ROOT
 
 def submit_report(page, url, source, v1, target):
     page.goto(url)
+    page.locator('#target-lookup').wait_for(state='attached')
     page.locator('#s-file').set_input_files(source)
+    expect(page.locator('#s-list')).to_contain_text(source.name)
     page.get_by_role('button', name='Tìm văn bản gốc', exact=True).click()
     with page.expect_response(lambda response: response.request.method == 'POST'
                               and '/targets/' in response.url) as posted:
