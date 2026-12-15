@@ -120,20 +120,22 @@ export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {
   }
 
   function showEvidence(edge, source, target) {
+    const undirected = edge.relation === 'SEMANTIC';
     evidence.hidden = false;
-    evidence.replaceChildren(make('h3', title(source) + ' → ' + title(target)),
+    evidence.replaceChildren(
+      make('h3', title(source) + (undirected ? ' ↔ ' : ' → ') + title(target)),
       make('p', labels[edge.relation] || edge.relation));
     if (edge.scope?.length) evidence.append(make('p', 'Phạm vi ' + edge.scope.join(' · '), 'meta'));
     if (edge.target_resolution === 'OUTSIDE_CATALOG') {
       evidence.append(make('p', 'Đích ngoài danh mục. Số hiệu được giữ theo đoạn nguồn.', 'meta'));
     }
-    const semantic = edge.relation === 'SEMANTIC';
+    const semantic = undirected;
     if (semantic) evidence.append(make('p', edge.case_id || edge.rule_id, 'meta'), make('p', edge.explanation),
-      make('p', 'Quan hệ giữa hai quy định. Đánh giá tác động của một chỉ dẫn S cần đối chiếu trước–sau riêng.', 'meta'));
+      make('p', 'Quan hệ hai chiều giữa hai quy định, không phải quan hệ có hướng. Đánh giá tác động của một chỉ dẫn S cần đối chiếu trước–sau riêng.', 'meta'));
     else evidence.append(make('p', 'Nguồn ' + (source.source?.path || source.id), 'meta'));
     for (const [index, entry] of edge.evidence.entries()) {
       if (semantic) {
-        const side = index === 0 ? 'Đầu nguồn · ' : index === 1 ? 'Đầu đích · ' : 'Điều kiện bổ sung · ';
+        const side = index === 0 ? 'Đầu xác định mốc · ' : index === 1 ? 'Đầu sử dụng mốc · ' : 'Điều kiện bổ sung · ';
         evidence.append(make('h4', side + title(index === 0 ? source : target)),
           make('p', sourceLocator(entry), 'meta'), make('p', entry.path, 'meta'));
         if (entry.version_sha256) evidence.append(make('p', 'SHA-256 ' + entry.version_sha256, 'meta'));
@@ -208,8 +210,11 @@ export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {
         group.append(svgElement('line', {...coords, class:'graph-link-hit'}),
           svgElement('line', {...coords, class:'graph-link-stroke',
             'stroke-dasharray':style?.dash.join(' ') || 'none',
-            'marker-end':'url(#document-graph-arrow-' + edge.relation + ')'}),
-          svgElement('title', {}, title(fromCurrent ? node : peer) + ' → ' + title(fromCurrent ? peer : node) + ' · ' + edgeLabel));
+            'marker-end': edge.relation === 'SEMANTIC'
+              ? 'none' : 'url(#document-graph-arrow-' + edge.relation + ')'}),
+          svgElement('title', {}, edge.relation === 'SEMANTIC'
+            ? title(node) + ' ↔ ' + title(peer) + ' · ' + edgeLabel
+            : title(fromCurrent ? node : peer) + ' → ' + title(fromCurrent ? peer : node) + ' · ' + edgeLabel));
         const mx = (a[0] + b[0]) / 2 - uy * (offset ? Math.sign(offset) * 8 : 0);
         const my = (a[1] + b[1]) / 2 + ux * (offset ? Math.sign(offset) * 8 : 0);
         const count = edges.filter(item => (item.source_id === node.id) === fromCurrent).length;
@@ -394,19 +399,20 @@ export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {
       const relations = make('div', undefined, 'graph-relations');
       for (const edge of byNeighbor.get(other.id)) {
         const fromCurrent = edge.source_id === node.id;
+        const twoWay = edge.relation === 'SEMANTIC';
         const name = labels[edge.relation] || edge.relation;
-        const relation = button(fromCurrent ? '→ ' + name : name + ' →',
+        const relation = button(twoWay ? '↔ ' + name : fromCurrent ? '→ ' + name : name + ' →',
           () => showEvidence(edge, fromCurrent ? node : other, fromCurrent ? other : node), 'graph-edge');
         const style = relationStyles[edge.relation];
         if (style) relation.style.setProperty('--relation-color', style.color);
-        relation.title = (fromCurrent ? 'Cạnh đi' : 'Cạnh đến') +
+        relation.title = (twoWay ? 'Cạnh hai chiều' : fromCurrent ? 'Cạnh đi' : 'Cạnh đến') +
           (edge.scope?.length ? ' · ' + edge.scope.join(' · ') : '');
         relations.append(relation);
       }
       card.append(relations);
       connections.append(card);
     }
-    neighborhood.append(make('p', '→ Nhãn là cạnh đi · Nhãn → là cạnh đến', 'meta'), connections);
+    neighborhood.append(make('p', '→ Nhãn là cạnh đi · Nhãn → là cạnh đến · ↔ Nhãn là cạnh ngữ nghĩa hai chiều', 'meta'), connections);
     addPaging(neighborhood, data, next => select(node.id, next));
   }
 

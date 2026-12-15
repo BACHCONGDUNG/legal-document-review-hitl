@@ -133,7 +133,7 @@ def verify_semantic(corpus, cases, relations, read_blocks):
         for item in relations[outcome]:
             if (item["status"] not in allowed or item["type"] != "SEMANTIC"
                     or item["rule_id"] != "LAND_SECURITY_REGISTRATION_TIME"
-                    or item["direction"] != "SOURCE_SETS_EVENT_USED_BY_TARGET"
+                    or item.get("directed") is not False
                     or item["impact_status"] != "NOT_ASSESSED" or not item["reason"]):
                 raise ValueError(f"Unexpected semantic decision: {item['id']}")
             if (item["source_id"] != item["source"]["document_id"]

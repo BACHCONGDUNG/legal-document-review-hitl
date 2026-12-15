@@ -169,6 +169,20 @@ class IndirectReviewTests(unittest.TestCase):
         report = compare(self.client, amendment_fixture('RG-07', article_text=after))
         self.assertEqual([entry['relation_type'] for entry in report['indirect_impacts']], ['CITES'])
 
+    def test_amending_the_provision_using_a_moment_does_not_flag_the_provision_that_sets_it(self):
+        base = ROOT / RG07['related_document']['path']
+        number = RG07['related_document']['number']
+        amendment = deterministic_docx(
+            'Số: 18/2026/NĐ-CP',
+            f'Điều 11. Sửa đổi một số điều của Nghị định số {number}',
+            '1. Thay cụm từ “theo quy định của pháp luật liên quan” '
+            'bằng “theo quy định của pháp luật” tại khoản 2 Điều 23.',
+        )
+        report = compare(self.client, amendment, number=number, base=base.read_bytes())
+        self.assertEqual(report['coverage']['targets_with_diff'], 1)
+        self.assertEqual(report['coverage']['indirect_analysis'], 'COMPLETE')
+        self.assertEqual(report['indirect_impacts'], [])
+
     def test_valid_new_bytes_do_not_inherit_edges_of_the_other_version(self):
         tree = parse_docx(V1)
         paragraphs = [block['text'] for block in tree['source_blocks']]

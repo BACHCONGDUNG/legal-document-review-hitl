@@ -30,7 +30,7 @@ python -m backend.shared_demo --port 8002 --document-graph-file runtime/lightrag
 
 Tìm **99/2022/NĐ-CP**, mở **Quanh một văn bản**, rồi chọn cạnh **Quan hệ ngữ nghĩa**. Hai đầu cần khớp ID và số hiệu của nút, checksum của đồ thị và DOCX hiện có, vị trí và nguyên văn đã trích trong CLI. Nếu kiểm tra thất bại, web hiển thị lý do rà soát và vẫn mở các cạnh trực tiếp.
 
-Bộ lọc **Quan hệ trực tiếp** gom sửa đổi, bổ sung, bãi bỏ, dẫn chiếu và căn cứ. Khi mở bằng chứng, tên từng quan hệ vẫn được giữ. Cạnh **Quan hệ ngữ nghĩa** cho biết quy định ở đầu đích sử dụng nội dung gì từ quy định ở đầu nguồn.
+Bộ lọc **Quan hệ trực tiếp** gom sửa đổi, bổ sung, bãi bỏ, dẫn chiếu và căn cứ. Khi mở bằng chứng, tên từng quan hệ vẫn được giữ. Cạnh **Quan hệ ngữ nghĩa** là cạnh vô hướng, hiển thị dấu ↔. Hai đầu chỉ ghi bên xác định mốc và bên sử dụng mốc để đọc bằng chứng, không phải chiều tác động.
 
 ## Xét một chỉ dẫn sửa đổi trên cạnh đã có
 
@@ -56,3 +56,11 @@ Kiểm thử: `python -m unittest test.context_suite.test_civil_semantic_graph -
 Báo cáo cấp S chỉ dùng các cạnh đã qua kiểm tra nguồn của Knowledge Graph (`rule_edges`). Với mỗi đích đã có báo cáo đối chiếu, hệ thống giữ lại các cạnh có `source.version_sha256` trùng `content_sha256` của bản V1 đang dùng, rồi gọi `verify_change` cho từng chỉ dẫn của đích đó. Chỉ dẫn thuộc văn bản khác (`applicability = OTHER_DOCUMENT`) không được xét.
 
 Mỗi nhận định trong `indirect_impacts` ghi `target_id`, `amendment_id`, `target_locator`, chỉ dẫn nguồn trong S, quy định bị sửa ở V1, quy định liên quan ở B và lý do. `coverage.indirect_analysis` là `NOT_RUN` khi chưa có cạnh nào gắn với bản V1 đang dùng, và `PARTIAL` khi đã xét; không bao giờ là `COMPLETE` vì kho quy tắc hiện chỉ có một họ quy tắc. `POTENTIALLY_AFFECTED` nghĩa là người rà soát cần mở quy định của B, không phải kết luận pháp lý.
+
+## Cạnh ngữ nghĩa không có hướng
+
+Theo chốt nghiệp vụ ngày 15/12/2026: chỉ quan hệ trực tiếp (V1 nhắc đến B) mới là cạnh có hướng. Cạnh ngữ nghĩa chỉ nối hai quy định có liên hệ về nghĩa, nên kết quả của quy tắc mang `directed: false` thay cho trường `direction` cũ. Hai đầu `source` và `target` vẫn được giữ để ghi bên nào xác định mốc và bên nào sử dụng mốc, phục vụ đọc bằng chứng.
+
+Hệ quả cho phân tích tác động: `verify_change` nhận chỉ dẫn sửa ở bất kỳ đầu nào của cạnh. Đầu trùng với văn bản bị sửa là quy định bị sửa, đầu còn lại là quy định liên quan cần rà soát. Nhờ vậy khi S sửa 21/2021/NĐ-CP Điều 23 khoản 2, hệ thống vẫn chỉ ra 99/2022/NĐ-CP Điều 6 khoản 1 điểm a, chứ không chỉ chạy theo một chiều như trước.
+
+Tra cứu hai chiều không có nghĩa là bằng chứng đối xứng. Quy tắc chỉ có căn cứ theo chiều quy định xác định mốc làm đổi cách áp dụng của quy định sử dụng mốc. Vì vậy chỉ thay đổi ở phía xác định mốc mới có thể cho `POTENTIALLY_AFFECTED`; thay đổi ở phía sử dụng mốc trả `NEEDS_REVIEW` và nêu quy định ở đầu kia là căn cứ cần mở ra đối chiếu.

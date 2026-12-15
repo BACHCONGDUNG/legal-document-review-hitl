@@ -111,7 +111,7 @@ def _usable_change(result):
 
 
 def analyze_related_provisions(graph, root, number, report, bindings, instructions):
-    """Assess CITES into V1 and verified semantic edges from V1 using its exact bytes."""
+    """Verify which provisions use a changed V1 clause or a changed semantic premise."""
     if graph.summary.get('snapshot_status') != 'MATCHED':
         return dict(state='NOT_RUN', items=[], issues=['Chưa xác minh được phiên bản kho của đồ thị.'])
     snapshot = graph.summary['corpus_snapshot_id']
@@ -192,16 +192,22 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
         try:
             if edge['relation'] == 'CITES' and edge['target_id'] == base_id and edge.get('scope'):
                 candidates.extend((edge, key, None, evidence, []) for key, evidence in direct_citations(edge))
-            elif edge['relation'] == 'SEMANTIC' and edge['source_id'] == base_id and edge.get('status') == 'SUPPORTED':
-                source, related, *conditions = map(verified_evidence, edge['evidence'])
-                if (source['document_id'], related['document_id']) != (base_id, edge['target_id']):
+            elif edge['relation'] == 'SEMANTIC' and edge.get('status') == 'SUPPORTED':
+                first, second, *conditions = map(verified_evidence, edge['evidence'])
+                if {first['document_id'], second['document_id']} != {edge['source_id'], edge['target_id']}:
                     raise ValueError('SEMANTIC_EDGE_ENDPOINT_MISMATCH')
-                if source.get('semantic_role'):
-                    candidates.append((edge, _key(source), source, related, conditions))
+                amended, related = (first, second) if first['document_id'] == base_id else (second, first)
+                amended_role = (amended.get('semantic_role') or {}).get('code', '')
+                related_role = (related.get('semantic_role') or {}).get('code', '')
+                # The graph is undirected. Only the side using this event belongs
+                # in the list of provisions that depend on the amended wording.
+                if amended_role.startswith('sets_') and related_role.startswith('uses_'):
+                    candidates.append((edge, _key(amended), amended, related, conditions))
         except source_errors:
             issues.append(f'Không đối chiếu được vị trí hoặc đoạn nguồn của cạnh {edge["id"]}.')
 
-    rules = {edge['id']: edge for edge in graph.rule_edges if edge['source_id'] == base_id}
+    rules = {edge['id']: edge for edge in graph.rule_edges
+             if base_id in (edge['source_id'], edge['target_id'])}
     seen = set()
     for result in report['results']:
         item = result['amendment']

@@ -61,8 +61,8 @@ def load_rg04(path, nodes, root):
         cases = json.loads(path.read_text(encoding='utf-8'))
         case, = (item for item in cases if item['case'] == 'RG-04')
         edge = case['edge']
+        # A semantic edge carries no direction; only identity and status are checked here.
         if (case['passed'] is not True or edge['type'] != 'SEMANTIC' or edge['status'] != 'SUPPORTED'
-                or edge['direction'] != 'SOURCE_SETS_EVENT_USED_BY_TARGET'
                 or edge['rule_id'] != 'LAND_SECURITY_REGISTRATION_TIME'
                 or (edge['source_id'], edge['target_id']) != ('dataset:159372', 'dataset:147004')):
             raise ValueError('CASE_NOT_VERIFIED')
@@ -82,7 +82,8 @@ def load_rg04(path, nodes, root):
         return None, issues
     return dict(
         id='semantic:RG-04', case_id='RG-04', source_id=edge['source_id'], target_id=edge['target_id'],
-        relation='SEMANTIC', evidence=evidence, status='SUPPORTED', rule_id=edge['rule_id'],
+        relation='SEMANTIC', evidence=evidence, directed=False,
+        status='SUPPORTED', rule_id=edge['rule_id'],
         explanation=('Điểm a khoản 1 Điều 6 xác định mốc đăng ký quyền sử dụng đất. '
                      'Khoản 2 Điều 23 sử dụng mốc đăng ký để xác định hiệu lực đối kháng.'),
     ), []

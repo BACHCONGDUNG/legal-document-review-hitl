@@ -138,7 +138,7 @@ python -m backend.shared_demo --port 8002 --document-graph-file runtime/kg-direc
 1. Mở [UI tại cổng 8002](http://127.0.0.1:8002/) và chọn **Sơ đồ quan hệ văn bản**.
 2. Tìm số hiệu `99/2022/NĐ-CP`, chọn văn bản trong kết quả rồi bấm **Mở thông tin văn bản**.
 3. Bấm **Xem thuộc tính cùng nguồn**. Mở một dòng để kiểm tra giá trị trích, nguyên văn, vị trí trong DOCX và thông tin bản chụp. Các quyết định bị loại hoặc cần rà soát của văn bản xuất hiện trong **Quyết định ngữ nghĩa cần xem** khi có dữ liệu.
-4. Chọn bộ lọc **Quan hệ ngữ nghĩa** và bấm một cạnh để mở bằng chứng đầu nguồn và đầu đích. Đồ thị hiển thị cạnh ngữ nghĩa khi trạng thái là `SUPPORTED` và bằng chứng đã qua kiểm tra.
+4. Chọn bộ lọc **Quan hệ ngữ nghĩa** và bấm một cạnh để mở bằng chứng ở hai đầu cạnh (đầu xác định mốc và đầu sử dụng mốc). Đồ thị hiển thị cạnh ngữ nghĩa khi trạng thái là `SUPPORTED` và bằng chứng đã qua kiểm tra.
 
 ### Tái lập phần 3
 
@@ -153,7 +153,7 @@ python -m test.ci.verify_knowledge_graph_review --samples data/knowledge-graph-r
 
 Báo cáo cấp S dùng câu dẫn của khoản hoặc tiêu đề Điều bao ngoài nếu chỉ dẫn con thiếu số hiệu và ngữ cảnh xác định được đích. Khi đối chiếu V1, vị trí phải khớp duy nhất theo Điều, Khoản, Điểm. Giao diện giữ trích đoạn chỉ dẫn, câu dẫn được dùng và vị trí nguồn. Chỉ dẫn mơ hồ, vị trí thiếu hoặc trùng và phạm vi Mẫu hay Phụ lục chưa hỗ trợ được ghi riêng cùng lý do.
 
-Cạnh dẫn chiếu đi từ B tới V1. Bước kiểm tra đọc lại câu dẫn chiếu của B và đối chiếu vị trí trong đúng bản chụp. Cạnh ngữ nghĩa pilot đi từ quy định V1 xác định mốc đăng ký tới quy định B sử dụng mốc. Thay đổi chữ phải chạm phần xác định mốc trong đoạn đã kiểm chứng. Khi đạt điều kiện, người dùng mở được chỉ dẫn trong S, vị trí bị sửa trong V1, phần trước và sau, vị trí liên quan trong B và căn cứ kèm theo. Trạng thái hiển thị là **Cần rà soát**.
+Cạnh dẫn chiếu đi từ B tới V1. Bước kiểm tra đọc lại câu dẫn chiếu của B và đối chiếu vị trí trong đúng bản chụp. Cạnh ngữ nghĩa nối quy định xác định mốc đăng ký với quy định sử dụng mốc. Khi V1 xác định mốc, hệ thống kiểm tra quy định B sử dụng mốc đó. Thay đổi chữ phải chạm phần xác định mốc trong đoạn đã kiểm chứng. Khi đạt điều kiện, người dùng mở được chỉ dẫn trong S, vị trí bị sửa trong V1, phần trước và sau, vị trí liên quan trong B và căn cứ kèm theo. Trạng thái hiển thị là **Cần rà soát**.
 
 | Ca | Phần đã đối chiếu | Kỳ vọng |
 | --- | --- | --- |
