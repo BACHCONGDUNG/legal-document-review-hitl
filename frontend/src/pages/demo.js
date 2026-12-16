@@ -569,12 +569,18 @@ function renderIndirectReview(parent, report) {
   const items = (report.indirect_impacts || []).filter(impact => impact.relation_status);
   section.append(node('h4','Quy định liên quan cần rà soát'));
   if (state === 'NOT_RUN') {
-    section.append(node('p','Chưa rà soát quy định liên quan.','review-reason'));
+    section.append(node('p','Chưa có dữ liệu quan hệ gắn với bản V1 đang dùng nên chưa rà soát quy định liên quan.','review-reason'));
   } else if (!report.indirect_impacts?.length) {
     section.append(node('p','Chưa tìm thấy quy định có đủ bằng chứng trong phạm vi đã đối chiếu.'));
   }
   if (state === 'PARTIAL') {
     section.append(node('p','Phạm vi rà soát chưa đầy đủ.','review-reason'));
+  }
+  if (state === 'COMPLETE' || state === 'PARTIAL') {
+    section.append(node('p','Phạm vi: đã xét các cạnh quan hệ đã kiểm chứng trong kho đã nạp'
+      + (report.coverage.indirect_snapshot_ids?.length
+         ? ' (bản chụp ' + report.coverage.indirect_snapshot_ids.join(', ') + ')' : '')
+      + ', không phải toàn bộ kho văn bản dân sự.','review-reason'));
   }
   for (const warning of report.warnings.filter(issue => issue.code === 'INDIRECT_ANALYSIS_LIMIT')) {
     section.append(node('p',warning.message,'review-reason'));
