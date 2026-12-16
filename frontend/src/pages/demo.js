@@ -1090,7 +1090,7 @@ function renderIndirectReview(parent, report) {
   if (analysisState === 'NOT_RUN') {
     section.append(node('p','Trạng thái chưa phân tích quan hệ: chưa có dữ liệu đồ thị quan hệ gắn với bản V1 đang dùng nên chưa rà soát quy định liên quan (không đồng nghĩa không có tác động).','review-reason'));
   } else if (!report.indirect_impacts?.length) {
-    section.append(node('p','Không có nhận định trong phạm vi đã xét: chưa tìm thấy quy định liên quan có đủ bằng chứng trong phạm vi đã đối chiếu (không đồng nghĩa văn bản không có tác động pháp lý).'));
+    section.append(node('p','Không có nhận định trong phạm vi đã xét. Chưa tìm thấy quy định có đủ bằng chứng trong phạm vi đã đối chiếu (không đồng nghĩa văn bản không có tác động pháp lý).'));
   }
   if (analysisState === 'PARTIAL') {
     section.append(node('p','Thiếu căn cứ / phạm vi rà soát chưa đầy đủ: một số đích hoặc cạnh quan hệ chưa được đối chiếu hết.','review-reason'));
