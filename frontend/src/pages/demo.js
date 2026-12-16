@@ -357,6 +357,35 @@ function selectTargetAction(text, action) {
   return actionButton;
 }
 
+function provisionLabel(provision) {
+  const {article, clause, point} = provision;
+  return [point && `điểm ${point}`, clause && `khoản ${clause}`, article && `Điều ${article}`]
+    .filter(Boolean).join(' ');
+}
+
+function appendProvisionSource(parent, title, evidence) {
+  const details = node('details',undefined,'evidence');
+  details.append(node('summary',title),node('p',[
+    evidence.document_number || evidence.document_id, provisionLabel(evidence),
+    evidence.source_refs.join(', '), evidence.version_sha256 && `SHA-256 ${evidence.version_sha256}`
+  ].filter(Boolean).join(' · '),'source'));
+  const text = evidence.source_text || evidence.quote;
+  const quote = evidence.semantic_role?.value || evidence.quote;
+  const location = evidence.source_text && evidence.start != null
+    ? (evidence.semantic_role?.start ?? evidence.start) : 0;
+  const chars = Array.from(text);
+  const length = Array.from(quote).length;
+  const excerpt = node('blockquote');
+  if (chars.slice(location, location + length).join('') === quote) {
+    excerpt.append(document.createTextNode(chars.slice(0,location).join('')),node('mark',quote),
+      document.createTextNode(chars.slice(location + length).join('')));
+  } else {
+    excerpt.textContent = text;
+  }
+  details.append(excerpt);
+  parent.append(details);
+}
+
 function scopeLine(report) {
   const scope = report.scope_check;
   if (!scope) return node('p','Phạm vi dân sự: chưa kiểm tra.','source');
@@ -458,17 +487,10 @@ function appendAmendmentRows(parent, title, rows) {
   parent.append(group);
 }
 
-function renderIndirectImpacts(summary, report) {
-  if (!report.indirect_impacts?.length) {
-    const message = report.indirect_impacts === null ? 'Tác động gián tiếp: chưa phân tích.'
-      : report.warnings.some(warning => warning.code.startsWith('INDIRECT_ASSESSMENT_'))
-        ? 'Tác động gián tiếp: chưa đọc được đầy đủ kết quả xét.'
-        : 'Tác động gián tiếp: chưa có quy định B được bàn giao trong lượt xét.';
-    summary.append(node('p',message,'review-reason'));
-    return;
-  }
+function renderIndirectImpacts(summary, report, impacts) {
   const group = node('section');
-  group.append(node('h4','Tác động gián tiếp · Kết quả quy tắc'));
+  group.append(node('h4',impacts.every(impact => impact.reference_only)
+    ? 'Căn cứ đối chiếu' : 'Tác động gián tiếp · Kết quả quy tắc'));
   for (const limit of report.indirect_summary?.limits || []) group.append(node('p',limit,'source'));
   const statusText = {
     POTENTIALLY_AFFECTED: 'Có khả năng bị ảnh hưởng',
@@ -486,7 +508,7 @@ function renderIndirectImpacts(summary, report) {
     INDIRECT_LLM_SOURCE_REJECTED: 'Phản hồi LLM không khớp nguồn đã cấp. Kết quả quy tắc vẫn được giữ.',
     INDIRECT_LLM_UNAVAILABLE: 'Chưa có LLM để diễn giải. Kết quả quy tắc vẫn được giữ.'
   };
-  for (const impact of report.indirect_impacts) {
+  for (const impact of impacts) {
     const card = node('section',null,'result-card indirect-impact');
     const related = impact.related_provision;
     const explanation = impact.explanation;
@@ -529,10 +551,70 @@ function renderIndirectImpacts(summary, report) {
       appendSources(card,'Mở bằng chứng · ' + pointLabels[point.kind],
         point.evidence_ids.map(id=>sources.get(id)).filter(Boolean));
     }
-    for (const limit of impact.limits) card.append(node('p',limit,'source'));
+    for (const limit of impact.limits || []) card.append(node('p',limit,'source'));
     group.append(card);
   }
   summary.append(group);
+}
+
+function renderIndirectReview(parent, report) {
+  const section = node('section',undefined,'impact-review');
+  const state = report.coverage.indirect_analysis;
+  const items = (report.indirect_impacts || []).filter(impact => impact.relation_status);
+  section.append(node('h4','Quy định liên quan cần rà soát'));
+  if (state === 'NOT_RUN') {
+    section.append(node('p','Chưa rà soát quy định liên quan.','review-reason'));
+  } else if (!report.indirect_impacts?.length) {
+    section.append(node('p','Chưa tìm thấy quy định có đủ bằng chứng trong phạm vi đã đối chiếu.'));
+  }
+  if (state === 'PARTIAL') {
+    section.append(node('p','Phạm vi rà soát chưa đầy đủ.','review-reason'));
+  }
+  for (const warning of report.warnings.filter(issue => issue.code === 'INDIRECT_ANALYSIS_LIMIT')) {
+    section.append(node('p',warning.message,'review-reason'));
+  }
+  for (const item of items) {
+    const related = item.related_provision;
+    const card = node('article',undefined,'result-card');
+    card.append(node('h5',`${related.document_number || related.document_id} · ${provisionLabel(related)}`),
+      node('span','Cần rà soát','badge warning'),
+      node('p',item.relation_type === 'CITES' ? 'Dẫn chiếu trực tiếp' : 'Quan hệ ngữ nghĩa','meta'),
+      node('p',item.reason),node('p','Tác động pháp lý chưa được đánh giá.','review-reason'));
+
+    const instruction = node('details');
+    instruction.append(node('summary','Xem chỉ dẫn sửa đổi và câu dẫn'),
+      node('p',`${item.amendment_source.filename} · ${item.amendment_source.version_id}`,'source'));
+    appendInstructionSource(instruction,item.instruction);
+    for (const evidence of item.after_evidence) renderEvidence(instruction,evidence,{s:item.amendment_source});
+    card.append(instruction);
+    appendProvisionSource(card,'Xem vị trí bị sửa trong V1',item.changed_provision);
+    const comparison = node('details');
+    comparison.append(node('summary','So sánh trước và sau'),
+      pane('Trước sửa đổi',item.before_text,item.text_diff.changes,'old'),
+      pane('Sau sửa đổi',item.after_text,item.text_diff.changes,'new'));
+    card.append(comparison);
+    appendProvisionSource(card,'Xem đoạn V1 được quy định liên quan sử dụng',item.dependency);
+    appendProvisionSource(card,'Xem vị trí và đoạn nguồn của quy định liên quan',related);
+    for (const evidence of item.context_evidence) {
+      appendProvisionSource(card,'Xem điều kiện áp dụng',evidence);
+    }
+    if (item.explanation?.state === 'EXPLAINED') {
+      const explanation = node('details');
+      explanation.append(node('summary','Diễn giải từ bằng chứng'));
+      const sources = new Map(item.evidence.map(source => [source.id,source]));
+      for (const point of item.explanation.points) {
+        explanation.append(node('p',point.text));
+        for (const id of point.evidence_ids) {
+          const evidence = sources.get(id);
+          if (evidence) appendProvisionSource(explanation,evidence.locator,
+            {...evidence, source_refs:[evidence.source_ref]});
+        }
+      }
+      card.append(explanation);
+    }
+    section.append(card);
+  }
+  parent.append(section);
 }
 
 function renderAnalysisSummary(panel, report) {
@@ -550,13 +632,18 @@ function renderAnalysisSummary(panel, report) {
     versionLine(report));
   appendScopeDetails(summary, report);
   appendVersionDetails(summary, report);
-  renderIndirectImpacts(summary, report);
+  renderIndirectReview(summary, report);
+  const otherAssessments = (report.indirect_impacts || []).filter(impact => !impact.relation_status);
+  if (otherAssessments.length || report.indirect_references?.length) {
+    renderIndirectImpacts(summary, report, [...otherAssessments, ...(report.indirect_references || [])]);
+  }
   if (report.unresolved_amendments.length) {
     const pending = node('details');
-    pending.append(node('summary',report.unresolved_amendments.length + ' mục chưa xử lý'));
+    pending.append(node('summary',report.unresolved_amendments.length + ' chỉ dẫn cần rà soát'));
     for (const item of report.unresolved_amendments) {
-      const label = item.target_id ? item.target_id + ' · ' : '';
-      pending.append(node('p',label + item.detail,'review-reason'));
+      const label = [item.target_id,item.target_locator].filter(Boolean).join(' · ');
+      if (label) pending.append(node('p',label,'source'));
+      pending.append(node('p',item.detail,'review-reason'));
       appendInstructionSource(pending, item.instruction);
     }
     summary.append(pending);

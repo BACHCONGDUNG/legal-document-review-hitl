@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from fastapi import File, Form, HTTPException, Response, UploadFile
 
+from .app.context.related_provisions import analyze_related_provisions
 from .app.change_analysis.indirect_explanation import (
     ImpactAssessment, IndirectExplanationRun, provision_locator, rule_source_windows,
 )
@@ -25,7 +26,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read_context, decorate_lookup=None,
-                        *, semantic_edges=None, version_history=None, impact_evaluator=None,
+                        *, require_graph=None, snapshot_root=None, version_history=None,
+                        impact_evaluator=None,
                         impact_model=None, impact_transport=None):
     store = AnalysisStore()
 
@@ -75,7 +77,8 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
                     report, bindings, selection, context, indirect = compare_target(
                         analysis, target, doc_v1, doc_s, references, candidate_id,
                         catalog, compare_with_context, read_context, attempt,
-                        semantic_edges=semantic_edges, version_history=version_history,
+                        require_graph=require_graph, snapshot_root=snapshot_root,
+                        version_history=version_history,
                         impact_evaluator=impact_evaluator, impact_model=impact_model,
                         impact_transport=impact_transport)
                     if report['errors']:
@@ -101,7 +104,8 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
 
 def compare_target(analysis, target, base, amendment, references, candidate_id,
                    catalog, compare_with_context, read_context, attempt, *,
-                   semantic_edges=None, version_history=None, impact_evaluator=None,
+                   require_graph=None, snapshot_root=None, version_history=None,
+                   impact_evaluator=None,
                    impact_model=None, impact_transport=None):
     if len(references) > MAX_REFERENCE_FILES:
         raise PipelineInputError('TOO_MANY_REFERENCES', 'Quá số file tham chiếu cho phép.')
@@ -153,7 +157,7 @@ def compare_target(analysis, target, base, amendment, references, candidate_id,
             source_blocks = {}
 
             def analyze(parsed, comparison_id, inner_deadline):
-                if impact_evaluator is not None or semantic_edges is not None:
+                if impact_evaluator is not None or require_graph:
                     source_blocks.update({
                         doc.document.document_id: {block['source_ref']: block['text']
                                                    for block in doc.tree['source_blocks']}
@@ -172,9 +176,23 @@ def compare_target(analysis, target, base, amendment, references, candidate_id,
             if impact_evaluator is not None and not report['errors'] and report['status'] != 'FAILED':
                 indirect = explain_impacts(impact_evaluator, impact_model, impact_transport, expected,
                                            report, bindings, source_blocks, deadline)
-            elif semantic_edges is not None and not report['errors']:
-                indirect = explain_rule_impacts(semantic_edges(), impact_model, impact_transport, expected,
-                                                report, bindings, source_blocks, deadline)
+            elif require_graph and not report['errors'] and any(row['text_diff'] is not None
+                                                                  for row in report['results']):
+                try:
+                    graph = require_graph()
+                except HTTPException as exc:
+                    indirect = {'state': 'NOT_RUN', 'issues': [exc.detail['message']], 'items': []}
+                else:
+                    lookup = {tuple(item['source_refs']): item for item in target['instructions']}
+                    if graph.corpus_binding is None and graph.rule_edges:
+                        # Explicitly supplied rule graphs can use the explanation contract.
+                        indirect = explain_rule_impacts(graph.rule_edges, impact_model, impact_transport,
+                                                        expected, report, bindings, source_blocks, deadline)
+                    else:
+                        indirect = analyze_related_provisions(graph, snapshot_root, expected, report, bindings, lookup)
+                        if indirect['items'] or indirect.get('references'):
+                            explain_verified_impacts(indirect, graph.rule_edges, impact_model, impact_transport,
+                                                     report, bindings, source_blocks, deadline)
             return report, bindings, selection, context, indirect
     finally:
         _comparison_lock.release()
@@ -210,10 +228,17 @@ def explain_rule_impacts(edges, model, transport, target_id, report, bindings, s
         [{'target_id': target_id, 'report': report, 'source_bindings': bindings}], edges)
     if impacts is None:
         return {'items': [], 'status': status, 'warnings': warnings}
+    result = {'items': impacts, 'status': status, 'warnings': warnings}
+    explain_verified_impacts(result, edges, model, transport, report, bindings, source_blocks, deadline)
+    return result
+
+
+def explain_verified_impacts(result, edges, model, transport, report, bindings, source_blocks, deadline):
+    """Add source-bound explanations without changing matching or review decisions."""
     edge_by_id = {edge.get('id'): edge for edge in edges}
     rows = {row['amendment']['amendment_id']: row for row in report['results']}
     run = IndirectExplanationRun(model, deadline, transport=transport)
-    for impact in impacts:
+    for impact in [*result['items'], *result.get('references', ())]:
         row = rows.get(impact.get('amendment_id'))
         amendment = row['amendment'] if row else None
         related = impact.get('related_provision')
@@ -239,4 +264,3 @@ def explain_rule_impacts(edges, model, transport, target_id, report, bindings, s
         except (KeyError, TypeError, ValueError):
             # A missing source window does not discard a decision made by the rule.
             continue
-    return {'items': impacts, 'status': status, 'warnings': warnings}
