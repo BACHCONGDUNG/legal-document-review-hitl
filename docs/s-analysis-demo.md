@@ -50,7 +50,9 @@ Ba giới hạn của bước đọc dẫn chiếu mức Chương/Mục được
 - Tiêu đề Chương và Mục chỉ lấy từ vùng cấu trúc `SECTION_HEADING` mà bộ phân tích văn bản xác định, nên một
   dòng "Chương …" nằm trong đoạn trích dẫn của một điều vẫn thuộc điều đó và không kéo các Điều phía sau
   sang chương khác. Số chương xuất hiện hai lần được đánh dấu là chưa chắc chắn và không phân giải được gì
-  dưới chương đó.
+  dưới chương đó. Khi phần được dẫn chiếu không xác định được trong bản chụp V1 — không có trong văn bản,
+  hoặc chương bị đánh dấu chưa chắc chắn — `INDIRECT_ANALYSIS_LIMIT` ghi rõ phần nào của văn bản nào, khác
+  với trường hợp phần đó có thật nhưng không chứa đơn vị bị sửa, vốn chỉ đơn giản là không được nêu.
 - Cửa sổ xét phủ định dừng ở dấu phẩy gần nhất, nhưng nếu giữa dấu phẩy và cụm dẫn chiếu chỉ còn từ nối thì
   mệnh đề trước dấu phẩy cũng được xét: "Không thực hiện, theo quy định tại Chương II …" được giữ là chưa
   chắc chắn và ghi lý do, thay vì nhận như một dẫn chiếu khẳng định. Phủ định nằm xa hơn, có nội dung khác
