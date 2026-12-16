@@ -24,7 +24,78 @@ _CITED_UNIT = re.compile(
 _UNCERTAIN_CITATION = re.compile(
     r'\b(?:không|chưa|ngoại trừ|trừ|thay cho|thay vì)\b[^.!?;]*$', re.I,
 )
+# A chương/mục citation never yields a conclusion, only a provision to review, so its
+# negation window stops at the nearest clause boundary instead of the whole sentence.
+_UNCERTAIN_CLAUSE = re.compile(
+    r'\b(?:không|chưa|ngoại trừ|trừ|thay cho|thay vì)\b[^.!?;,]*$', re.I,
+)
 _LOCATOR_FIELDS = ('article', 'clause', 'point')
+_CITED_SECTION = re.compile(
+    r'[^0-9“”"]{0,40}?(?:Mục\s+(?P<section>\d+)\s+)?(?:Chương\s+(?P<chapter>[IVXLCDM]+|\d+)\s*)?',
+    re.I,
+)
+_CHAPTER_HEADING = re.compile(r'^Chương\s+(?P<number>[IVXLCDM]+|\d+)\b', re.I)
+_SECTION_HEADING = re.compile(r'^Mục\s+(?P<number>\d+)\b', re.I)
+_ARTICLE_HEADING = re.compile(rf'^Điều\s+(?P<label>{_LABEL})\b', re.I)
+_ROMAN = dict(zip('IVXLCDM', (1, 5, 10, 50, 100, 500, 1000)))
+
+
+def _ordinal(text):
+    """Read a chapter number written in Arabic digits or Roman numerals."""
+    text = text.strip().upper()
+    if text.isdigit():
+        return int(text)
+    if not text or any(char not in _ROMAN for char in text):
+        return None
+    total, previous = 0, 0
+    for value in (_ROMAN[char] for char in reversed(text)):
+        total += value if value >= previous else -value
+        previous = max(previous, value)
+    return total
+
+
+def _section_index(tree):
+    """Group the articles of a document under the Chương and Mục headings above them.
+
+    The parser models articles only, so the headings are read from the source blocks in
+    order. An article label is taken once, at its first heading, so quoted repetitions of
+    a provision inside the text cannot move it into another chapter.
+    """
+    labels = {article['label'] for article in tree['articles']}
+    index, chapter, section, seen = defaultdict(list), None, None, set()
+    for block in tree['source_blocks']:
+        text = block['text'].strip()
+        if match := _CHAPTER_HEADING.match(text):
+            chapter, section = _ordinal(match['number']), None
+        elif match := _SECTION_HEADING.match(text):
+            section = _ordinal(match['number'])
+        elif match := _ARTICLE_HEADING.match(text):
+            label = match['label']
+            if label in labels and label not in seen and chapter is not None:
+                seen.add(label)
+                index[(chapter, section)].append(label)
+    return dict(index)
+
+
+def _section_articles(index, key):
+    """Resolve one cited Chương/Mục to the articles it holds, or nothing when ambiguous."""
+    chapter, section = key
+    if chapter is not None and section is not None:
+        return index.get((chapter, section))
+    if chapter is not None:
+        return [label for (held, _), labels in index.items() if held == chapter for label in labels] or None
+    chapters = {held for held, inner in index if inner == section}
+    if len(chapters) != 1:
+        return None
+    return index.get((chapters.pop(), section))
+
+
+def _section_label(key):
+    chapter, section = key
+    parts = [f'Mục {section}'] if section is not None else []
+    if chapter is not None:
+        parts.append(f'Chương {chapter}')
+    return ' '.join(parts)
 
 
 def _key(item):
@@ -89,6 +160,35 @@ def _citation_span(text, number):
     return _key(citation.groupdict()), start, end
 
 
+def _citation_section(text, number):
+    """Accept one affirmative citation that names a Chương or Mục instead of a provision."""
+    mentions = list(_CITATION.finditer(text))
+    if len(mentions) != 1 or _number(mentions[0]['number']) != number:
+        return None
+    mention = mentions[0]
+    cues = list(_CITES.finditer(text, 0, mention.start()))
+    if not cues:
+        return None
+    cue = cues[-1]
+    if _UNCERTAIN_CLAUSE.search(text[:cue.start()]):
+        return None
+    tail = text[cue.end():mention.start()]
+    citation = _CITED_SECTION.fullmatch(tail.strip())
+    if citation is None or not any(citation.group(field) for field in ('section', 'chapter')):
+        return None
+    if re.search(r'\b(?:Phụ lục|Tiểu mục|Mục|Mẫu số|Điều)\b', text[mention.end():], re.I):
+        return None
+    chapter = _ordinal(citation['chapter']) if citation['chapter'] else None
+    section = int(citation['section']) if citation['section'] else None
+    if citation['chapter'] and chapter is None:
+        return None
+    start, end = cue.start(), mention.end()
+    for quote in re.finditer(r'“[^”]*(?:”|$)|"[^"]*(?:"|$)', text):
+        if quote.start() < end and start < quote.end():
+            return None
+    return (chapter, section), start, end
+
+
 def _touched(before, changes, quote, start=0, end=None):
     """Require a unique alignment in before and a substantive edit inside that span."""
     offset = before.find(quote)
@@ -139,11 +239,11 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
         tree = parse_docx(path, document_id=node_id)
         units = adapt_documents([tree]).units[node_id]
         blocks = {row['source_ref']: row['text'] for row in tree['source_blocks']}
-        return node, blocks, units, _structured_segments(tree)
+        return node, blocks, units, _structured_segments(tree), _section_index(tree)
 
     def verified_evidence(evidence):
         node_id = evidence['document_id']
-        node, blocks, units, _ = read_source(node_id)
+        node, blocks, units, *_ = read_source(node_id)
         quote = evidence['quote']
         ref, = evidence['source_refs']
         block = blocks[ref]
@@ -157,15 +257,19 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
 
     def direct_citations(edge):
         node_id = edge['source_id']
-        node, blocks, units, segments = read_source(node_id)
+        node, blocks, units, segments, _ = read_source(node_id)
         for evidence in edge['evidence']:
             ref, = evidence['source_refs']
             text = blocks[ref]
             if evidence['document_id'] != node_id or evidence['quote'] != text:
                 raise ValueError('CITATION_EVIDENCE_MISMATCH')
             parsed = _citation_span(text, number)
+            section = None
             if not parsed:
-                continue
+                parsed = _citation_section(text, number)
+                if not parsed:
+                    continue
+                section = parsed[0]
             target_key, start, end = parsed
             owners = [(key, lower, upper) for key, lower, upper in segments.get(ref, [])
                       if lower <= start < end <= upper]
@@ -174,7 +278,7 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
             key, _, _ = owners[0]
             if len(units.get(key, [])) != 1:
                 continue
-            yield target_key, dict(
+            yield (None if section else target_key), section, dict(
                 document_id=node_id, document_number=node['number'], number=node['number'], source_ref=ref,
                 version_sha256=node['version']['snapshot_sha256'], **_location(key),
                 source_refs=[ref], quote=text[start:end], source_text=text, start=start, end=end,
@@ -182,7 +286,7 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
 
     source_errors = (OSError, KeyError, TypeError, ValueError, ParseError, BadZipFile)
     try:
-        _, _, base_units, _ = read_source(base_id)
+        _, _, base_units, _, base_sections = read_source(base_id)
     except source_errors:
         return dict(state='PARTIAL', items=[], snapshot_id=snapshot,
                     issues=[*issues, 'Không đọc hoặc xác minh lại được nguồn V1 trong đồ thị.'])
@@ -190,8 +294,9 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
     candidates = []
     for edge in graph.incident.get(base_id, ()):
         try:
-            if edge['relation'] == 'CITES' and edge['target_id'] == base_id and edge.get('scope'):
-                candidates.extend((edge, key, None, evidence, []) for key, evidence in direct_citations(edge))
+            if edge['relation'] == 'CITES' and edge['target_id'] == base_id:
+                candidates.extend((edge, key, None, evidence, [], section)
+                                  for key, section, evidence in direct_citations(edge))
             elif edge['relation'] == 'SEMANTIC' and edge.get('status') == 'SUPPORTED':
                 first, second, *conditions = map(verified_evidence, edge['evidence'])
                 if {first['document_id'], second['document_id']} != {edge['source_id'], edge['target_id']}:
@@ -202,7 +307,7 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
                 forward = sets_registration_event(amended_role) and related_role.startswith('uses_')
                 reference = amended_role.startswith('uses_') and sets_registration_event(related_role)
                 if forward or reference:
-                    candidates.append((edge, _key(amended), amended, related, conditions))
+                    candidates.append((edge, _key(amended), amended, related, conditions, None))
         except source_errors:
             issues.append(f'Không đối chiếu được vị trí hoặc đoạn nguồn của cạnh {edge["id"]}.')
 
@@ -236,10 +341,16 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
         if not original:
             issues.append(f'Chưa đối chiếu được đoạn trước sửa tại {item["target_locator"]}.')
             continue
-        for edge, dependent_key, dependency, related, conditions in candidates:
-            if not _contains(changed_key, dependent_key) or len(base_units.get(dependent_key, [])) != 1:
-                continue
-            unit = base_units[dependent_key][0]
+        for edge, dependent_key, dependency, related, conditions, section in candidates:
+            section_articles = _section_articles(base_sections, section) if section else None
+            if section:
+                if not section_articles or changed_key[0] not in section_articles:
+                    continue
+                unit = changed_unit
+            else:
+                if not _contains(changed_key, dependent_key) or len(base_units.get(dependent_key, [])) != 1:
+                    continue
+                unit = base_units[dependent_key][0]
             assessment_fields = {}
             impact_status, impact_basis = 'NOT_ASSESSED', 'NO_RULE_FOR_RELATION'
             reference_only = False
@@ -265,17 +376,20 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
                                          ('role_before', 'role_after', 'changed_regions', 'limits')
                                          if field in assessment}
             else:
-                if dependent_key == changed_key:
-                    unit_quote = before
-                else:
-                    unit_quote = unit['content']
+                held_key = changed_key if section else dependent_key
+                unit_quote = before if held_key == changed_key else unit['content']
                 if not _touched(before, changes, unit_quote):
                     continue
                 dependency = dict(document_id=base_id, document_number=number, number=number, version_sha256=digest,
-                                  **_location(dependent_key), source_refs=unit['source_refs'], quote=unit['content'])
+                                  **_location(held_key), source_refs=unit['source_refs'], quote=unit['content'])
                 reason = ('Quy định liên quan dẫn chiếu trực tiếp đến đơn vị có nội dung vừa thay đổi. '
                           'Loại quan hệ này chưa có quy tắc đánh giá tác động nên chưa kết luận được, '
                           'cần người rà soát mở quy định liên quan.')
+                if section:
+                    reason = (f'Quy định liên quan dẫn chiếu {_section_label(section)} của văn bản đích, '
+                              f'phần này gồm Điều {", ".join(section_articles)}, trong đó có đơn vị vừa thay đổi. '
+                              'Dẫn chiếu dừng ở mức chương hoặc mục, chưa chỉ tới điều khoản, nên chưa kết '
+                              'luận được tác động; cần người rà soát mở quy định liên quan.')
             identity = item['amendment_id'], edge['id'], tuple(related['source_refs']), related['start']
             if identity in seen:
                 continue
@@ -290,6 +404,8 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
                 relation_status='SUPPORTED', status='NEEDS_REVIEW', review_status='NEEDS_REVIEW',
                 impact_status=impact_status, impact_basis=impact_basis,
                 rule_id=edge.get('rule_id'), reference_only=reference_only,
+                citation_scope=('SECTION' if section else 'PROVISION') if edge['relation'] == 'CITES' else None,
+                cited_section=_section_label(section) if section else None,
                 reason=reason, instruction=instruction, after_evidence=[
                     e for e in item['evidence'] if e['document_id'] == 's'
                     and e != item['instruction'] and e['source_refs'] != [instruction.get('scope_ref')]

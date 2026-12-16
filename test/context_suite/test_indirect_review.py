@@ -109,7 +109,9 @@ class IndirectReviewTests(unittest.TestCase):
         for number, locator in [('641/2026/NĐ-CP', 'điểm a khoản 1 Điều 6'),
                                 ('642/2026/NĐ-CP', 'điểm b khoản 1 Điều 6'),
                                 ('643/2026/NĐ-CP', 'Điều 6'),
-                                ('644/2026/NĐ-CP', 'khoản 2 Điều 6')]:
+                                ('644/2026/NĐ-CP', 'khoản 2 Điều 6'),
+                                ('645/2026/NĐ-CP', 'Mục 1 Chương II'),
+                                ('646/2026/NĐ-CP', 'Chương V')]:
             identifier = number.split('/')[0]
             local_path = Path(CORPUS_DIR) / f'test-{identifier}.docx'
             (cls.root / local_path).write_bytes(deterministic_docx(
@@ -175,6 +177,35 @@ class IndirectReviewTests(unittest.TestCase):
         citation = next(item for item in report['indirect_impacts'] if item['relation_type'] == 'CITES')
         self.assertEqual(citation['verification']['status'], 'NEEDS_REVIEW')
         self.assertEqual(conclusion['review_count'], 1)
+
+    def test_a_chapter_citation_is_reported_for_review_with_the_articles_it_holds(self):
+        """A citation that stops at Mục or Chương is shown, with the articles it covers."""
+        block, = [row['text'] for row in parse_docx(V1)['source_blocks']
+                  if row['source_ref'] == 'block:154']
+        after = block.replace('bằng bản giấy', 'bằng bản giấy hoặc bản điện tử', 1)
+        self.assertNotEqual(after, block)
+        report = compare(self.client, deterministic_docx(
+            'Số: 18/2026/NĐ-CP', 'NGHỊ ĐỊNH', AMENDMENT_HEADING,
+            '3. Sửa đổi, bổ sung khoản 1 Điều 14 như sau:', '“' + after + '”.'))
+        item, = report['indirect_impacts']
+        self.assertEqual((item['relation_type'], item['citation_scope']), ('CITES', 'SECTION'))
+        self.assertEqual(item['related_provision']['document_id'], 'dataset:645')
+        self.assertEqual(item['cited_section'], 'Mục 1 Chương 2')
+        self.assertEqual(item['target_locator'], 'Điều 14 / khoản 1')
+        self.assertEqual((item['impact_status'], item['impact_basis']),
+                         ('NOT_ASSESSED', 'NO_RULE_FOR_RELATION'))
+        self.assertEqual(item['review_status'], 'NEEDS_REVIEW')
+        self.assertIn('Mục 1 Chương 2', item['reason'])
+        self.assertIn('Điều 12, 13, 14', item['reason'])
+        self.assertIn('chưa chỉ tới điều khoản', item['reason'])
+        self.assertEqual(item['dependency']['article'], '14')
+
+    def test_a_chapter_citation_outside_the_changed_article_is_not_reported(self):
+        """Chương V holds Điều 56 to 58, so a change in Điều 6 must not reach it."""
+        report = compare(self.client, amendment_fixture('RG-07'))
+        cited = {item['related_provision']['document_id'] for item in report['indirect_impacts']}
+        self.assertNotIn('dataset:646', cited)
+        self.assertNotIn('dataset:645', cited)
 
     def test_rg06_another_article_excluded_even_though_semantic_edge_exists(self):
         report = compare(self.client, amendment_fixture('RG-06'))

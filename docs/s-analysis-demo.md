@@ -34,6 +34,14 @@ Khi nhận S, hệ thống xét phạm vi dân sự theo từng đích và ghi `
 
 Mỗi nhận định trong `indirect_impacts` và `indirect_references` luôn giữ `review_status: NEEDS_REVIEW` vì kết luận cuối thuộc về người rà soát, nhưng `impact_status` ghi lại đúng kết luận của quy tắc: `POTENTIALLY_AFFECTED` hoặc `NEEDS_REVIEW` khi cạnh có quy tắc đánh giá (`impact_basis: RULE_VERIFIED`), `NOT_ASSESSED` khi quan hệ chỉ là dẫn chiếu trực tiếp và chưa có quy tắc (`impact_basis: NO_RULE_FOR_RELATION`), và `REFERENCE_ONLY` cho đầu chỉ dẫn chiếu tới quy định vừa đổi.
 
+Dẫn chiếu dừng ở mức Chương hoặc Mục cũng được nêu, nhưng tách riêng bằng `citation_scope: SECTION` và
+`cited_section`. Hệ thống đọc các tiêu đề Chương và Mục trong bản chụp V1 để biết phần được dẫn chiếu gồm
+những Điều nào, rồi chỉ nêu khi đơn vị vừa thay đổi nằm trong danh sách đó; lý do ghi rõ phần đó gồm những
+Điều nào và nói thẳng rằng dẫn chiếu chưa chỉ tới điều khoản nên chưa kết luận được tác động. Kết quả vẫn là
+`NOT_ASSESSED` với `impact_basis: NO_RULE_FOR_RELATION`, không bao giờ là một kết luận tác động. Vì mục này
+chỉ nêu việc cần rà soát, cửa sổ xét phủ định của nó dừng ở dấu phẩy gần nhất thay vì cả câu như dẫn chiếu
+mức điều khoản. Dẫn chiếu mức Chương hoặc Mục mà phần đó không chứa đơn vị bị sửa thì không được nêu.
+
 Báo cáo cấp S chỉ liệt kê quy định có bằng chứng dẫn chiếu đúng đơn vị đã thay đổi hoặc sử dụng đúng phần diễn đạt trong quy tắc ngữ nghĩa đã xác minh. Mỗi mục giữ chỉ dẫn trong S, câu dẫn được dùng, bản chụp và đơn vị bị sửa trong V1, kết quả trước và sau, bằng chứng tạo cạnh và vị trí quy định cần rà soát trong B. Trạng thái `NEEDS_REVIEW` yêu cầu người dùng xem xét tác động pháp lý. Các chỉ dẫn chưa xác định được vị trí hoặc phiên bản có lý do riêng trong báo cáo. SHA-256 xác định bản chụp tệp. Việc xác minh phiên bản hiệu lực lịch sử vẫn cần căn cứ bổ sung.
 
 Tài liệu upload được dọn sau từng request. Báo cáo chi tiết nằm trong bộ nhớ của một tiến trình, tối đa tám lượt gần nhất với thời gian không hoạt động 30 phút. Mã lượt dùng để đọc lại báo cáo trong demo. Dùng một worker và mạng được nhóm tin cậy. Tải JSON để giữ kết quả khi hết hạn hoặc khởi động lại. Định dạng báo cáo này là hợp đồng demo để review theo SRS mục 1.8. API /api/compare và các điểm nhận đích cũ vẫn dùng hợp đồng hiện có.
