@@ -65,25 +65,49 @@ function computeGraphLayout(nodes, edges) {
     positions[idx] = {x: Math.cos(angle) * r, y: Math.sin(angle) * r};
   });
 
+  // Repulsion only acts below REPULSION_RANGE, so each node is compared with the
+  // nodes in its own cell and the eight around it instead of every other node.
+  // Same pairs, same result, without the quadratic sweep that froze the page
+  // for about eight seconds on the full corpus.
+  const REPULSION_RANGE = 140;
+  const CELL_STRIDE = 100003;
+  const rankOf = new Int32Array(count).fill(-1);
+  connected.forEach((idx, rank) => { rankOf[idx] = rank; });
+  const buckets = new Map();
+  const cellOf = (value) => Math.floor(value / REPULSION_RANGE);
+
   // Light spring relaxation for connected nodes (fixed iterations, deterministic)
   for (let iter = 0; iter < 35 && connected.length > 1; iter++) {
     const dispX = new Float64Array(count);
     const dispY = new Float64Array(count);
-    for (let i = 0; i < connected.length; i++) {
-      const u = connected[i];
-      for (let j = i + 1; j < connected.length; j++) {
-        const v = connected[j];
-        let dx = positions[u].x - positions[v].x;
-        let dy = positions[u].y - positions[v].y;
-        let dist = Math.hypot(dx, dy) || 0.01;
-        if (dist < 140) {
-          const force = (140 - dist) * 0.08;
-          dx = (dx / dist) * force;
-          dy = (dy / dist) * force;
-          dispX[u] += dx;
-          dispY[u] += dy;
-          dispX[v] -= dx;
-          dispY[v] -= dy;
+    buckets.clear();
+    for (const u of connected) {
+      const key = cellOf(positions[u].x) * CELL_STRIDE + cellOf(positions[u].y);
+      const bucket = buckets.get(key);
+      if (bucket) bucket.push(u);
+      else buckets.set(key, [u]);
+    }
+    for (const u of connected) {
+      const cx = cellOf(positions[u].x);
+      const cy = cellOf(positions[u].y);
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oy = -1; oy <= 1; oy++) {
+          const bucket = buckets.get((cx + ox) * CELL_STRIDE + cy + oy);
+          if (!bucket) continue;
+          for (const v of bucket) {
+            if (rankOf[v] <= rankOf[u]) continue;
+            let dx = positions[u].x - positions[v].x;
+            let dy = positions[u].y - positions[v].y;
+            const dist = Math.hypot(dx, dy) || 0.01;
+            if (dist >= REPULSION_RANGE) continue;
+            const force = (REPULSION_RANGE - dist) * 0.08;
+            dx = (dx / dist) * force;
+            dy = (dy / dist) * force;
+            dispX[u] += dx;
+            dispY[u] += dy;
+            dispX[v] -= dx;
+            dispY[v] -= dy;
+          }
         }
       }
     }
