@@ -8,7 +8,7 @@ import zipfile
 
 from fastapi.testclient import TestClient
 
-from backend.demo import app, ROOT, SAMPLES
+from backend.demo import app, config_payload, ROOT, sample_list, SAMPLES
 from backend.main import app as default_app
 from backend.app.schemas.report_validation import validate_report
 
@@ -46,11 +46,22 @@ class WebDemoTests(unittest.TestCase):
         with TestClient(default_app) as client:
             self.assertFalse(client.get('/health').json()['comparison_ready'])
 
+    def test_s_only_samples_are_offered_only_to_the_target_lookup_flow(self):
+        s_only = {key for key, value in SAMPLES.items() if value.get('s_only')}
+        self.assertTrue(s_only, 'Cần ít nhất một bộ mẫu chỉ có S để kiểm tra')
+        paired = {sample['id'] for sample in sample_list()}
+        self.assertFalse(paired & s_only)
+        self.assertTrue(s_only <= {sample['id'] for sample in sample_list(target_lookup=True)})
+        self.assertFalse({sample['id'] for sample in config_payload()['samples']} & s_only)
+        for case in s_only:
+            with self.subTest(case=case):
+                self.assertEqual(self.client.get(f'/api/demo/files/{case}/v1').status_code, 404)
+                self.assertEqual(self.client.get(f'/api/demo/files/{case}/s').status_code, 200)
+
     def test_real_raw_cases_and_source_preserving_offsets(self):
         expected = {'case_01':(2,1), 'case_02':(1,1), 'case_03':(13,13)}
-        for case, sample in SAMPLES.items():
-            if not sample.get('v1'):
-                continue
+        paired = {key: value for key, value in SAMPLES.items() if value.get('v1')}
+        for case, sample in paired.items():
             with self.subTest(case=case):
                 root = ROOT/'data'/'raw'/case
                 response = self.compare((root/sample['v1']).read_bytes(), (root/sample['s']).read_bytes())

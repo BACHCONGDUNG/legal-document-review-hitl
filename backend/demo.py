@@ -40,12 +40,26 @@ def health():
             'lightrag_connection': 'disabled', 'model': 'not_selected'}
 
 
-@app.get('/api/demo/config')
-def demo_config():
+def sample_list(target_lookup=False):
+    """Bộ dữ liệu mẫu hợp với chế độ đang chạy.
+
+    Mẫu chỉ có S cần luồng tìm văn bản đích, nên không hiện ở chế độ đối chiếu
+    một cặp V1 và S: ở đó người dùng sẽ bấm Nạp file mẫu và không có V1 để nạp.
+    """
+    return [{'id': key, **value} for key, value in SAMPLES.items()
+            if target_lookup or not value.get('s_only')]
+
+
+def config_payload(target_lookup=False):
     return {'mode': 'LOCAL_RULES_PARTIAL', 'lightrag_enabled': False, 'model_selected': False,
             'max_file_bytes': MAX_FILE_BYTES, 'max_total_bytes': MAX_TOTAL_BYTES,
             'max_reference_files': MAX_REFERENCE_FILES, 'deadline_seconds': DEADLINE_SECONDS,
-            'samples': [{'id': key, **value} for key, value in SAMPLES.items()]}
+            'samples': sample_list(target_lookup)}
+
+
+@app.get('/api/demo/config')
+def demo_config():
+    return config_payload()
 
 
 @app.get('/api/demo/files/{case}/{role}')
