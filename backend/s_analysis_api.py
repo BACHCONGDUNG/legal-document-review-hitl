@@ -17,7 +17,7 @@ from .app.document_processing.target_lookup import (
     base_document_numbers, discover_targets, file_digest)
 from .app.pipeline import PipelineInputError, run_comparison
 from .app.s_analysis import Analysis, AnalysisStore, catalog_snapshot, instruction_id, source_binding
-from .app.context.version_history import check_versions, version_warnings
+from .app.context.version_history import check_versions, describe_v1, version_warnings
 from .app.s_scope import check_scope, civil_metadata
 from .main import DEADLINE_SECONDS, MAX_REFERENCE_FILES, _comparison_lock, _save_upload
 
@@ -75,7 +75,8 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
                     report, bindings, selection, context, indirect = compare_target(
                         analysis, target, doc_v1, doc_s, references, candidate_id,
                         catalog, compare_with_context, read_context, attempt,
-                        semantic_edges=semantic_edges, impact_evaluator=impact_evaluator, impact_model=impact_model,
+                        semantic_edges=semantic_edges, version_history=version_history,
+                        impact_evaluator=impact_evaluator, impact_model=impact_model,
                         impact_transport=impact_transport)
                     if report['errors']:
                         problem = report['errors'][0]
@@ -100,7 +101,8 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
 
 def compare_target(analysis, target, base, amendment, references, candidate_id,
                    catalog, compare_with_context, read_context, attempt, *,
-                   semantic_edges=None, impact_evaluator=None, impact_model=None, impact_transport=None):
+                   semantic_edges=None, version_history=None, impact_evaluator=None,
+                   impact_model=None, impact_transport=None):
     if len(references) > MAX_REFERENCE_FILES:
         raise PipelineInputError('TOO_MANY_REFERENCES', 'Quá số file tham chiếu cho phép.')
     if not _comparison_lock.acquire(blocking=False):
@@ -144,6 +146,8 @@ def compare_target(analysis, target, base, amendment, references, candidate_id,
                 'historical_version_verified': False,
                 'review_reason': 'Cần xác nhận V1 đúng phiên bản ngay trước khi áp dụng sửa đổi của S.',
                 'validation_catalog': attempt['validation_catalog'],
+                'corpus_copy': describe_v1(version_history() if version_history else None,
+                                           candidate, digests['v1'], target),
             }
 
             source_blocks = {}

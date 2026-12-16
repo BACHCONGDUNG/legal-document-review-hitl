@@ -391,11 +391,11 @@ function appendScopeDetails(parent, report) {
 
 function versionLine(report) {
   const check = report.version_check;
-  if (!check) return node('p','Phiên bản tại thời điểm S: chưa dựng được chuỗi (chưa có đồ thị kho).','source');
-  if (check.status === 'NOT_RUN') return node('p','Phiên bản tại thời điểm S: ' + check.reason,'source');
+  if (!check) return node('p','Lịch sử bản trong kho: chưa dựng được chuỗi (chưa có đồ thị kho).','source');
+  if (check.status === 'NOT_RUN') return node('p','Lịch sử bản trong kho: ' + check.reason,'source');
   const label = check.status === 'CURRENT_AT_S'
-    ? 'Phiên bản tại thời điểm S: chưa thấy sửa đổi nào trước ngày của S.'
-    : 'Phiên bản tại thời điểm S: cần rà soát.';
+    ? 'Lịch sử bản trong kho: chưa thấy sửa đổi nào trước mốc thời điểm.'
+    : 'Lịch sử bản trong kho: cần rà soát.';
   return node('p', label + ' ' + check.reason,
     check.status === 'CURRENT_AT_S' ? 'source' : 'review-reason');
 }
@@ -404,15 +404,19 @@ function appendVersionDetails(parent, report) {
   const check = report.version_check;
   if (!check || !check.targets?.length) return;
   const statusText = {
-    CURRENT_AT_S: 'Chưa thấy sửa đổi trước ngày của S',
-    AMENDED_BEFORE_S: 'Đã bị sửa đổi, bổ sung trước ngày của S',
-    REPEALED_BEFORE_S: 'Đã bị bãi bỏ trước ngày của S',
+    CURRENT_AT_S: 'Chưa thấy sửa đổi trước mốc',
+    AMENDED_BEFORE_S: 'Đã bị sửa đổi, bổ sung trước mốc',
+    REPEALED_BEFORE_S: 'Đã bị bãi bỏ trước mốc',
     NEEDS_REVIEW: 'Cần rà soát'
   };
   const details = node('details');
-  details.append(node('summary','Chuỗi phiên bản theo từng đích (' + check.targets.length + ')'));
+  details.append(node('summary','Lịch sử bản trong kho theo từng đích (' + check.targets.length + ')'));
+  if (check.subject_note) details.append(node('p',check.subject_note,'review-reason'));
   if (check.amendment_date) {
     details.append(node('p','Mốc thời điểm: ' + check.amendment_date + ' · ' + check.amendment_date_label,'source'));
+    details.append(node('p','Ngày ban hành của S: ' + (check.amendment_document_date || 'chưa đọc được')
+      + ' · Ngày S có hiệu lực: ' + (check.amendment_effective_date || 'chưa đọc được'),'source'));
+    if (check.amendment_date_note) details.append(node('p',check.amendment_date_note,'source'));
     const basis = check.amendment_date_evidence;
     if (basis?.quote) {
       details.append(node('p','Căn cứ mốc · ' + (basis.source_refs || []).join(', '),'source'),
@@ -649,6 +653,17 @@ function renderTargets() {
           node('p',target.selection.review_reason || 'Cần xác nhận phiên bản pháp lý của V1.','review-reason'));
         if (target.selection.validation_catalog) {
           selection.append(node('p','Danh mục kiểm tra V1 · ' + target.selection.validation_catalog.snapshot_id,'source'));
+        }
+        const copy = target.selection.corpus_copy;
+        if (copy) {
+          const copyLabels = {
+            MATCHES_CORPUS_COPY: 'Khớp bản trong kho',
+            DIFFERENT_FROM_CORPUS_COPY: 'Khác bản trong kho',
+            NOT_IN_CORPUS: 'Không có trong kho'
+          };
+          selection.append(node('p','Đối chiếu với bản trong kho · ' + (copyLabels[copy.status] || copy.status),
+            copy.status === 'MATCHES_CORPUS_COPY' ? 'source' : 'review-reason'),
+            node('p',copy.reason,'source'));
         }
         card.append(selection);
       }

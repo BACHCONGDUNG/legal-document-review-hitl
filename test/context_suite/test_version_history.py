@@ -4,7 +4,7 @@ import json
 import unittest
 
 from backend.app.context.version_history import (
-    VersionHistory, check_versions, reference_date, version_warnings)
+    VersionHistory, check_versions, describe_v1, reference_date, version_warnings)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -214,11 +214,36 @@ class ReferenceDateTests(unittest.TestCase):
         return {"text": text, "scope": scope, "applies_to": "", "needs_review": True,
                 "evidence": [{"document_id": "s", "source_refs": ["block:243"], "quote": text}]}
 
-    def test_the_issued_date_of_s_is_used_first(self):
-        moment = reference_date("2014-04-15", [self.effect("có hiệu lực từ ngày 01 tháng 01 năm 2020")])
-        self.assertEqual((moment["date"], moment["basis"]), ("2014-04-15", "S_DOCUMENT_DATE"))
+    def test_the_effective_date_of_s_is_the_moment_even_when_the_issued_date_is_known(self):
+        """Giữa ngày ban hành và ngày hiệu lực có thể có sửa đổi khác đã áp dụng."""
+        moment = reference_date("2026-01-01", [self.effect("có hiệu lực từ ngày 01 tháng 3 năm 2026")])
+        self.assertEqual((moment["date"], moment["basis"]), ("2026-03-01", "S_EFFECTIVE_DATE"))
+        self.assertEqual(moment["document_date"], "2026-01-01")
+        self.assertIn("ngày có hiệu lực", moment["note"])
 
-    def test_the_effective_clause_of_s_is_the_fallback_with_its_quote(self):
+    def test_an_amendment_between_the_two_dates_of_s_counts_as_already_applied(self):
+        nodes = [document("dataset:1", "05/2011/TT-BTP", "20/04/2011"),
+                 document("dataset:2", "11/2026/TT-BTP", "01/02/2026")]
+        result = check_versions(graph(nodes, [edge("dataset:2", "dataset:1")]),
+                                lookup([target("05/2011/TT-BTP")]), "2026-01-01", None, None,
+                                [self.effect("Thông tư này có hiệu lực từ ngày 01 tháng 3 năm 2026.")])
+        self.assertEqual(result["amendment_date"], "2026-03-01")
+        self.assertEqual(result["targets"][0]["status"], "AMENDED_BEFORE_S")
+        self.assertEqual([row["document_number"] for row in result["targets"][0]["amendments_before"]],
+                         ["11/2026/TT-BTP"])
+
+    def test_the_issued_date_is_used_only_when_s_states_no_effective_date(self):
+        moment = reference_date("2014-04-15", [])
+        self.assertEqual((moment["date"], moment["basis"]), ("2014-04-15", "S_DOCUMENT_DATE"))
+        self.assertIn("chưa nêu ngày có hiệu lực", moment["note"])
+
+    def test_the_chain_says_it_is_about_the_copy_in_the_corpus(self):
+        result = check_versions(graph([document("dataset:1", "05/2011/TT-BTP")], []),
+                                lookup([target("05/2011/TT-BTP")]), "2020-01-01")
+        self.assertEqual(result["subject"], "CATALOG_COPY")
+        self.assertIn("chưa phải kết luận về file V1", result["subject_note"])
+
+    def test_the_effective_clause_of_s_carries_its_quote(self):
         moment = reference_date(None, [self.effect("1. Thông tư này có hiệu lực từ ngày 15 tháng 4 năm 2014.")])
         self.assertEqual((moment["date"], moment["basis"]), ("2014-04-15", "S_EFFECTIVE_DATE"))
         self.assertEqual(moment["evidence"]["source_refs"], ["block:243"])
@@ -236,6 +261,40 @@ class ReferenceDateTests(unittest.TestCase):
         self.assertEqual(result["amendment_date"], "2014-04-15")
         self.assertEqual(result["amendment_date_basis"], "S_EFFECTIVE_DATE")
         self.assertEqual(result["targets"][0]["status"], "AMENDED_BEFORE_S")
+
+
+class UsedVersionTests(unittest.TestCase):
+    """Chuỗi nói về bản trong kho, nên V1 đã dùng phải được đối chiếu lại theo hash."""
+
+    def history(self):
+        return graph([document("dataset:1", "05/2011/TT-BTP")], [])
+
+    def test_a_catalog_candidate_with_the_same_bytes_matches_the_corpus_copy(self):
+        found = describe_v1(self.history(), {"filename": "1.docx", "source": "…ItemID=1"}, "sha")
+        self.assertEqual(found["status"], "MATCHES_CORPUS_COPY")
+        self.assertEqual(found["document_id"], "dataset:1")
+
+    def test_another_file_under_the_same_number_is_marked_as_different(self):
+        found = describe_v1(self.history(), {"filename": "1.docx", "source": "…ItemID=1"}, "other-sha")
+        self.assertEqual(found["status"], "DIFFERENT_FROM_CORPUS_COPY")
+        self.assertIn("chỉ mô tả bản trong kho", found["reason"])
+
+    def test_an_uploaded_file_is_compared_with_the_copy_the_chain_describes(self):
+        """Người dùng tự nộp V1 thì vẫn nói rõ nó khác bản trong kho nào."""
+        found = describe_v1(self.history(), None, "unknown-sha", target("05/2011/TT-BTP"))
+        self.assertEqual(found["status"], "DIFFERENT_FROM_CORPUS_COPY")
+        self.assertEqual(found["document_id"], "dataset:1")
+
+    def test_an_uploaded_file_outside_the_corpus_is_said_to_be_outside(self):
+        found = describe_v1(self.history(), None, "unknown-sha")
+        self.assertEqual(found["status"], "NOT_IN_CORPUS")
+
+    def test_an_uploaded_file_is_recognised_by_its_hash_alone(self):
+        found = describe_v1(self.history(), None, "sha")
+        self.assertEqual((found["status"], found["document_id"]), ("MATCHES_CORPUS_COPY", "dataset:1"))
+
+    def test_without_a_graph_nothing_is_claimed_about_v1(self):
+        self.assertIsNone(describe_v1(None, None, "sha"))
 
 
 class CorpusTests(unittest.TestCase):

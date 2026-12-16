@@ -27,6 +27,7 @@ Căn cứ yêu cầu Dũng đã chốt trong lần cập nhật tài liệu này
 ## Chuỗi phiên bản theo thời điểm — 16/12/2026
 
 - Chuỗi phiên bản dựng ở cấp văn bản từ các cạnh AMENDS/SUPPLEMENTS/REPEALS đã phân giải vào kho (571 cạnh, đều có ngày hiệu lực ở hai đầu). Không dựng chuỗi ở cấp quy định: `scope` của cạnh là danh sách vị trí nhắc tới trong câu chỉ dẫn, không phải địa chỉ quy định đã phân giải, nên chỉ được nêu kèm để rà soát.
-- Mốc thời điểm ưu tiên ngày ban hành của S; thiếu thì lấy ngày S có hiệu lực theo điều khoản hiệu lực của chính S, kèm nguyên văn làm bằng chứng. Không có cả hai thì trả cần rà soát thay vì đoán.
+- Mốc thời điểm ưu tiên ngày S có hiệu lực theo điều khoản hiệu lực của chính S, kèm nguyên văn làm bằng chứng; thiếu thì lấy ngày ban hành và ghi rõ rủi ro bỏ sót sửa đổi có hiệu lực trong khoảng giữa hai ngày. Không có cả hai thì trả cần rà soát thay vì đoán. Báo cáo giữ cả hai ngày để người đọc tự kiểm.
+- Chuỗi được tính lúc nhận S nên chỉ nói về bản trong kho. Sau khi người dùng chọn hoặc nộp V1, `selection.corpus_copy` đối chiếu hash file đó với bản trong kho; khác bản thì nói rõ chuỗi không mô tả file này.
 - Văn bản tác động đúng vào mốc không được xếp vào nhóm trước mốc. Khi S không đọc được số hiệu và hash của S không khớp bản nào trong kho thì không loại trừ được chính S, nên các văn bản cùng mốc được giữ để rà soát.
 - Kho giữ bản công bố, chưa hợp nhất sửa đổi, nên hệ thống chỉ nói V1 có thể không phải bản ngay trước S, không dựng và không khẳng định nguyên văn quy định đang có hiệu lực.

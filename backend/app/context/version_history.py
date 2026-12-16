@@ -73,6 +73,15 @@ class VersionHistory:
         return bool(digest) and any((node.get('version') or {}).get('snapshot_sha256') == digest
                                     for node in self.nodes.values())
 
+    def node_for_snapshot(self, digest):
+        """Find the corpus document a file's hash belongs to, if any."""
+        if not digest:
+            return None, None
+        for node_id, node in self.nodes.items():
+            if (node.get('version') or {}).get('snapshot_sha256') == digest:
+                return node_id, node
+        return None, None
+
     def node_for_catalog_id(self, catalog_id):
         node_id = self.by_catalog_id.get(str(catalog_id or ''))
         return node_id, self.nodes.get(node_id)
@@ -135,28 +144,49 @@ def _same_document(left, right):
         return left.strip() == right.strip()
 
 
-def reference_date(document_date, effects):
-    """Pick the date the chain is read at, and say where it comes from.
-
-    S's own issued date is the first choice. When the header does not state it,
-    the effective-date clause of S itself is used, with its quote as evidence,
-    because that is the moment S's changes start to apply.
-    """
-    if document_date:
-        return {'date': document_date, 'basis': 'S_DOCUMENT_DATE',
-                'basis_label': 'ngày ban hành của S', 'evidence': None}
+def _effective_date_of_s(effects):
+    """Read the date S itself starts to apply, with the clause as evidence."""
     for effect in effects or []:
         if effect.get('scope') != 'AMENDMENT_DOCUMENT':
             continue
         found = _date(effect.get('text', ''))
         if found:
             evidence = (effect.get('evidence') or [{}])[0]
-            return {'date': _iso(found), 'basis': 'S_EFFECTIVE_DATE',
-                    'basis_label': 'ngày S có hiệu lực theo chính văn bản S',
+            return {'date': _iso(found),
                     'evidence': {'document_id': evidence.get('document_id'),
                                  'source_refs': evidence.get('source_refs') or [],
                                  'quote': evidence.get('quote', '')}}
-    return {'date': None, 'basis': 'UNKNOWN', 'basis_label': 'chưa đọc được', 'evidence': None}
+    return {'date': None, 'evidence': None}
+
+
+def reference_date(document_date, effects):
+    """Pick the date the chain is read at, and keep both dates of S.
+
+    The question is which version of the target was in force when S's
+    instructions start to apply, so the effective date of S is the moment that
+    answers it. The issued date is only a fallback: between the two dates
+    another amendment can already have taken effect, and reading the chain at
+    the issued date would file that amendment after the moment.
+    """
+    effective = _effective_date_of_s(effects)
+    dates = {'document_date': document_date or None,
+             'effective_date': effective['date'],
+             'effective_date_evidence': effective['evidence']}
+    if effective['date']:
+        return {**dates, 'date': effective['date'], 'basis': 'S_EFFECTIVE_DATE',
+                'basis_label': 'ngày S có hiệu lực theo chính văn bản S',
+                'evidence': effective['evidence'],
+                'note': ('' if not document_date or document_date == effective['date'] else
+                         f'S ban hành ngày {document_date} và có hiệu lực từ {effective["date"]}. '
+                         'Chuỗi được đọc tại ngày có hiệu lực, vì đó là lúc chỉ dẫn của S bắt đầu áp dụng.')}
+    if document_date:
+        return {**dates, 'date': document_date, 'basis': 'S_DOCUMENT_DATE',
+                'basis_label': 'ngày ban hành của S', 'evidence': None,
+                'note': ('Chính văn bản S chưa nêu ngày có hiệu lực đọc được, nên chuỗi được đọc tại '
+                         'ngày ban hành của S. Nếu S có hiệu lực muộn hơn, một sửa đổi có hiệu lực '
+                         'trong khoảng giữa sẽ bị xếp sau mốc này.')}
+    return {**dates, 'date': None, 'basis': 'UNKNOWN', 'basis_label': 'chưa đọc được',
+            'evidence': None, 'note': ''}
 
 
 def _target_history(history, target, amendment_date, amendment_number=None,
@@ -269,10 +299,54 @@ def check_versions(history, lookup, amendment_date, amendment_number=None, amend
                        + ', '.join(row['document_number'] for row in settled) + '.')
     return {'status': status, 'reason': reason, 'amendment_date': amendment_date,
             'amendment_date_basis': moment['basis'], 'amendment_date_label': moment['basis_label'],
+            'amendment_document_date': moment['document_date'],
+            'amendment_effective_date': moment['effective_date'],
+            'amendment_date_note': moment['note'],
+            'subject': 'CATALOG_COPY',
+            'subject_note': ('Chuỗi nói về bản đang có trong kho của từng đích, dựng lúc nhận S. '
+                             'Đây chưa phải kết luận về file V1 mà người dùng chọn hoặc nộp; '
+                             'sau khi chọn V1, phần so sánh sẽ đối chiếu lại theo hash của file đó.'),
             'amendment_identified': identified,
             'amendment_date_evidence': moment['evidence'],
             'targets': targets, 'targets_current': len(settled),
             'targets_needing_review': len(pending), 'limits': list(HISTORY_LIMITS)}
+
+
+def describe_v1(history, candidate, digest, target=None):
+    """Say how the V1 actually used relates to the copy the chain describes.
+
+    `check_versions` runs when S is uploaded, over the copy in the corpus. Once
+    the user picks or uploads a V1, this compares that file's hash with the
+    corpus copy so the report never passes the corpus history off as a
+    statement about another file.
+    """
+    if history is None:
+        return None
+    node_id = node = None
+    if candidate:
+        _, node_id, node = history.node_for_candidate(candidate)
+    if node is None:
+        node_id, node = history.node_for_snapshot(digest)
+    if node is None:
+        # The file is not a corpus copy; name the copy the chain describes, if there is one.
+        for other in (target or {}).get('candidates') or []:
+            _, node_id, node = history.node_for_candidate(other)
+            if node is not None:
+                return {'status': 'DIFFERENT_FROM_CORPUS_COPY', 'document_id': node_id,
+                        'snapshot_sha256': (node.get('version') or {}).get('snapshot_sha256'),
+                        'reason': 'File V1 đang dùng không phải bản trong kho, nên chuỗi phiên bản chỉ mô tả '
+                                  'bản trong kho. Cần rà soát xem file này là phiên bản nào.'}
+        return {'status': 'NOT_IN_CORPUS', 'document_id': None, 'snapshot_sha256': None,
+                'reason': 'File V1 đang dùng không khớp bản nào trong kho, nên chuỗi phiên bản của kho '
+                          'không nói gì về chính file này.'}
+    snapshot = (node.get('version') or {}).get('snapshot_sha256')
+    if snapshot == digest:
+        return {'status': 'MATCHES_CORPUS_COPY', 'document_id': node_id, 'snapshot_sha256': snapshot,
+                'reason': 'File V1 đang dùng đúng là bản trong kho mà chuỗi phiên bản mô tả.'}
+    return {'status': 'DIFFERENT_FROM_CORPUS_COPY', 'document_id': node_id,
+            'snapshot_sha256': snapshot,
+            'reason': 'File V1 đang dùng khác bản trong kho, nên chuỗi phiên bản chỉ mô tả bản trong kho. '
+                      'Cần rà soát xem file này là phiên bản nào.'}
 
 
 def version_warnings(check):
