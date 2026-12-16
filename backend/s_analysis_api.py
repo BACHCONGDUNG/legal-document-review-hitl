@@ -14,14 +14,20 @@ from .app.change_analysis.indirect_explanation import (
 )
 from .app.context import indirect_impact
 from .app.document_processing.effect_extractor import extract_effect_info
-from .app.document_processing.target_lookup import discover_targets, file_digest
+from .app.document_processing.target_lookup import (
+    base_document_numbers, discover_targets, file_digest)
 from .app.pipeline import PipelineInputError, run_comparison
 from .app.s_analysis import Analysis, AnalysisStore, catalog_snapshot, instruction_id, source_binding
+from .app.context.version_history import check_versions, describe_v1, version_warnings
+from .app.s_scope import check_scope, civil_metadata
 from .main import DEADLINE_SECONDS, MAX_REFERENCE_FILES, _comparison_lock, _save_upload
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read_context, decorate_lookup=None,
-                        *, require_graph=None, snapshot_root=None, impact_evaluator=None,
+                        *, require_graph=None, snapshot_root=None, version_history=None,
+                        impact_evaluator=None,
                         impact_model=None, impact_transport=None):
     store = AnalysisStore()
 
@@ -35,8 +41,15 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
             if decorate_lookup is not None:
                 lookup = decorate_lookup(lookup, entries)
             binding = source_binding(parsed.document, file_digest(parsed.document.path))
+            numbers = base_document_numbers(parsed.tree['source_blocks'])[1]
+            own_number = numbers[0] if len(numbers) == 1 else None
+            scope = check_scope(own_number, lookup, entries.values(), civil_metadata(ROOT))
+            effects = extract_effect_info(parsed)
+            versions = check_versions(version_history() if version_history else None, lookup,
+                                      lookup['amendment_document']['document_date'], own_number,
+                                      binding['content_sha256'], effects)
             return store.add(Analysis(binding, catalog_snapshot(entries.values()), lookup,
-                                      extract_effect_info(parsed)))
+                                      effects, scope, versions))
 
         return inspect_upload(doc_s, 's', 'AMENDMENT', inspect)
 
@@ -65,6 +78,7 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
                         analysis, target, doc_v1, doc_s, references, candidate_id,
                         catalog, compare_with_context, read_context, attempt,
                         require_graph=require_graph, snapshot_root=snapshot_root,
+                        version_history=version_history,
                         impact_evaluator=impact_evaluator, impact_model=impact_model,
                         impact_transport=impact_transport)
                     if report['errors']:
@@ -90,7 +104,8 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
 
 def compare_target(analysis, target, base, amendment, references, candidate_id,
                    catalog, compare_with_context, read_context, attempt, *,
-                   require_graph=None, snapshot_root=None, impact_evaluator=None,
+                   require_graph=None, snapshot_root=None, version_history=None,
+                   impact_evaluator=None,
                    impact_model=None, impact_transport=None):
     if len(references) > MAX_REFERENCE_FILES:
         raise PipelineInputError('TOO_MANY_REFERENCES', 'Quá số file tham chiếu cho phép.')
@@ -135,6 +150,8 @@ def compare_target(analysis, target, base, amendment, references, candidate_id,
                 'historical_version_verified': False,
                 'review_reason': 'Cần xác nhận V1 đúng phiên bản ngay trước khi áp dụng sửa đổi của S.',
                 'validation_catalog': attempt['validation_catalog'],
+                'corpus_copy': describe_v1(version_history() if version_history else None,
+                                           candidate, digests['v1'], target),
             }
 
             source_blocks = {}

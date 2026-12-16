@@ -10,6 +10,8 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from .context.indirect_impact import summary as indirect_summary
+from .context.version_history import version_warnings
+from .s_scope import scope_warnings
 from .schemas.contracts import TargetRetrieval
 from .schemas.report_validation import validate_payload, validate_report
 
@@ -64,6 +66,8 @@ class Analysis:
     lookup_catalog: dict
     lookup: dict
     effects: list
+    scope: dict = None
+    versions: dict = None
     analysis_id: str = field(default_factory=lambda: uuid4().hex)
     touched: float = field(default_factory=monotonic)
     lock: Lock = field(default_factory=Lock)
@@ -194,6 +198,8 @@ class Analysis:
                 'indirect_scope': ('VERIFIED_GRAPH_EDGES' if any('snapshot_id' in run for run in checked)
                                    else None),
             },
+            'scope_check': self.scope,
+            'version_check': self.versions,
             'targets': targets, 'unresolved_amendments': unresolved,
             'effect_info': self.effects,
             'indirect_impacts': impacts if checked else None,
@@ -201,6 +207,8 @@ class Analysis:
             'indirect_summary': indirect_summary(impacts) if impacts else None,
             'status': 'PARTIAL' if useful else 'FAILED',
             'warnings': [{'code': code, 'message': message} for code, message in [
+                *scope_warnings(self.scope),
+                *version_warnings(self.versions),
                 *([('INDIRECT_ANALYSIS_NOT_RUN', 'Chưa phân tích tác động gián tiếp.')]
                   if indirect_status == 'NOT_RUN' else []),
                 *indirect_warnings,

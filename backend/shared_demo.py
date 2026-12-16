@@ -30,6 +30,7 @@ from .app.context.corpus_snapshot import BindingVerifier, capture_binding, requi
 from .app.context.document_graph import CATALOG_PATH, CORPUS_DIR
 from .app.context.corpus_document_graph import GRAPH_FILENAME, RUN_DIRECTORY
 from .app.context.document_graph_view import DocumentGraphView
+from .app.context.version_history import VersionHistory
 from .app.context.owned_server import read_provider_env
 from .app.context.shared_service import SharedContextService
 from .app.context.lightrag_client import MAX_QUERY_CHARS, RetrievalError
@@ -254,8 +255,18 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
             raise HTTPException(503, detail=dict(code='DOCUMENT_GRAPH_INVALID',
                                 message='Không đọc được dữ liệu đồ thị.')) from None
 
+    def document_version_history():
+        """Chain the corpus versions of a target, when the graph is available."""
+        try:
+            graph = require_document_graph()
+        except HTTPException:
+            return None
+        nodes, edges = getattr(graph, 'nodes', None), getattr(graph, 'edges', None)
+        return None if nodes is None or edges is None else VersionHistory(nodes, edges)
+
     add_analysis_routes(app, catalog, _inspect_upload, compare_with_context, service.context, decorate_lookup,
                         require_graph=require_document_graph, snapshot_root=snapshot_root,
+                        version_history=document_version_history,
                         impact_evaluator=impact_evaluator, impact_model=impact_model or service.semantic_model,
                         impact_transport=impact_transport)
 

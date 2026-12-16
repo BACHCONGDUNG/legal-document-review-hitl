@@ -386,6 +386,107 @@ function appendProvisionSource(parent, title, evidence) {
   parent.append(details);
 }
 
+function scopeLine(report) {
+  const scope = report.scope_check;
+  if (!scope) return node('p','Phạm vi dân sự: chưa kiểm tra.','source');
+  const label = scope.status === 'IN_SCOPE'
+    ? 'Phạm vi dân sự: có căn cứ trong kho.' : 'Phạm vi dân sự: cần rà soát.';
+  return node('p', label + ' ' + scope.reason,
+    scope.status === 'IN_SCOPE' && !scope.targets_needing_review ? 'source' : 'review-reason');
+}
+
+function appendScopeDetails(parent, report) {
+  const scope = report.scope_check;
+  const rows = scope ? [...scope.targets, ...scope.unresolved] : [];
+  if (!rows.length) return;
+  const details = node('details');
+  details.append(node('summary','Phạm vi theo từng đích (' + rows.length + ')'));
+  for (const limit of scope.limits || []) details.append(node('p',limit,'source'));
+  for (const row of rows) {
+    const name = row.document_number
+      || (row.mentioned_numbers?.length ? row.mentioned_numbers.join(', ') : 'Chưa rõ số hiệu');
+    details.append(node('p',(row.status === 'IN_SCOPE' ? 'Trong phạm vi · ' : 'Cần rà soát · ') + name,
+      row.status === 'IN_SCOPE' ? 'source' : 'review-reason'));
+    details.append(node('p',row.reason,'source'));
+    if (row.catalog?.title) details.append(node('p',row.catalog.title,'source'));
+    if (row.missing_v1) details.append(node('p','Kho chưa có DOCX của đích này.','review-reason'));
+    if (row.instruction_refs?.length) {
+      details.append(node('p','Chỉ dẫn trong S · ' + row.instruction_refs.join(', '),'source'));
+    }
+    if (row.instruction_quote) details.append(node('blockquote',row.instruction_quote));
+  }
+  parent.append(details);
+}
+
+function versionLine(report) {
+  const check = report.version_check;
+  if (!check) return node('p','Lịch sử bản trong kho: chưa dựng được chuỗi (chưa có đồ thị kho).','source');
+  if (check.status === 'NOT_RUN') return node('p','Lịch sử bản trong kho: ' + check.reason,'source');
+  const label = check.status === 'CURRENT_AT_S'
+    ? 'Lịch sử bản trong kho: chưa thấy sửa đổi nào trước mốc thời điểm.'
+    : 'Lịch sử bản trong kho: cần rà soát.';
+  return node('p', label + ' ' + check.reason,
+    check.status === 'CURRENT_AT_S' ? 'source' : 'review-reason');
+}
+
+function appendVersionDetails(parent, report) {
+  const check = report.version_check;
+  if (!check || !check.targets?.length) return;
+  const statusText = {
+    CURRENT_AT_S: 'Chưa thấy sửa đổi trước mốc',
+    AMENDED_BEFORE_S: 'Đã bị sửa đổi, bổ sung trước mốc',
+    REPEALED_BEFORE_S: 'Đã bị bãi bỏ trước mốc',
+    NEEDS_REVIEW: 'Cần rà soát'
+  };
+  const details = node('details');
+  details.append(node('summary','Lịch sử bản trong kho theo từng đích (' + check.targets.length + ')'));
+  if (check.subject_note) details.append(node('p',check.subject_note,'review-reason'));
+  if (check.amendment_date) {
+    details.append(node('p','Mốc thời điểm: ' + check.amendment_date + ' · ' + check.amendment_date_label,'source'));
+    details.append(node('p','Ngày ban hành của S: ' + (check.amendment_document_date || 'chưa đọc được')
+      + ' · Ngày S có hiệu lực: ' + (check.amendment_effective_date || 'chưa đọc được'),'source'));
+    if (check.amendment_date_note) details.append(node('p',check.amendment_date_note,'source'));
+    const basis = check.amendment_date_evidence;
+    if (basis?.quote) {
+      details.append(node('p','Căn cứ mốc · ' + (basis.source_refs || []).join(', '),'source'),
+        node('blockquote',basis.quote));
+    }
+  }
+  if (check.amendment_identified === false) {
+    details.append(node('p','Chưa đọc được số hiệu của S nên chưa loại trừ được chính S khỏi chuỗi.','review-reason'));
+  }
+  for (const limit of check.limits || []) details.append(node('p',limit,'source'));
+  for (const row of check.targets) {
+    details.append(node('p',(statusText[row.status] || row.status) + ' · ' + row.document_number,
+      row.status === 'CURRENT_AT_S' ? 'source' : 'review-reason'));
+    details.append(node('p',row.reason,'source'));
+    if (row.effective_date) details.append(node('p','Bản trong kho có hiệu lực từ ' + row.effective_date,'source'));
+    appendAmendmentRows(details, 'Có hiệu lực trước mốc', row.amendments_before);
+    appendAmendmentRows(details, 'Có hiệu lực đúng mốc', row.amendments_same_day);
+    appendAmendmentRows(details, 'Có hiệu lực sau mốc', row.amendments_after);
+    appendAmendmentRows(details, 'Chưa đọc được ngày có hiệu lực', row.amendments_undated);
+  }
+  parent.append(details);
+}
+
+function appendAmendmentRows(parent, title, rows) {
+  if (!rows?.length) return;
+  const group = node('details');
+  group.append(node('summary',title + ' (' + rows.length + ')'));
+  for (const row of rows) {
+    group.append(node('p',[row.effective_date || 'chưa rõ ngày', row.document_number, row.relation_label]
+      .filter(Boolean).join(' · ')));
+    if (row.title) group.append(node('p',row.title,'source'));
+    for (const instruction of row.instructions || []) {
+      const where = instruction.scope?.length ? ' · ' + instruction.scope.join(', ') : '';
+      group.append(node('p',instruction.relation_label + where + ' · '
+        + (instruction.evidence?.source_refs || []).join(', '),'source'));
+      if (instruction.evidence?.quote) group.append(node('blockquote',instruction.evidence.quote));
+    }
+  }
+  parent.append(group);
+}
+
 function renderIndirectImpacts(summary, report, impacts) {
   const group = node('section');
   group.append(node('h4',impacts.every(impact => impact.reference_only)
@@ -526,7 +627,11 @@ function renderAnalysisSummary(panel, report) {
       + ' ứng viên trong danh mục tại lúc tìm đích','source'),
     node('p','Truy xuất ngữ cảnh: ' + ({
       NOT_RUN: 'chưa chạy', PARTIAL: 'mới có ở một phần các đích', COMPLETE: 'đã có kết quả ở tất cả đích'
-    }[report.coverage.retrieval] || 'chưa rõ') + '.','source'));
+    }[report.coverage.retrieval] || 'chưa rõ') + '.','source'),
+    scopeLine(report),
+    versionLine(report));
+  appendScopeDetails(summary, report);
+  appendVersionDetails(summary, report);
   renderIndirectReview(summary, report);
   const otherAssessments = (report.indirect_impacts || []).filter(impact => !impact.relation_status);
   if (otherAssessments.length || report.indirect_references?.length) {
@@ -635,6 +740,17 @@ function renderTargets() {
           node('p',target.selection.review_reason || 'Cần xác nhận phiên bản pháp lý của V1.','review-reason'));
         if (target.selection.validation_catalog) {
           selection.append(node('p','Danh mục kiểm tra V1 · ' + target.selection.validation_catalog.snapshot_id,'source'));
+        }
+        const copy = target.selection.corpus_copy;
+        if (copy) {
+          const copyLabels = {
+            MATCHES_CORPUS_COPY: 'Khớp bản trong kho',
+            DIFFERENT_FROM_CORPUS_COPY: 'Khác bản trong kho',
+            NOT_IN_CORPUS: 'Không có trong kho'
+          };
+          selection.append(node('p','Đối chiếu với bản trong kho · ' + (copyLabels[copy.status] || copy.status),
+            copy.status === 'MATCHES_CORPUS_COPY' ? 'source' : 'review-reason'),
+            node('p',copy.reason,'source'));
         }
         card.append(selection);
       }
