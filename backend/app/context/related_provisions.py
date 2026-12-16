@@ -241,6 +241,7 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
                 continue
             unit = base_units[dependent_key][0]
             assessment_fields = {}
+            impact_status, impact_basis = 'NOT_ASSESSED', 'NO_RULE_FOR_RELATION'
             reference_only = False
             if dependency:
                 role = dependency['semantic_role']
@@ -259,6 +260,7 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
                     if assessment['status'] == 'NO_IMPACT_SHOWN':
                         continue
                     reason += ' ' + assessment['reason']
+                    impact_status = assessment['status']
                     assessment_fields = {field: assessment[field] for field in
                                          ('role_before', 'role_after', 'changed_regions', 'limits')
                                          if field in assessment}
@@ -271,18 +273,23 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
                     continue
                 dependency = dict(document_id=base_id, document_number=number, number=number, version_sha256=digest,
                                   **_location(dependent_key), source_refs=unit['source_refs'], quote=unit['content'])
-                reason = 'Quy định liên quan dẫn chiếu trực tiếp đến đơn vị có nội dung vừa thay đổi.'
+                reason = ('Quy định liên quan dẫn chiếu trực tiếp đến đơn vị có nội dung vừa thay đổi. '
+                          'Loại quan hệ này chưa có quy tắc đánh giá tác động nên chưa kết luận được, '
+                          'cần người rà soát mở quy định liên quan.')
             identity = item['amendment_id'], edge['id'], tuple(related['source_refs']), related['start']
             if identity in seen:
                 continue
             seen.add(identity)
+            impact_basis = ('REFERENCE_ONLY' if reference_only else
+                            'RULE_VERIFIED' if impact_status != 'NOT_ASSESSED' else impact_basis)
             destination = references if reference_only else items
             destination.append(dict(
                 id=f'{number}:{item["amendment_id"]}:{edge["id"]}:{related["start"]}',
                 target_id=number, amendment_id=item['amendment_id'], edge_id=edge['id'],
                 target_locator=item['target_locator'], relation_type=edge['relation'],
                 relation_status='SUPPORTED', status='NEEDS_REVIEW', review_status='NEEDS_REVIEW',
-                impact_status='NOT_ASSESSED', rule_id=edge.get('rule_id'), reference_only=reference_only,
+                impact_status=impact_status, impact_basis=impact_basis,
+                rule_id=edge.get('rule_id'), reference_only=reference_only,
                 reason=reason, instruction=instruction, after_evidence=[
                     e for e in item['evidence'] if e['document_id'] == 's'
                     and e != item['instruction'] and e['source_refs'] != [instruction.get('scope_ref')]

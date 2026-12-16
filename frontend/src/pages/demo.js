@@ -557,18 +557,30 @@ function renderIndirectImpacts(summary, report, impacts) {
   summary.append(group);
 }
 
+const impactLines = {
+  POTENTIALLY_AFFECTED:'Quy tắc cho thấy quy định liên quan có thể bị ảnh hưởng. Cần người rà soát xác nhận.',
+  NEEDS_REVIEW:'Quy tắc chưa đủ căn cứ để kết luận tác động. Cần người rà soát.',
+  NOT_ASSESSED:'Tác động pháp lý chưa được đánh giá vì loại quan hệ này chưa có quy tắc đánh giá.',
+};
+
 function renderIndirectReview(parent, report) {
   const section = node('section',undefined,'impact-review');
   const state = report.coverage.indirect_analysis;
   const items = (report.indirect_impacts || []).filter(impact => impact.relation_status);
   section.append(node('h4','Quy định liên quan cần rà soát'));
   if (state === 'NOT_RUN') {
-    section.append(node('p','Chưa rà soát quy định liên quan.','review-reason'));
+    section.append(node('p','Chưa có dữ liệu quan hệ gắn với bản V1 đang dùng nên chưa rà soát quy định liên quan.','review-reason'));
   } else if (!report.indirect_impacts?.length) {
     section.append(node('p','Chưa tìm thấy quy định có đủ bằng chứng trong phạm vi đã đối chiếu.'));
   }
   if (state === 'PARTIAL') {
     section.append(node('p','Phạm vi rà soát chưa đầy đủ.','review-reason'));
+  }
+  if (state === 'COMPLETE' || state === 'PARTIAL') {
+    section.append(node('p','Phạm vi: đã xét các cạnh quan hệ đã kiểm chứng trong kho đã nạp'
+      + (report.coverage.indirect_snapshot_ids?.length
+         ? ' (bản chụp ' + report.coverage.indirect_snapshot_ids.join(', ') + ')' : '')
+      + ', không phải toàn bộ kho văn bản dân sự.','review-reason'));
   }
   for (const warning of report.warnings.filter(issue => issue.code === 'INDIRECT_ANALYSIS_LIMIT')) {
     section.append(node('p',warning.message,'review-reason'));
@@ -579,7 +591,7 @@ function renderIndirectReview(parent, report) {
     card.append(node('h5',`${related.document_number || related.document_id} · ${provisionLabel(related)}`),
       node('span','Cần rà soát','badge warning'),
       node('p',item.relation_type === 'CITES' ? 'Dẫn chiếu trực tiếp' : 'Quan hệ ngữ nghĩa','meta'),
-      node('p',item.reason),node('p','Tác động pháp lý chưa được đánh giá.','review-reason'));
+      node('p',item.reason),node('p',impactLines[item.impact_status] || impactLines.NOT_ASSESSED,'review-reason'));
 
     const instruction = node('details');
     instruction.append(node('summary','Xem chỉ dẫn sửa đổi và câu dẫn'),

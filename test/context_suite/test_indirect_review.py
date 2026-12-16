@@ -136,9 +136,11 @@ class IndirectReviewTests(unittest.TestCase):
         items = report['indirect_impacts']
         self.assertEqual({(item['relation_type'], item['related_provision']['document_id']) for item in items},
                          {('SEMANTIC', B_ID), ('CITES', 'dataset:641')})
+        self.assertEqual({item['relation_type']: (item['impact_status'], item['impact_basis']) for item in items},
+                         {'SEMANTIC': ('POTENTIALLY_AFFECTED', 'RULE_VERIFIED'),
+                          'CITES': ('NOT_ASSESSED', 'NO_RULE_FOR_RELATION')})
         for item in items:
             self.assertEqual(item['review_status'], 'NEEDS_REVIEW')
-            self.assertEqual(item['impact_status'], 'NOT_ASSESSED')
             self.assertEqual(item['relation_status'], 'SUPPORTED')
             self.assertEqual(item['target_locator'], 'Điều 6 / khoản 1 / điểm a')
             self.assertIn(V1_NUMBER, item['instruction']['scope_quote'])
@@ -171,7 +173,11 @@ class IndirectReviewTests(unittest.TestCase):
         after = paragraph.replace('Sổ đăng bạ tàu bay Việt Nam', 'sổ đăng bạ tàu bay mới', 1)
         self.assertNotEqual(after, paragraph)
         report = compare(self.client, amendment_fixture('RG-07', article_text=after))
-        self.assertEqual([entry['relation_type'] for entry in report['indirect_impacts']], ['CITES'])
+        citation, = report['indirect_impacts']
+        self.assertEqual(citation['relation_type'], 'CITES')
+        self.assertEqual((citation['impact_status'], citation['impact_basis']),
+                         ('NOT_ASSESSED', 'NO_RULE_FOR_RELATION'))
+        self.assertIn('chưa có quy tắc đánh giá tác động', citation['reason'])
 
     def test_amending_the_provision_using_a_moment_does_not_flag_the_provision_that_sets_it(self):
         base = ROOT / RG07['related_document']['path']
@@ -190,6 +196,8 @@ class IndirectReviewTests(unittest.TestCase):
         self.assertTrue(reference['reference_only'])
         self.assertEqual(reference['related_provision']['number'], V1_NUMBER)
         self.assertIn('B_REFERENCE', {source['purpose'] for source in reference['evidence']})
+        self.assertEqual(reference['impact_basis'], 'REFERENCE_ONLY')
+        self.assertEqual(reference['review_status'], 'NEEDS_REVIEW')
 
     def test_valid_new_bytes_do_not_inherit_edges_of_the_other_version(self):
         tree = parse_docx(V1)
