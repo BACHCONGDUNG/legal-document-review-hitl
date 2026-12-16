@@ -73,6 +73,16 @@ class Analysis:
     lock: Lock = field(default_factory=Lock)
     comparisons: dict = field(default_factory=dict)
     latest_attempts: dict = field(default_factory=dict)
+    indirect_conclusion: dict | None = None
+
+    def indirect_items(self):
+        """Nhận định gián tiếp của mọi đích, theo đúng phạm vi đã rà soát trong báo cáo."""
+        items = []
+        for key, comparison in self.comparisons.items():
+            run = comparison.get('indirect_review')
+            if run and run.get('state', run.get('status', 'NOT_RUN')) != 'NOT_RUN':
+                items.extend({'target_id': key, **item} for item in run['items'])
+        return items
 
     def target(self, target_id):
         for target in self.lookup['targets']:
@@ -174,11 +184,11 @@ class Analysis:
             for warning in [*run.get('warnings', ()),
                             *(('INDIRECT_ANALYSIS_LIMIT', message) for message in run.get('issues', ()))]
         ))
-        impacts, references = [], []
+        impacts = self.indirect_items()
+        references = []
         for key, comparison in self.comparisons.items():
             run = comparison['indirect_review']
             if run and review_state(run) != 'NOT_RUN':
-                impacts.extend({'target_id': key, **item} for item in run['items'])
                 references.extend({'target_id': key, **item} for item in run.get('references', ()))
         return {
             'analysis_id': self.analysis_id,
@@ -205,6 +215,7 @@ class Analysis:
             'indirect_impacts': impacts if checked else None,
             'indirect_references': references,
             'indirect_summary': indirect_summary(impacts) if impacts else None,
+            'indirect_conclusion': self.indirect_conclusion,
             'status': 'PARTIAL' if useful else 'FAILED',
             'warnings': [{'code': code, 'message': message} for code, message in [
                 *scope_warnings(self.scope),

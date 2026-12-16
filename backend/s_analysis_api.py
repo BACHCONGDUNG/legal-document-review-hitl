@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from fastapi import File, Form, HTTPException, Response, UploadFile
 
+from .app.change_analysis.indirect_conclusion import conclude_indirect_impacts
 from .app.context.related_provisions import analyze_related_provisions
 from .app.change_analysis.indirect_explanation import (
     ImpactAssessment, IndirectExplanationRun, provision_locator, rule_source_windows,
@@ -90,7 +91,13 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
                             'message': 'Lần đối chiếu mới chưa có kết quả dùng được. Báo cáo trước vẫn được giữ.',
                         }
                     else:
+                        previous = analysis.comparisons.get(target_id, {}).get('indirect_review')
                         analysis.save_comparison(target_id, report, bindings, selection, context, indirect)
+                        if indirect is not None or previous is not None:
+                            impacts = analysis.indirect_items()
+                            analysis.indirect_conclusion = conclude_indirect_impacts(
+                                impacts, impact_model, monotonic() + 10, transport=impact_transport,
+                            ) if impacts else None
                 except PipelineInputError as exc:
                     attempt['error'] = {'code': exc.code, 'message': str(exc)}
                 except HTTPException as exc:
@@ -233,6 +240,20 @@ def explain_rule_impacts(edges, model, transport, target_id, report, bindings, s
     return result
 
 
+def rule_conclusion(impact):
+    """Kết luận của quy tắc cho một nhận định, tách khỏi trạng thái rà soát của người dùng.
+
+    Luồng rà soát đồ thị giữ `status` ở NEEDS_REVIEW vì kết luận cuối thuộc về người
+    rà soát, còn kết luận của `verify_change` nằm ở `impact_status`. Các nhận định
+    không có quy tắc đánh giá thì không có kết luận để kiểm chứng.
+    """
+    if impact.get('impact_basis') == 'RULE_VERIFIED':
+        return impact['impact_status']
+    if impact.get('impact_basis'):
+        return 'NEEDS_REVIEW'
+    return impact['status']
+
+
 def explain_verified_impacts(result, edges, model, transport, report, bindings, source_blocks, deadline):
     """Add source-bound explanations without changing matching or review decisions."""
     edge_by_id = {edge.get('id'): edge for edge in edges}
@@ -245,6 +266,8 @@ def explain_verified_impacts(result, edges, model, transport, report, bindings, 
         edge = edge_by_id.get(impact.get('edge_id'), {})
         impact['explanation'] = dict(state='NEEDS_REVIEW', mode=model.mode,
                                      issue='INDIRECT_INSUFFICIENT_EVIDENCE', points=[])
+        impact['verification'] = dict(state='NEEDS_REVIEW', status='NEEDS_REVIEW',
+                                      issue='INDIRECT_INSUFFICIENT_EVIDENCE')
         impact['evidence'] = []
         if related:
             related['locator'] = provision_locator(related)
@@ -257,10 +280,12 @@ def explain_verified_impacts(result, edges, model, transport, report, bindings, 
                 assessment = ImpactAssessment(
                     instruction_id=impact['instruction_id'], text_diff=row['text_diff'], edge_id=impact['edge_id'],
                     related_provision={key: related[key] for key in ('document_id', 'number', 'locator', 'version_sha256')},
-                    status=impact['status'], reason=impact['reason'], limits=impact.get('limits', ()), evidence=sources,
+                    status=rule_conclusion(impact), reason=impact['reason'],
+                    limits=impact.get('limits', ()), evidence=sources,
                 )
                 explanation = run.explain(assessment, amendment, source_blocks, bindings)
-                impact.update(explanation=explanation['explanation'], evidence=explanation['evidence'])
+                impact.update(explanation=explanation['explanation'], evidence=explanation['evidence'],
+                              verification=explanation['verification'])
         except (KeyError, TypeError, ValueError):
             # A missing source window does not discard a decision made by the rule.
             continue

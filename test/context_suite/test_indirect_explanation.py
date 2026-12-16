@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -9,21 +10,36 @@ from urllib.parse import quote
 import httpx
 from fastapi.testclient import TestClient
 
+from backend.app.change_analysis.indirect_conclusion import conclude_indirect_impacts
 from backend.app.change_analysis.semantic_provider import SemanticModel
 from backend.shared_demo import create_app
 from test.context_suite.indirect_fixture import RG04
 
 
 HTTP_MODEL = SemanticModel(mode='LLM_LIVE', provider='openai', model='test-only', key='test-only')
-VALID_ANSWER = dict(instruction='s-instruction', before='v1-before', after='s-after', usage='b-usage')
-
-
 def model_response(answer):
     return httpx.Response(200, json={'choices': [
         {'finish_reason': 'stop', 'message': {'content': json.dumps(answer)}}]})
 
 
 class IndirectExplanationTests(unittest.TestCase):
+    def test_conclusion_scopes_evidence_for_each_target(self):
+        impacts = [
+            dict(target_id=f'A{index}', instruction_id='s:block:4',
+                 related_provision=dict(number=f'B{index}', locator='Điều 2'),
+                 verification=dict(state='VERIFIED', status='POTENTIALLY_AFFECTED'),
+                 explanation=dict(points=[dict(kind='RULE_BASIS', text=f'Căn cứ {index}', evidence_ids=['b-usage'])]),
+                 evidence=[dict(id='b-usage', quote=f'Nguồn {index}')])
+            for index in (1, 2)
+        ]
+        result = conclude_indirect_impacts(
+            impacts, HTTP_MODEL, monotonic() + 5, transport=httpx.MockTransport(
+                lambda _: model_response({'claim_ids': ['claim-2', 'unknown', 'claim-1']})))
+        self.assertEqual([row['target_id'] for row in result['statements']], ['A2', 'A1'])
+        self.assertEqual([row['evidence_ids'] for row in result['statements']],
+                         [['claim-2:b-usage'], ['claim-1:b-usage']])
+        self.assertEqual([row['evidence'][0]['quote'] for row in result['statements']], ['Nguồn 2', 'Nguồn 1'])
+
     def test_configured_rule_edges_flow_into_explanation_without_replacing_rule_fields(self):
         fixture = RG04()
         graph = SimpleNamespace(corpus_binding=None, summary={}, rule_edges=[fixture.edge])
@@ -48,6 +64,8 @@ class IndirectExplanationTests(unittest.TestCase):
                 self.assertEqual((usage['document_id'], usage['source_ref']), ('dataset:147004', 'block:121'))
                 self.assertEqual(usage['quote'], fixture.edge['target']['values']['semantic_role']['value'])
                 self.assertEqual(report['indirect_summary']['by_status'], {'POTENTIALLY_AFFECTED': 1})
+                self.assertEqual(report['indirect_conclusion']['state'], 'SUMMARIZED')
+                self.assertEqual(len(report['indirect_conclusion']['statements']), 1)
                 self.assertEqual(client.get(url).json(), report)
 
                 source = ('rg04-s-mo-phong-nguoc.docx', fixture.reverse_amendment())
@@ -65,24 +83,44 @@ class IndirectExplanationTests(unittest.TestCase):
                 point, = [item for item in impact['explanation']['points'] if item['kind'] == 'B_REFERENCE']
                 self.assertEqual(point['evidence_ids'], [selected['id']])
                 self.assertNotIn('Quy định B sử dụng', point['text'])
+                self.assertEqual(report['indirect_conclusion']['statements'], [])
+                self.assertEqual(report['indirect_conclusion']['review_count'], 1)
 
     def test_source_bound_explanation_and_rule_fallbacks(self):
-        for case, answer, missing_b, expected in [
-            ('complete', model_response(VALID_ANSWER), False, None),
-            ('missing', None, True, 'INDIRECT_INSUFFICIENT_EVIDENCE'),
-            ('provider_error', httpx.Response(503), False, 'LLM_PROVIDER_ERROR'),
-            ('outside_source', model_response({**VALID_ANSWER, 'usage': 'unknown'}), False,
-             'INDIRECT_LLM_SOURCE_REJECTED'),
-            ('extra_claim', model_response({**VALID_ANSWER, 'claim': 'Văn bản B đã hết hiệu lực.'}),
-             False, 'INDIRECT_LLM_SOURCE_REJECTED'),
+        for case, overrides, expected in [
+            ('complete', {}, None),
+            ('missing', {}, 'INDIRECT_INSUFFICIENT_EVIDENCE'),
+            ('provider_error', {}, 'LLM_PROVIDER_ERROR'),
+            ('outside_source', {'usage': 'unknown'}, 'INDIRECT_LLM_SOURCE_REJECTED'),
+            ('bad_quote', {'b_quote': 'Văn bản B đã hết hiệu lực.'}, 'INDIRECT_LLM_SOURCE_REJECTED'),
+            ('wrong_relation', {'relation': 'SETS_EVENT_FOR_A'}, 'INDIRECT_CANDIDATE_DISAGREEMENT'),
+            ('wrong_status', {'status': 'NO_IMPACT_SHOWN'}, 'INDIRECT_CANDIDATE_DISAGREEMENT'),
+            ('no_overlap', {'touches_change': False}, 'INDIRECT_CANDIDATE_DISAGREEMENT'),
+            ('extra_claim', {'claim': 'Văn bản B đã hết hiệu lực.'}, 'INDIRECT_LLM_SOURCE_REJECTED'),
+            ('bad_summary', {}, None),
         ]:
             with self.subTest(case=case), TemporaryDirectory() as runtime:
+                missing_b = case == 'missing'
                 fixture = RG04(missing_b=missing_b)
                 requests = []
 
                 def respond(request):
-                    requests.append(json.loads(request.content))
-                    return answer
+                    payload = json.loads(json.loads(request.content)['messages'][1]['content'])
+                    requests.append(payload)
+                    if isinstance(payload, list):
+                        if case == 'bad_summary':
+                            return model_response({'claim_ids': [], 'text': 'Văn bản B đã hết hiệu lực.'})
+                        return model_response({'claim_ids': ['unknown', 'claim-1', 'claim-1']})
+                    if case == 'provider_error':
+                        return httpx.Response(503)
+                    sources = {item['purpose']: item for item in payload['evidence']}
+                    return model_response(dict(
+                        instruction=sources['S_INSTRUCTION']['id'], before=sources['V1_BEFORE']['id'],
+                        after=sources['S_AFTER']['id'], usage=sources['B_USAGE']['id'],
+                        a_before_quote=sources['V1_BEFORE']['quote'], a_after_quote=sources['S_AFTER']['quote'],
+                        b_quote=sources['B_USAGE']['quote'], relation='USES_A', touches_change=True,
+                        status='POTENTIALLY_AFFECTED',
+                    ) | overrides)
 
                 app = create_app(settings={}, runtime=Path(runtime), impact_evaluator=fixture,
                                  impact_model=HTTP_MODEL, impact_transport=httpx.MockTransport(respond))
@@ -104,15 +142,17 @@ class IndirectExplanationTests(unittest.TestCase):
                     evidence = {source['id']: source for source in impact['evidence']}
                     self.assertNotIn('block_text', impact['evidence'][0])
                     self.assertEqual(len(evidence), 3 if missing_b else 4)
-                    self.assertEqual(len(requests), 0 if missing_b else 1)
+                    self.assertEqual(len(requests), 2 if expected is None else (0 if missing_b else 1))
                     if requests:
-                        self.assertNotIn('block_text', requests[0]['messages'][1]['content'])
+                        self.assertNotIn('block_text', requests[0]['evidence'][0])
                     explanation = impact['explanation']
                     self.assertEqual(explanation['issue'], expected)
                     if expected:
                         self.assertEqual(explanation['state'], 'NEEDS_REVIEW')
                         self.assertEqual(explanation['points'], [])
                         self.assertTrue(impact['reason'])
+                        self.assertEqual(impact['verification']['status'], 'NEEDS_REVIEW')
+                        self.assertEqual(report['indirect_conclusion']['statements'], [])
                     else:
                         self.assertEqual(explanation['state'], 'EXPLAINED')
                         self.assertEqual([point['kind'] for point in explanation['points']],
@@ -121,4 +161,10 @@ class IndirectExplanationTests(unittest.TestCase):
                                             for ref in point['evidence_ids']))
                         self.assertIn('Sổ địa chính', explanation['points'][0]['text'])
                         self.assertIn('Cơ sở dữ liệu', explanation['points'][0]['text'])
+                        conclusion = report['indirect_conclusion']
+                        self.assertEqual(conclusion['state'], 'FALLBACK' if case == 'bad_summary' else 'SUMMARIZED')
+                        statement, = conclusion['statements']
+                        self.assertEqual(statement['claim_id'], 'claim-1')
+                        self.assertNotIn('đã hết hiệu lực', statement['text'])
+                        self.assertEqual(statement['evidence_ids'], [item['id'] for item in statement['evidence']])
                     self.assertEqual(client.get(url).json(), report)

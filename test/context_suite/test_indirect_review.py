@@ -158,6 +158,24 @@ class IndirectReviewTests(unittest.TestCase):
         self.assertEqual(semantic['explanation']['state'], 'EXPLAINED')
         self.assertIn('B_USAGE', {source['purpose'] for source in semantic['evidence']})
 
+    def test_rule_conclusion_reaches_the_s_level_summary_while_review_stays_open(self):
+        report = compare(self.client, amendment_fixture('RG-07'))
+        semantic = next(item for item in report['indirect_impacts'] if item['relation_type'] == 'SEMANTIC')
+        self.assertEqual((semantic['impact_status'], semantic['impact_basis']),
+                         ('POTENTIALLY_AFFECTED', 'RULE_VERIFIED'))
+        self.assertEqual(semantic['verification']['status'], 'POTENTIALLY_AFFECTED')
+        self.assertEqual(semantic['review_status'], 'NEEDS_REVIEW')
+        conclusion = report['indirect_conclusion']
+        self.assertEqual((conclusion['state'], conclusion['mode']), ('SUMMARIZED', 'LLM_MOCK'))
+        statement, = conclusion['statements']
+        self.assertEqual(statement['status'], 'POTENTIALLY_AFFECTED')
+        self.assertIn(RG07['related_document']['number'], statement['text'])
+        self.assertTrue(statement['evidence_ids'])
+        self.assertEqual([source['id'] for source in statement['evidence']], statement['evidence_ids'])
+        citation = next(item for item in report['indirect_impacts'] if item['relation_type'] == 'CITES')
+        self.assertEqual(citation['verification']['status'], 'NEEDS_REVIEW')
+        self.assertEqual(conclusion['review_count'], 1)
+
     def test_rg06_another_article_excluded_even_though_semantic_edge_exists(self):
         report = compare(self.client, amendment_fixture('RG-06'))
         target, = report['targets']

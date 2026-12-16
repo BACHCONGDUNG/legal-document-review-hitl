@@ -487,6 +487,35 @@ function appendAmendmentRows(parent, title, rows) {
   parent.append(group);
 }
 
+function renderIndirectConclusion(summary, conclusion) {
+  if (!conclusion) return;
+  const section = node('section',null,'result-card indirect-conclusion');
+  section.append(node('h4','Kết luận tác động gián tiếp cấp S'));
+  if (conclusion.mode === 'LLM_MOCK' || conclusion.mode === 'LLM_HTTP_SIMULATED') {
+    section.append(node('p',conclusion.mode === 'LLM_MOCK' ? 'LLM mock' : 'HTTP giả lập','source'));
+  }
+  for (const statement of conclusion.statements) {
+    section.append(node('p',statement.text));
+    if (statement.simulated_s) section.append(node('p','S mô phỏng','source'));
+    const details = node('details');
+    details.append(node('summary','Mở bằng chứng kết luận'));
+    for (const source of statement.evidence) {
+      details.append(node('p',[source.purpose, source.document_id, source.locator, source.source_ref].join(' · '),'source'),
+        node('blockquote',source.quote));
+    }
+    section.append(details);
+  }
+  if (!conclusion.statements.length) section.append(node('p','Chưa có nhận định đủ căn cứ để tổng hợp.'));
+  if (conclusion.statements.length < conclusion.verified_claim_count) {
+    section.append(node('p',conclusion.statements.length + '/' + conclusion.verified_claim_count
+      + ' nhận định đã kiểm xuất hiện trong kết luận.','source'));
+  }
+  if (conclusion.review_count) section.append(node('p',
+    conclusion.review_count + ' nhận định cần rà soát trong kết quả quy tắc.','review-reason'));
+  if (conclusion.state === 'FALLBACK') section.append(node('p','Hiển thị các nhận định đã kiểm chứng từ backend.','source'));
+  summary.append(section);
+}
+
 function renderIndirectImpacts(summary, report, impacts) {
   const group = node('section');
   group.append(node('h4',impacts.every(impact => impact.reference_only)
@@ -506,6 +535,7 @@ function renderIndirectImpacts(summary, report, impacts) {
   const reviewReasons = {
     INDIRECT_INSUFFICIENT_EVIDENCE: 'Chưa đủ bằng chứng để diễn giải. Kết quả quy tắc vẫn được giữ.',
     INDIRECT_LLM_SOURCE_REJECTED: 'Phản hồi LLM không khớp nguồn đã cấp. Kết quả quy tắc vẫn được giữ.',
+    INDIRECT_CANDIDATE_DISAGREEMENT: 'Nhận định của LLM cần rà soát vì khác kết quả kiểm tra hoặc quy tắc.',
     INDIRECT_LLM_UNAVAILABLE: 'Chưa có LLM để diễn giải. Kết quả quy tắc vẫn được giữ.'
   };
   for (const impact of impacts) {
@@ -644,6 +674,7 @@ function renderAnalysisSummary(panel, report) {
     versionLine(report));
   appendScopeDetails(summary, report);
   appendVersionDetails(summary, report);
+  renderIndirectConclusion(summary, report.indirect_conclusion);
   renderIndirectReview(summary, report);
   const otherAssessments = (report.indirect_impacts || []).filter(impact => !impact.relation_status);
   if (otherAssessments.length || report.indirect_references?.length) {
