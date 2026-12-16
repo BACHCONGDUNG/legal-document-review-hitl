@@ -557,6 +557,12 @@ function renderIndirectImpacts(summary, report, impacts) {
   summary.append(group);
 }
 
+const impactLines = {
+  POTENTIALLY_AFFECTED:'Quy tắc cho thấy quy định liên quan có thể bị ảnh hưởng. Cần người rà soát xác nhận.',
+  NEEDS_REVIEW:'Quy tắc chưa đủ căn cứ để kết luận tác động. Cần người rà soát.',
+  NOT_ASSESSED:'Tác động pháp lý chưa được đánh giá vì loại quan hệ này chưa có quy tắc đánh giá.',
+};
+
 function renderIndirectReview(parent, report) {
   const section = node('section',undefined,'impact-review');
   const state = report.coverage.indirect_analysis;
@@ -579,7 +585,7 @@ function renderIndirectReview(parent, report) {
     card.append(node('h5',`${related.document_number || related.document_id} · ${provisionLabel(related)}`),
       node('span','Cần rà soát','badge warning'),
       node('p',item.relation_type === 'CITES' ? 'Dẫn chiếu trực tiếp' : 'Quan hệ ngữ nghĩa','meta'),
-      node('p',item.reason),node('p','Tác động pháp lý chưa được đánh giá.','review-reason'));
+      node('p',item.reason),node('p',impactLines[item.impact_status] || impactLines.NOT_ASSESSED,'review-reason'));
 
     const instruction = node('details');
     instruction.append(node('summary','Xem chỉ dẫn sửa đổi và câu dẫn'),
