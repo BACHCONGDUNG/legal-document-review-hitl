@@ -173,3 +173,190 @@ body:has(.document-graph.graph-expanded) {overflow:hidden}
   background: var(--relation-color, #888);
   flex-shrink: 0;
 }
+
+/* ===== Control groups, Legend, Overview Popover & Progress ===== */
+.graph-control-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfdfc;
+}
+.graph-group-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-right: 0.25rem;
+}
+.graph-filter-section {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0.75rem 0;
+}
+.graph-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+button.graph-filter-option {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: var(--ink);
+  padding: 0.35rem 0.7rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+button.graph-filter-option[aria-checked="true"] {
+  border-color: var(--green);
+  background: #eaf4ef;
+  color: #125f57;
+}
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.25rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  font-size: 0.8rem;
+}
+.graph-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.graph-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.graph-legend-dot.available { background: #243c56; }
+.graph-legend-dot.missing { background: #8e9faf; }
+.graph-info-anchor {
+  position: relative;
+  display: inline-block;
+}
+.graph-info-trigger[aria-expanded="true"] {
+  border-color: var(--green);
+  background: #eaf4ef;
+  color: #125f57;
+  font-weight: 650;
+}
+.graph-info-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  width: min(440px, 92vw);
+  background: white;
+  border: 1px solid #9eb8b2;
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  box-shadow: 0 12px 28px rgba(21, 46, 58, 0.16);
+}
+.graph-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+.graph-popover-head h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.graph-popover-close {
+  padding: 4px 10px;
+  font-size: 0.78rem;
+}
+.graph-overview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+.graph-overview-table th,
+.graph-overview-table td {
+  padding: 0.45rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.graph-overview-table thead th {
+  background: #f4f8f7;
+  font-weight: 700;
+  color: var(--ink);
+  border-bottom: 2px solid #c6d6d2;
+}
+.graph-overview-table .col-metric {
+  text-align: left;
+}
+.graph-overview-table .col-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.graph-overview-table tr.sub-row td.col-metric {
+  padding-left: 1.25rem;
+  color: var(--muted);
+}
+.graph-state-box {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.5rem 0;
+}
+.graph-state-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 7px;
+  font-size: 0.82rem;
+  border: 1px solid var(--line);
+  background: #f7faf9;
+}
+.graph-state-banner.warning {
+  background: #fcf5e8;
+  border-color: #eadab8;
+  color: #75561e;
+}
+.graph-state-banner.error {
+  background: #fceeed;
+  border-color: #ebc9c6;
+  color: #963e38;
+}
+.primary-compact {
+  border: 0;
+  border-radius: 6px;
+  background: var(--green);
+  color: white;
+  padding: 7px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.badge.progress-badge {
+  background: #eaf4ef;
+  color: #125f57;
+  border: 1px solid #b8d8ce;
+}
+.graph-corpus-retrieval,
+.graph-attributes {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.graph-corpus-retrieval textarea {
+  display: block;
+  width: 100%;
+  margin: 0.5rem 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #aebfbe;
+  border-radius: 6px;
+}

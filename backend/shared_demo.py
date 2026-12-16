@@ -122,7 +122,7 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
 
     @app.get('/api/demo/config')
     def config():
-        return {**demo.demo_config(), 'mode': 'SHARED_CONTEXT', 'lightrag_enabled': True,
+        return {**demo.config_payload(target_lookup=True), 'mode': 'SHARED_CONTEXT', 'lightrag_enabled': True,
                 'provider_configured': service.configured, 'model_selected': service.semantic_model.mode == 'LLM_LIVE',
                 'semantic_mode': service.semantic_model.mode, 'server_key_required_in_browser': False,
                 'target_lookup_enabled': True, 's_analysis_enabled': True,

@@ -18,6 +18,13 @@ app.state.analysis_runner = run_demo_analysis
 app.add_api_route('/api/compare', compare_documents, methods=['POST'])
 
 SAMPLES = {
+    'case_10': {
+        'label': 'Giao dịch bảo đảm – một S sửa hai văn bản',
+        'document_number': '08/2014/TT-BTP',
+        'v1': None,
+        's': '08_2014_TT-BTP.docx',
+        's_only': True,
+    },
     'case_01': {'label': 'Đo đạc và bản đồ · có chỉ dẫn nhắm văn bản khác',
                 'v1': '34_2017_TT-BTC_v1.docx', 's': '33_2019_TT-BTC_amendment.docx'},
     'case_02': {'label': 'Ngân hàng · sửa khoản 5 Điều 16',
@@ -33,17 +40,31 @@ def health():
             'lightrag_connection': 'disabled', 'model': 'not_selected'}
 
 
-@app.get('/api/demo/config')
-def demo_config():
+def sample_list(target_lookup=False):
+    """Bộ dữ liệu mẫu hợp với chế độ đang chạy.
+
+    Mẫu chỉ có S cần luồng tìm văn bản đích, nên không hiện ở chế độ đối chiếu
+    một cặp V1 và S: ở đó người dùng sẽ bấm Nạp file mẫu và không có V1 để nạp.
+    """
+    return [{'id': key, **value} for key, value in SAMPLES.items()
+            if target_lookup or not value.get('s_only')]
+
+
+def config_payload(target_lookup=False):
     return {'mode': 'LOCAL_RULES_PARTIAL', 'lightrag_enabled': False, 'model_selected': False,
             'max_file_bytes': MAX_FILE_BYTES, 'max_total_bytes': MAX_TOTAL_BYTES,
             'max_reference_files': MAX_REFERENCE_FILES, 'deadline_seconds': DEADLINE_SECONDS,
-            'samples': [{'id': key, **value} for key, value in SAMPLES.items()]}
+            'samples': sample_list(target_lookup)}
+
+
+@app.get('/api/demo/config')
+def demo_config():
+    return config_payload()
 
 
 @app.get('/api/demo/files/{case}/{role}')
 def sample_file(case: str, role: str):
-    if case not in SAMPLES or role not in {'v1', 's'}:
+    if case not in SAMPLES or role not in {'v1', 's'} or not SAMPLES[case].get(role):
         raise HTTPException(404, detail='Không có tài liệu mẫu này.')
     path = ROOT / 'data' / 'raw' / case / SAMPLES[case][role]
     if not path.is_file():
