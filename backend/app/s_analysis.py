@@ -10,6 +10,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from .context import indirect_impact
+from .context.version_history import version_warnings
 from .s_scope import scope_warnings
 from .schemas.contracts import TargetRetrieval
 from .schemas.report_validation import validate_payload, validate_report
@@ -66,6 +67,7 @@ class Analysis:
     lookup: dict
     effects: list
     scope: dict = None
+    versions: dict = None
     analysis_id: str = field(default_factory=lambda: uuid4().hex)
     touched: float = field(default_factory=monotonic)
     lock: Lock = field(default_factory=Lock)
@@ -170,6 +172,7 @@ class Analysis:
                 'retrieval': retrieval_status, 'indirect_analysis': 'PARTIAL' if reviewed else 'NOT_RUN',
             },
             'scope_check': self.scope,
+            'version_check': self.versions,
             'targets': targets, 'unresolved_amendments': unresolved,
             'effect_info': self.effects,
             'indirect_impacts': impacts if reviewed else None,
@@ -177,6 +180,7 @@ class Analysis:
             'status': 'PARTIAL' if useful else 'FAILED',
             'warnings': [{'code': code, 'message': message} for code, message in [
                 *scope_warnings(self.scope),
+                *version_warnings(self.versions),
                 *(indirect_warnings or (() if reviewed else
                    [('INDIRECT_ANALYSIS_NOT_RUN', 'Chưa phân tích tác động gián tiếp.')])),
                 *[(code, 'Chưa nhận diện được chỉ dẫn thuộc mẫu hỗ trợ.') for code in self.lookup['issues']],
