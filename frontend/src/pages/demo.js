@@ -1516,6 +1516,7 @@ $('#compare-form').addEventListener('submit', event => {
 });
 
 $('#load-sample').addEventListener('click',async()=>{
+  if (!state.config?.sample_picker_enabled) return;
   const sample = state.config?.samples.find(s=>s.id === $('#sample-select').value);
   if (!sample || state.busy) {message('Hãy chọn một bộ dữ liệu mẫu trước.'); return;}
   setBusy(true); message(); stepNotice('');
@@ -1571,10 +1572,15 @@ try {
       if (base.hidden) {state.v1 = []; resetLookup(); renderFiles();}
     });
     grid.after(toggle);
-    $('#sample-select option').textContent = 'Chọn một văn bản sửa đổi mẫu…';
   }
-  for (const sample of state.config.samples) {
-    const option = node('option',sample.label); option.value = sample.id; $('#sample-select').append(option);
+  if (state.config.sample_picker_enabled) {
+    const select = $('#sample-select');
+    for (const sample of state.config.samples) {
+      const option = node('option',sample.label);
+      option.value = sample.id;
+      select.append(option);
+    }
+    select.closest('.sample-row').hidden = false;
   }
   $('#limits').textContent = `Tối đa ${Math.round(state.config.max_file_bytes/1048576)} MB/file · ${state.config.max_reference_files} file tham chiếu`;
   renderFiles();

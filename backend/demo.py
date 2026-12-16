@@ -54,7 +54,7 @@ def config_payload(target_lookup=False):
     return {'mode': 'LOCAL_RULES_PARTIAL', 'lightrag_enabled': False, 'model_selected': False,
             'max_file_bytes': MAX_FILE_BYTES, 'max_total_bytes': MAX_TOTAL_BYTES,
             'max_reference_files': MAX_REFERENCE_FILES, 'deadline_seconds': DEADLINE_SECONDS,
-            'samples': sample_list(target_lookup)}
+            'sample_picker_enabled': not target_lookup, 'samples': sample_list(target_lookup)}
 
 
 @app.get('/api/demo/config')
