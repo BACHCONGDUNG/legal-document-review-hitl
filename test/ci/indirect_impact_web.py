@@ -62,8 +62,15 @@ def check_rule_directions(page, fixture, source, reverse_source, output, port, r
             expect(pane.locator('p.source')).to_contain_text(other)
             expect(pane.locator('p.source')).to_contain_text(chosen_ref)
             expect(pane.locator('blockquote')).to_have_text(source_window['quote'])
+            conclusion = page.locator('.indirect-conclusion')
             if purpose == 'B_REFERENCE':
                 expect(related.get_by_role('heading', name='B sử dụng nội dung đó ra sao')).to_have_count(0)
+                expect(conclusion).to_contain_text('1 nhận định cần rà soát')
+                expect(conclusion.get_by_text('Mở bằng chứng kết luận', exact=True)).to_have_count(0)
+            else:
+                summary_evidence = conclusion.get_by_text('Mở bằng chứng kết luận', exact=True)
+                summary_evidence.click()
+                expect(summary_evidence.locator('..').get_by_text(source_window['quote'], exact=True)).to_be_visible()
             if record:
                 page.wait_for_timeout(1200)
             results.append(dict(target=target, related=other, source_ref=chosen_ref, purpose=purpose, rule_status=status))

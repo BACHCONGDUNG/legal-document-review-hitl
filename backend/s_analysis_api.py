@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from fastapi import File, Form, HTTPException, Response, UploadFile
 
+from .app.change_analysis.indirect_conclusion import conclude_indirect_impacts
 from .app.change_analysis.indirect_explanation import (
     ImpactAssessment, IndirectExplanationRun, provision_locator, rule_source_windows,
 )
@@ -87,7 +88,13 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
                             'message': 'Lần đối chiếu mới chưa có kết quả dùng được. Báo cáo trước vẫn được giữ.',
                         }
                     else:
+                        previous = analysis.comparisons.get(target_id, {}).get('indirect')
                         analysis.save_comparison(target_id, report, bindings, selection, context, indirect)
+                        if indirect is not None or previous is not None:
+                            impacts = analysis.indirect_items()
+                            analysis.indirect_conclusion = conclude_indirect_impacts(
+                                impacts, impact_model, monotonic() + 10, transport=impact_transport,
+                            ) if impacts else None
                 except PipelineInputError as exc:
                     attempt['error'] = {'code': exc.code, 'message': str(exc)}
                 except HTTPException as exc:
@@ -220,6 +227,8 @@ def explain_rule_impacts(edges, model, transport, target_id, report, bindings, s
         edge = edge_by_id.get(impact.get('edge_id'), {})
         impact['explanation'] = dict(state='NEEDS_REVIEW', mode=model.mode,
                                      issue='INDIRECT_INSUFFICIENT_EVIDENCE', points=[])
+        impact['verification'] = dict(state='NEEDS_REVIEW', status='NEEDS_REVIEW',
+                                      issue='INDIRECT_INSUFFICIENT_EVIDENCE')
         impact['evidence'] = []
         if related:
             related['locator'] = provision_locator(related)
@@ -235,7 +244,8 @@ def explain_rule_impacts(edges, model, transport, target_id, report, bindings, s
                     status=impact['status'], reason=impact['reason'], limits=impact.get('limits', ()), evidence=sources,
                 )
                 explanation = run.explain(assessment, amendment, source_blocks, bindings)
-                impact.update(explanation=explanation['explanation'], evidence=explanation['evidence'])
+                impact.update(explanation=explanation['explanation'], evidence=explanation['evidence'],
+                              verification=explanation['verification'])
         except (KeyError, TypeError, ValueError):
             # A missing source window does not discard a decision made by the rule.
             continue

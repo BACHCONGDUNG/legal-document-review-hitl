@@ -73,6 +73,12 @@ class Analysis:
     lock: Lock = field(default_factory=Lock)
     comparisons: dict = field(default_factory=dict)
     latest_attempts: dict = field(default_factory=dict)
+    indirect_conclusion: dict | None = None
+
+    def indirect_items(self):
+        return [{'target_id': key, **item}
+                for key, result in self.comparisons.items() if result['indirect'] is not None
+                for item in result['indirect']['items']]
 
     def target(self, target_id):
         for target in self.lookup['targets']:
@@ -150,7 +156,7 @@ class Analysis:
         indirect_runs = [(key, result['indirect']) for key, result in self.comparisons.items()
                          if result['indirect'] is not None]
         reviewed = any(result['status'] == 'PARTIAL' for _, result in indirect_runs)
-        impacts = [{'target_id': key, **item} for key, result in indirect_runs for item in result['items']]
+        impacts = self.indirect_items()
         indirect_warnings = dict.fromkeys(warning for _, result in indirect_runs for warning in result['warnings'])
         retrieval_status = 'NOT_RUN'
         if any(retrieval.get('retrieval_attempted') for retrieval in retrievals):
@@ -177,6 +183,7 @@ class Analysis:
             'effect_info': self.effects,
             'indirect_impacts': impacts if reviewed else None,
             'indirect_summary': indirect_impact.summary(impacts) if impacts else None,
+            'indirect_conclusion': self.indirect_conclusion,
             'status': 'PARTIAL' if useful else 'FAILED',
             'warnings': [{'code': code, 'message': message} for code, message in [
                 *scope_warnings(self.scope),

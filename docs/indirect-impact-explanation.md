@@ -22,6 +22,12 @@ S và V1 dùng ID cục bộ `s` và `v1`. `source_blocks` chứa các block th�
 - LLM dùng `SemanticModel.request` và cấu hình backend hiện có. LLM chọn ID cho chỉ dẫn S, đoạn trước, đoạn sau và đoạn B sử dụng. Backend kiểm kiểu, vai trò và ID rồi dựng ba ý từ trích đoạn đã xác minh và lý do của quy tắc. Phản hồi có thêm câu tự do hoặc dùng ID ngoài nguồn bị từ chối.
 - Thiếu bằng chứng, phản hồi sai, provider lỗi hoặc hết ngân sách đều giữ trạng thái, lý do và nguồn hợp lệ của quy tắc. Người dùng mở được nguồn hiện có trong thẻ tác động gián tiếp. Lượt diễn giải có giới hạn tối đa theo `max_calls` và tối đa 15 giây trong thời hạn của lượt so sánh. Không retry provider. Ngân sách này dành riêng cho bước diễn giải, ngoài bước semantic trực tiếp đang có.
 
+## Kiểm chứng và kết luận cấp S
+
+C1 nhận A trước/sau, Text Diff và đoạn B định danh từ nguồn đã kiểm tra. LLM trả ID, nguyên văn, quan hệ đề xuất, cờ chạm vùng sửa và trạng thái đề xuất. Backend đối chiếu các đoạn với vị trí, phiên bản, vùng sửa và vai trò của cạnh. Phản hồi mâu thuẫn hoặc thiếu căn cứ được ghi `verification.status = NEEDS_REVIEW`. Trường `status` của quy tắc vẫn lưu để truy vết.
+
+C2 nhận các nhận định đã kiểm chứng, lấy tối đa tám ID theo lượt tổng hợp. Backend dựng từng câu và gắn ID bằng chứng thuộc đúng nhận định. Nội dung trả về nằm trong `indirect_conclusion`. Mục cần rà soát vẫn xem được trong kết quả theo quy tắc, kèm nguyên văn và vị trí nguồn còn có. Mỗi cập nhật đối chiếu tính lại kết luận cấp S. Đọc lại báo cáo dùng kết quả đã lưu.
+
 ## Chạy lại ca RG-04
 
 Ca này dùng `rg04-s-mo-phong.docx` để thay “Sổ địa chính” bằng “Cơ sở dữ liệu” trong điểm a khoản 1 Điều 6 của bản V1 `99_2022_NĐ-CP-159372.docx`. B là khoản 2 Điều 23 trong `21_2021_NĐ-CP-147004.docx`. Hai DOCX trong kho được kiểm hash và trích đoạn. Script lấy cạnh RG-04 có sẵn và đưa Text Diff thực tế của S mô phỏng qua `verify_change` của PR #22.
