@@ -1,5 +1,5 @@
 """Find source-verified dependencies on the part of V1 changed by one S instruction."""
-from collections import defaultdict
+from collections import defaultdict, namedtuple
 from functools import cache
 from hashlib import sha256
 import re
@@ -21,19 +21,20 @@ _CITED_UNIT = re.compile(
     rf'(?:(?:điểm\s+(?P<point>[a-zđ])\s+)?khoản\s+(?P<clause>{_LABEL})\s+)?'
     rf'Điều\s+(?P<article>{_LABEL})(?:\s+của)?\s*', re.I,
 )
-_UNCERTAIN_CITATION = re.compile(
-    r'\b(?:không|chưa|ngoại trừ|trừ|thay cho|thay vì)\b[^.!?;]*$', re.I,
-)
+_NEGATION = r'(?:không|chưa|ngoại trừ|trừ|thay cho|thay vì)'
+_UNCERTAIN_CITATION = re.compile(rf'\b{_NEGATION}\b[^.!?;]*$', re.I)
 # A chương/mục citation never yields a conclusion, only a provision to review, so its
 # negation window stops at the nearest clause boundary instead of the whole sentence.
-_UNCERTAIN_CLAUSE = re.compile(
-    r'\b(?:không|chưa|ngoại trừ|trừ|thay cho|thay vì)\b[^.!?;,]*$', re.I,
-)
+_UNCERTAIN_CLAUSE = re.compile(rf'\b{_NEGATION}\b[^.!?;,]*$', re.I)
 _LOCATOR_FIELDS = ('article', 'clause', 'point')
-_CITED_SECTION = re.compile(
-    r'[^0-9“”"]{0,40}?(?:Mục\s+(?P<section>\d+)\s+)?(?:Chương\s+(?P<chapter>[IVXLCDM]+|\d+)\s*)?',
-    re.I,
-)
+_SECTION_PART = re.compile(r'\b(?P<kind>Mục|Chương)\s+(?P<number>[IVXLCDM]+|\d+)\b', re.I)
+_SECTION_FILLER = re.compile(r'(?:\s|[,;]|\bvà\b|\bcùng\b|\bcủa\b|\btại\b|\bở\b|\bthuộc\b)*', re.I)
+_SECTION_LEAD = re.compile(r'[^0-9“”"]{0,40}')
+_OTHER_UNIT = re.compile(r'\b(?:Điều|khoản|điểm|Phụ lục|Tiểu mục|Mẫu số)\b', re.I)
+# Words that only introduce the citation, so a negation on the other side of the comma is
+# still the one that governs it.
+_CUE_FILLER = re.compile(
+    r'(?:\s|\btheo\b|\bquy định\b|\bhướng dẫn\b|\bdẫn chiếu\b|\btại\b|\bđến\b|\bở\b|\bthì\b)*', re.I)
 _CHAPTER_HEADING = re.compile(r'^Chương\s+(?P<number>[IVXLCDM]+|\d+)\b', re.I)
 _SECTION_HEADING = re.compile(r'^Mục\s+(?P<number>\d+)\b', re.I)
 _ARTICLE_HEADING = re.compile(rf'^Điều\s+(?P<label>{_LABEL})\b', re.I)
@@ -54,40 +55,64 @@ def _ordinal(text):
     return total
 
 
-def _section_index(tree):
-    """Group the articles of a document under the Chương and Mục headings above them.
+SectionIndex = namedtuple('SectionIndex', ('articles', 'ambiguous'))
 
-    The parser models articles only, so the headings are read from the source blocks in
-    order. An article label is taken once, at its first heading, so quoted repetitions of
-    a provision inside the text cannot move it into another chapter.
+
+def _section_index(tree):
+    """Group a document's articles under the Chương and Mục headings of its own structure.
+
+    The headings come from the parser's own SECTION_HEADING regions, so a heading line
+    quoted inside a provision stays part of that provision and cannot move an article into
+    another chapter. A chapter number that appears twice is kept but marked ambiguous, and
+    nothing is resolved under it.
     """
-    labels = {article['label'] for article in tree['articles']}
-    index, chapter, section, seen = defaultdict(list), None, None, set()
-    for block in tree['source_blocks']:
-        text = block['text'].strip()
+    def position(row):
+        return int(row['source_ref'].split(':')[1]), row['start']
+
+    events = []
+    for row in tree['outside']:
+        if row['region'] != 'SECTION_HEADING':
+            continue
+        text = row['text'].strip()
         if match := _CHAPTER_HEADING.match(text):
-            chapter, section = _ordinal(match['number']), None
+            events.append((position(row), 'chapter', _ordinal(match['number'])))
         elif match := _SECTION_HEADING.match(text):
-            section = _ordinal(match['number'])
-        elif match := _ARTICLE_HEADING.match(text):
-            label = match['label']
-            if label in labels and label not in seen and chapter is not None:
-                seen.add(label)
-                index[(chapter, section)].append(label)
-    return dict(index)
+            events.append((position(row), 'section', _ordinal(match['number'])))
+    for article in tree['articles']:
+        if article['segments']:
+            events.append((min(position(span) for span in article['segments']), 'article', article['label']))
+
+    index, chapter, section, seen, ambiguous = defaultdict(list), None, None, set(), set()
+    for _, kind, value in sorted(events, key=lambda event: event[0]):
+        if kind == 'chapter':
+            if value in seen:
+                ambiguous.add(value)
+            seen.add(value)
+            chapter, section = value, None
+        elif kind == 'section':
+            section = value
+        elif chapter is not None:
+            index[(chapter, section)].append(value)
+    return SectionIndex(dict(index), frozenset(ambiguous) - {None})
 
 
 def _section_articles(index, key):
     """Resolve one cited Chương/Mục to the articles it holds, or nothing when ambiguous."""
     chapter, section = key
+    if chapter in index.ambiguous:
+        return None
     if chapter is not None and section is not None:
-        return index.get((chapter, section))
+        return index.articles.get((chapter, section))
     if chapter is not None:
-        return [label for (held, _), labels in index.items() if held == chapter for label in labels] or None
-    chapters = {held for held, inner in index if inner == section}
+        return [label for (held, _), labels in index.articles.items()
+                if held == chapter for label in labels] or None
+    chapters = {held for held, inner in index.articles if inner == section}
     if len(chapters) != 1:
         return None
-    return index.get((chapters.pop(), section))
+    only = chapters.pop()
+    if only in index.ambiguous:
+        return None
+    return index.articles.get((only, section))
 
 
 def _section_label(key):
@@ -160,33 +185,81 @@ def _citation_span(text, number):
     return _key(citation.groupdict()), start, end
 
 
+def _negation_scope(head):
+    """Say how a negation before a citation cue bears on it: certain, unclear, or absent."""
+    if _UNCERTAIN_CLAUSE.search(head):
+        return 'CERTAIN'
+    before, _, between = head.rpartition(',')
+    if before and _CUE_FILLER.fullmatch(between) and _UNCERTAIN_CLAUSE.search(before):
+        return 'UNCLEAR'
+    return None
+
+
+def _citation_keys(parts):
+    """Pair each cited Mục with the Chương stated after it, keeping the order written."""
+    keys, pending = [], None
+    for part in parts:
+        value = _ordinal(part['number'])
+        if value is None:
+            return None
+        if part['kind'].casefold() == 'mục':
+            if pending is not None:
+                keys.append((None, pending))
+            pending = value
+        else:
+            keys.append((value, pending))
+            pending = None
+    if pending is not None:
+        keys.append((None, pending))
+    return list(dict.fromkeys(keys))
+
+
 def _citation_section(text, number):
-    """Accept one affirmative citation that names a Chương or Mục instead of a provision."""
+    """Read one affirmative citation that names Chương or Mục instead of a provision.
+
+    Returns the sections it names and a note saying why nothing could be resolved. Every
+    chương/mục written in the citation is resolved, so a citation naming several of them is
+    never narrowed to one; a shape this reader cannot take apart is reported, not accepted.
+    """
     mentions = list(_CITATION.finditer(text))
     if len(mentions) != 1 or _number(mentions[0]['number']) != number:
-        return None
+        return None, None
     mention = mentions[0]
     cues = list(_CITES.finditer(text, 0, mention.start()))
     if not cues:
-        return None
+        return None, None
     cue = cues[-1]
-    if _UNCERTAIN_CLAUSE.search(text[:cue.start()]):
-        return None
     tail = text[cue.end():mention.start()]
-    citation = _CITED_SECTION.fullmatch(tail.strip())
-    if citation is None or not any(citation.group(field) for field in ('section', 'chapter')):
-        return None
+    parts = list(_SECTION_PART.finditer(tail))
+    if not parts:
+        return None, None
+    lead = tail[:parts[0].start()]
+    if not _SECTION_LEAD.fullmatch(lead) or _OTHER_UNIT.search(lead):
+        return None, None
     if re.search(r'\b(?:Phụ lục|Tiểu mục|Mục|Mẫu số|Điều)\b', text[mention.end():], re.I):
-        return None
-    chapter = _ordinal(citation['chapter']) if citation['chapter'] else None
-    section = int(citation['section']) if citation['section'] else None
-    if citation['chapter'] and chapter is None:
-        return None
+        return None, None
     start, end = cue.start(), mention.end()
     for quote in re.finditer(r'“[^”]*(?:”|$)|"[^"]*(?:"|$)', text):
         if quote.start() < end and start < quote.end():
-            return None
-    return (chapter, section), start, end
+            return None, None
+    negation = _negation_scope(text[:cue.start()])
+    if negation == 'CERTAIN':
+        return None, None
+    if negation == 'UNCLEAR':
+        return None, ('Câu dẫn chiếu chương hoặc mục có từ phủ định ngay trước dấu phẩy nên '
+                      'chưa xác định được phủ định thuộc mệnh đề nào; giữ là chưa chắc chắn.')
+    gaps = [tail[left.end():right.start()] for left, right in zip(parts, parts[1:])]
+    gaps.append(tail[parts[-1].end():])
+    if any(not _SECTION_FILLER.fullmatch(gap) for gap in gaps):
+        return None, ('Câu dẫn chiếu nêu chương hoặc mục nhưng chưa phân giải được đầy đủ '
+                      'danh sách chương/mục trong câu.')
+    keys = _citation_keys(parts)
+    if keys is None:
+        return None, 'Không đọc được số chương hoặc mục trong câu dẫn chiếu.'
+    if len(keys) > 1 and any(chapter is None for chapter, _ in keys):
+        return None, ('Câu dẫn chiếu nêu nhiều mục nhưng không nêu rõ chương của từng mục '
+                      'nên chưa phân giải được.')
+    return (tuple(keys), start, end), None
 
 
 def _touched(before, changes, quote, start=0, end=None):
@@ -264,13 +337,17 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
             if evidence['document_id'] != node_id or evidence['quote'] != text:
                 raise ValueError('CITATION_EVIDENCE_MISMATCH')
             parsed = _citation_span(text, number)
-            section = None
-            if not parsed:
-                parsed = _citation_section(text, number)
-                if not parsed:
+            if parsed:
+                target_key, start, end = parsed
+                sections = (None,)
+            else:
+                found, note = _citation_section(text, number)
+                if note:
+                    issues.append(note)
+                if not found:
                     continue
-                section = parsed[0]
-            target_key, start, end = parsed
+                sections, start, end = found
+                target_key = None
             owners = [(key, lower, upper) for key, lower, upper in segments.get(ref, [])
                       if lower <= start < end <= upper]
             if len(owners) != 1:
@@ -278,11 +355,12 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
             key, _, _ = owners[0]
             if len(units.get(key, [])) != 1:
                 continue
-            yield (None if section else target_key), section, dict(
-                document_id=node_id, document_number=node['number'], number=node['number'], source_ref=ref,
-                version_sha256=node['version']['snapshot_sha256'], **_location(key),
-                source_refs=[ref], quote=text[start:end], source_text=text, start=start, end=end,
-            )
+            for section in sections:
+                yield (None if section else target_key), section, dict(
+                    document_id=node_id, document_number=node['number'], number=node['number'], source_ref=ref,
+                    version_sha256=node['version']['snapshot_sha256'], **_location(key),
+                    source_refs=[ref], quote=text[start:end], source_text=text, start=start, end=end,
+                )
 
     source_errors = (OSError, KeyError, TypeError, ValueError, ParseError, BadZipFile)
     try:
@@ -390,7 +468,8 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
                               f'phần này gồm Điều {", ".join(section_articles)}, trong đó có đơn vị vừa thay đổi. '
                               'Dẫn chiếu dừng ở mức chương hoặc mục, chưa chỉ tới điều khoản, nên chưa kết '
                               'luận được tác động; cần người rà soát mở quy định liên quan.')
-            identity = item['amendment_id'], edge['id'], tuple(related['source_refs']), related['start']
+            identity = (item['amendment_id'], edge['id'], tuple(related['source_refs']),
+                        related['start'], section)
             if identity in seen:
                 continue
             seen.add(identity)

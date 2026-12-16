@@ -38,9 +38,23 @@ Dẫn chiếu dừng ở mức Chương hoặc Mục cũng được nêu, nhưng
 `cited_section`. Hệ thống đọc các tiêu đề Chương và Mục trong bản chụp V1 để biết phần được dẫn chiếu gồm
 những Điều nào, rồi chỉ nêu khi đơn vị vừa thay đổi nằm trong danh sách đó; lý do ghi rõ phần đó gồm những
 Điều nào và nói thẳng rằng dẫn chiếu chưa chỉ tới điều khoản nên chưa kết luận được tác động. Kết quả vẫn là
-`NOT_ASSESSED` với `impact_basis: NO_RULE_FOR_RELATION`, không bao giờ là một kết luận tác động. Vì mục này
-chỉ nêu việc cần rà soát, cửa sổ xét phủ định của nó dừng ở dấu phẩy gần nhất thay vì cả câu như dẫn chiếu
-mức điều khoản. Dẫn chiếu mức Chương hoặc Mục mà phần đó không chứa đơn vị bị sửa thì không được nêu.
+`NOT_ASSESSED` với `impact_basis: NO_RULE_FOR_RELATION`, không bao giờ là một kết luận tác động. Dẫn chiếu
+mức Chương hoặc Mục mà phần đó không chứa đơn vị bị sửa thì không được nêu.
+
+Ba giới hạn của bước đọc dẫn chiếu mức Chương/Mục được xử lý theo hướng nêu ra thay vì đoán:
+
+- Một câu dẫn chiếu nhiều Chương hoặc Mục được phân giải thành **tất cả** các phần nó nêu, mỗi phần là một
+  mục rà soát riêng, nên "Chương II và Chương III" không bị thu lại còn một chương. Dạng câu mà bộ đọc chưa
+  tách được (còn chữ khác xen giữa danh sách, hoặc nhiều Mục mà không nêu rõ Chương của từng Mục) thì được
+  ghi là chưa phân giải được qua `INDIRECT_ANALYSIS_LIMIT` và không được nhận như một địa chỉ đơn.
+- Tiêu đề Chương và Mục chỉ lấy từ vùng cấu trúc `SECTION_HEADING` mà bộ phân tích văn bản xác định, nên một
+  dòng "Chương …" nằm trong đoạn trích dẫn của một điều vẫn thuộc điều đó và không kéo các Điều phía sau
+  sang chương khác. Số chương xuất hiện hai lần được đánh dấu là chưa chắc chắn và không phân giải được gì
+  dưới chương đó.
+- Cửa sổ xét phủ định dừng ở dấu phẩy gần nhất, nhưng nếu giữa dấu phẩy và cụm dẫn chiếu chỉ còn từ nối thì
+  mệnh đề trước dấu phẩy cũng được xét: "Không thực hiện, theo quy định tại Chương II …" được giữ là chưa
+  chắc chắn và ghi lý do, thay vì nhận như một dẫn chiếu khẳng định. Phủ định nằm xa hơn, có nội dung khác
+  xen giữa, vẫn không chặn dẫn chiếu; giới hạn này được ghi rõ ở đây.
 
 Báo cáo cấp S chỉ liệt kê quy định có bằng chứng dẫn chiếu đúng đơn vị đã thay đổi hoặc sử dụng đúng phần diễn đạt trong quy tắc ngữ nghĩa đã xác minh. Mỗi mục giữ chỉ dẫn trong S, câu dẫn được dùng, bản chụp và đơn vị bị sửa trong V1, kết quả trước và sau, bằng chứng tạo cạnh và vị trí quy định cần rà soát trong B. Trạng thái `NEEDS_REVIEW` yêu cầu người dùng xem xét tác động pháp lý. Các chỉ dẫn chưa xác định được vị trí hoặc phiên bản có lý do riêng trong báo cáo. SHA-256 xác định bản chụp tệp. Việc xác minh phiên bản hiệu lực lịch sử vẫn cần căn cứ bổ sung.
 
