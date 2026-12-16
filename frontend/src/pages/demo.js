@@ -7,6 +7,7 @@ const state = {
   references: [],
   busy: false,
   config: null,
+  configFailed: false,
   report: null,
   lookup: null,
   activeStep: 'documents',
@@ -289,17 +290,17 @@ function renderFiles() {
   setBusy(state.busy);
 }
 function validateFiles(selection) {
-  if (!state.config) throw new Error('Chưa lấy được cấu hình từ máy chủ. Hãy tải lại trang.');
+  if (!state.config && state.configFailed) throw new Error('Chưa lấy được cấu hình từ máy chủ. Hãy tải lại trang.');
   const all = [...selection.v1,...selection.s,...selection.references];
-  if (selection.references.length > state.config.max_reference_files) throw new Error(`Chỉ nhận tối đa ${state.config.max_reference_files} tài liệu tham chiếu.`);
+  if (state.config && selection.references.length > state.config.max_reference_files) throw new Error(`Chỉ nhận tối đa ${state.config.max_reference_files} tài liệu tham chiếu.`);
   let total = 0;
   for (const file of all) {
     if (!/\.(docx|pdf)$/i.test(file.name)) throw new Error(`File ${file.name}: chỉ nhận DOCX hoặc PDF có lớp chữ.`);
     if (!file.size) throw new Error(`File ${file.name} đang rỗng.`);
-    if (file.size > state.config.max_file_bytes) throw new Error(`File ${file.name} vượt giới hạn ${Math.round(state.config.max_file_bytes/1048576)} MB.`);
+    if (state.config && file.size > state.config.max_file_bytes) throw new Error(`File ${file.name} vượt giới hạn ${Math.round(state.config.max_file_bytes/1048576)} MB.`);
     total += file.size;
   }
-  if (total > state.config.max_total_bytes) throw new Error('Tổng dung lượng các file vượt giới hạn cho phép.');
+  if (state.config && total > state.config.max_total_bytes) throw new Error('Tổng dung lượng các file vượt giới hạn cho phép.');
 }
 function choose(role, files) {
   if (state.busy) return;
@@ -1549,6 +1550,14 @@ try {
   const response = await fetch('/api/demo/config');
   if (!response.ok) throw new Error('Không lấy được cấu hình demo.');
   state.config = await response.json();
+  try {
+    validateFiles(state);
+  } catch (validationError) {
+    state.v1 = [];
+    state.s = [];
+    state.references = [];
+    message(validationError.message, true);
+  }
   if (state.config.target_lookup_enabled) {
     $('.intro p:last-child').textContent = 'Nộp S để tìm văn bản đích. Bạn có thể chọn bản ứng viên hoặc bổ sung V1 nếu kho thiếu.';
     $('#upload-title').closest('.section-head').querySelector('.small-label').textContent = 'Bắt đầu bằng văn bản sửa đổi S';
@@ -1569,4 +1578,4 @@ try {
   }
   $('#limits').textContent = `Tối đa ${Math.round(state.config.max_file_bytes/1048576)} MB/file · ${state.config.max_reference_files} file tham chiếu`;
   renderFiles();
-} catch(error) {message('Không kết nối được API demo. Hãy chạy backend.demo:app rồi tải lại trang.',true);}
+} catch(error) {state.configFailed = true; message('Không kết nối được API demo. Hãy chạy backend.demo:app rồi tải lại trang.',true);}
