@@ -119,7 +119,9 @@ class IndirectReviewTests(unittest.TestCase):
                                       ('645/2026/NĐ-CP', 'Mục 1 Chương II'),
                                       ('646/2026/NĐ-CP', 'Chương V'),
                                       ('647/2026/NĐ-CP', 'Chương II và Chương III'),
-                                      ('648/2026/NĐ-CP', 'Chương II và các quy định khác')]),
+                                      ('648/2026/NĐ-CP', 'Chương II và các quy định khác'),
+                                      ('651/2026/NĐ-CP', 'Mục 1 Chương II và Chương II'),
+                                      ('652/2026/NĐ-CP', 'Chương 99')]),
             # A negation sitting right before the comma that introduces the citation.
             ('649/2026/NĐ-CP', f'1. Không thực hiện, theo quy định tại Chương II '
                                f'Nghị định số {V1_NUMBER}.'),
@@ -158,15 +160,16 @@ class IndirectReviewTests(unittest.TestCase):
     def test_rg07_semantic_and_exact_citation_with_evidence_for_each_hop(self):
         source = amendment_fixture('RG-07')
         report = compare(self.client, source)
-        # The pilot now also holds two citations this reader reports instead of narrowing,
-        # so the scope is partial and says exactly why.
+        # The pilot has citations whose wording or location cannot be resolved.
         self.assertEqual(report['coverage']['indirect_analysis'], 'PARTIAL', report['warnings'])
         self.assertEqual([warning['message'] for warning in report['warnings']
                           if warning['code'] == 'INDIRECT_ANALYSIS_LIMIT'],
                          ['Câu dẫn chiếu nêu chương hoặc mục nhưng chưa phân giải được đầy đủ '
                           'danh sách chương/mục trong câu.',
                           'Câu dẫn chiếu chương hoặc mục có từ phủ định ngay trước dấu phẩy nên '
-                          'chưa xác định được phủ định thuộc mệnh đề nào; giữ là chưa chắc chắn.'])
+                         'chưa xác định được phủ định thuộc mệnh đề nào; giữ là chưa chắc chắn.',
+                         f'Chưa xác định được phạm vi Chương 99 trong bản chụp V1 {V1_NUMBER} '
+                         'cho dẫn chiếu của 652/2026/NĐ-CP tại block:3.'])
         self.assertEqual(report['amendment_document']['content_sha256'], sha256(source).hexdigest())
         self.assertEqual(len(report['coverage']['indirect_snapshot_ids']), 1)
         items = report['indirect_impacts']
@@ -246,6 +249,24 @@ class IndirectReviewTests(unittest.TestCase):
         limits = [warning['message'] for warning in report['warnings']
                   if warning['code'] == 'INDIRECT_ANALYSIS_LIMIT']
         self.assertTrue([message for message in limits if 'chưa phân giải được đầy đủ' in message], limits)
+
+    def test_overlapping_section_citations_have_distinct_ids(self):
+        report = self.amend_article_14()
+        rows = [row for row in report['indirect_impacts']
+                if row['related_provision']['document_id'] == 'dataset:651']
+        self.assertEqual([row['cited_section'] for row in rows], ['Mục 1 Chương 2', 'Chương 2'])
+        self.assertEqual(len({row['id'] for row in rows}), 2)
+        self.assertTrue(all(row['review_status'] == 'NEEDS_REVIEW' for row in rows))
+
+    def test_missing_chapter_in_v1_has_a_coverage_warning(self):
+        report = self.amend_article_14()
+        self.assertEqual(report['coverage']['indirect_analysis'], 'PARTIAL')
+        self.assertNotIn('dataset:652', {row['related_provision']['document_id']
+                                         for row in report['indirect_impacts']})
+        limits = [warning['message'] for warning in report['warnings']
+                  if warning['code'] == 'INDIRECT_ANALYSIS_LIMIT']
+        self.assertTrue(any('Chương 99' in message and '652/2026/NĐ-CP' in message for message in limits), limits)
+        self.assertFalse(any('646/2026/NĐ-CP' in message for message in limits), limits)
 
     def test_a_negation_just_before_the_comma_is_kept_uncertain_and_a_distant_one_is_not(self):
         """The comma alone cannot settle the negation, so the adjacent case stays unresolved."""

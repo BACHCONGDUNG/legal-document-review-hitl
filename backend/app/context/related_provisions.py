@@ -422,7 +422,12 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
         for edge, dependent_key, dependency, related, conditions, section in candidates:
             section_articles = _section_articles(base_sections, section) if section else None
             if section:
-                if not section_articles or changed_key[0] not in section_articles:
+                if section_articles is None:
+                    issues.append(
+                        f'Chưa xác định được phạm vi {_section_label(section)} trong bản chụp V1 {number} '
+                        f'cho dẫn chiếu của {related["document_number"]} tại {related["source_ref"]}.')
+                    continue
+                if changed_key[0] not in section_articles:
                     continue
                 unit = changed_unit
             else:
@@ -475,9 +480,13 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
             seen.add(identity)
             impact_basis = ('REFERENCE_ONLY' if reference_only else
                             'RULE_VERIFIED' if impact_status != 'NOT_ASSESSED' else impact_basis)
+            impact_id = f'{number}:{item["amendment_id"]}:{edge["id"]}:{related["start"]}'
+            if section:
+                chapter, subsection = section
+                impact_id += f':{related["source_ref"]}:section:{chapter}:{subsection}'
             destination = references if reference_only else items
             destination.append(dict(
-                id=f'{number}:{item["amendment_id"]}:{edge["id"]}:{related["start"]}',
+                id=impact_id,
                 target_id=number, amendment_id=item['amendment_id'], edge_id=edge['id'],
                 target_locator=item['target_locator'], relation_type=edge['relation'],
                 relation_status='SUPPORTED', status='NEEDS_REVIEW', review_status='NEEDS_REVIEW',
