@@ -103,6 +103,8 @@ jobs:
         run: python -m test.ci.pinned_web_smoke --output-dir "$RUNNER_TEMP/pinned-web-check"
       - name: Verify pinned retrieval with semantic LLM mock
         run: python -m test.ci.pinned_web_smoke --semantic-mode mock --output-dir "$RUNNER_TEMP/pinned-llm-web-check"
+      - name: Verify RG-06 exclusion and RG-07 source navigation
+        run: python -m test.ci.indirect_review_smoke --video "$RUNNER_TEMP/rg06-rg07.webm"
       - name: Verify RG-04 indirect explanation and fallbacks
         run: python -m test.ci.indirect_impact_web --output-dir "$RUNNER_TEMP/indirect-web-check"
       - uses: actions/upload-artifact@v4
@@ -119,6 +121,7 @@ jobs:
             ${{ runner.temp }}/pinned-web-check/failure.png
             ${{ runner.temp }}/pinned-llm-web-check/summary.json
             ${{ runner.temp }}/pinned-llm-web-check/failure.png
+            ${{ runner.temp }}/rg06-rg07.webm
             ${{ runner.temp }}/indirect-web-check/run.json
 
   corpus:

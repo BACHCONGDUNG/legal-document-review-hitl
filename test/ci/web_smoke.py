@@ -16,9 +16,11 @@ from backend.shared_demo import create_app
 REQUEST_TIMEOUT_MS = 120000
 
 
-def web_server(graph, runtime, *, semantic_cases=None, port=0, service=None, knowledge_results=None):
+def web_server(graph, runtime, *, semantic_cases=None, port=0, service=None, knowledge_results=None,
+               snapshot_root=None):
     app = create_app(settings={}, runtime=runtime, document_graph_path=graph,
-                     semantic_graph_cases=semantic_cases, service=service, knowledge_results=knowledge_results)
+                     semantic_graph_cases=semantic_cases, service=service, knowledge_results=knowledge_results,
+                     snapshot_root=snapshot_root)
     return serve_app(app, port)
 
 

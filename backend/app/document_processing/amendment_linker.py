@@ -17,8 +17,20 @@ LOCATOR = re.compile(r'\bĐiều\s+(\d+[a-zđ]?)\b', re.I)
 CLAUSE = re.compile(r'\bkhoản\s+(\d+[a-zđ]?)\b', re.I)
 POINT = re.compile(r'\bđiểm\s+([a-zđ])\b', re.I)
 ACTION = re.compile(r'^(?:Sửa đổi|Bổ sung|Bãi bỏ|Thay thế|Đánh lại số|Chuyển|Tách|Hợp nhất|Thay\s+(?:cụm\s+)?từ)\b|^(?:Điểm|Khoản|Điều)\s+.+?\bđược\s+(?:sửa đổi|thay thế|bãi bỏ|bổ sung|chuyển|tách|hợp nhất|đánh lại số)', re.I)
-PHRASE = re.compile(r'Thay\s+(?:cụm\s+)?từ\s+[“"](?P<old>[^”"]+)[”"]\s+bằng\s+(?:cụm\s+từ\s+|từ\s+)?[“"](?P<new>[^”"]+)[”"]\s+tại\s+(?P<locator>.+?)\.?$', re.I)
+PHRASE = re.compile(r'^(?:Thay(?:\s+thế)?\s+)?(?:cụm\s+)?từ\s+[“"](?P<old>[^”"]+)[”"]\s+bằng\s+(?:cụm\s+từ\s+|từ\s+)?[“"](?P<new>[^”"]+)[”"]\s+tại\s+(?P<locator>.+?)\.?$', re.I)
 WHOLE_PHRASE = re.compile(r'Thay\s+(?:cụm\s+)?từ\s+[“"](?P<old>[^”"]+)[”"]\s+bằng\s+(?:cụm\s+từ\s+|từ\s+)?[“"](?P<new>[^”"]+)[”"]\s*[.;]?$', re.I)
+ARTICLE_HEADING = re.compile(r'^\s*Điều\s+\d+[a-zđ]?\s*[.:]', re.I)
+CLAUSE_HEADING = re.compile(r'^\s*\d+[a-zđ]?\s*[.)]\s+', re.I)
+POINT_HEADING = re.compile(r'^\s*[a-zđ]\)\s+', re.I)
+PHRASE_GROUP_HEADING = re.compile(r'^thay thế\s+(?:một số\s+)?(?:cụm\s+)?từ\b.*:\s*$', re.I)
+PHRASE_LOCATION = re.compile(
+    r'(?:(?:điểm\s+(?P<point>[a-zđ])\s+)?(?P<clauses>khoản\s+\d+[a-zđ]?'
+    r'(?:\s+và\s+khoản\s+\d+[a-zđ]?)*)\s+)?Điều\s+(?P<article>\d+[a-zđ]?)\b', re.I)
+LOCATION_SEPARATOR = re.compile(r'\s*(?:,|và)\s+', re.I)
+NON_BODY_LOCATION = re.compile(r'^(?:tại\s+)?(?:Mẫu|Phụ lục)\s+(?:số\s+)?\d', re.I)
+LOCATOR_LIST = re.compile(
+    r'\b(?:Điều|khoản|điểm)\s+(?:\d+[a-zđ]?|[a-zđ])\s*'
+    r'(?:,|\bvà\b|\bđến\b)\s*(?:\d+[a-zđ]?|[a-zđ])\b', re.I)
 DOCUMENT_NAME = re.compile(
     r'\bvăn bản\s+.+?(?=\s+(?:bằng\s+nội dung|như sau|được\s|tại\s)|[,.;:\n]|$)', re.I)
 DOCUMENT_REFERENCE = re.compile(r'\b(?:văn bản|thông tư|nghị định|quyết định|pháp lệnh|luật)\b', re.I)
@@ -32,8 +44,10 @@ def issue(code, message, aid=None):
 
 
 def _body(text):
-    text = re.sub(r'^\s*Điều\s+\d+[a-zđ]?\s*[.:]\s*', '', text, flags=re.I)
-    return re.sub(r'^\s*\d+\s*\.\s*', '', text).strip()
+    for label in (ARTICLE_HEADING, CLAUSE_HEADING, POINT_HEADING):
+        if match := label.match(text):
+            return text[match.end():].strip()
+    return text.strip()
 
 
 def _normalize_identity(text):
@@ -65,6 +79,7 @@ def _document_hint(text):
     phrase = PHRASE.search(text)
     raw_target = phrase['locator'] if phrase else ('' if WHOLE_PHRASE.fullmatch(text) else text)
     raw_target = QUOTED_TEXT.sub(' ', raw_target)
+    raw_target = re.split(r'\bnhư sau\s*:', raw_target, maxsplit=1, flags=re.I)[0]
     target, prior_codes = _split_target_and_prior(raw_target)
     target = REFERENCE_CLAUSE.split(target, maxsplit=1)[0]
     codes = list(dict.fromkeys(normalize_document_number(code) for code in DOC_CODE.findall(target)))
@@ -182,26 +197,40 @@ def _article_replacement_without_heading(text, article, value):
 
 def iter_directives(blocks):
     """Yield the same source-bound directives for lookup and pairwise linking."""
-    scope = ''
-    scope_block = None
+    article_scope = None
+    clause_scope = None
+    inside_clause = False
+    phrase_group = False
     consumed = -1
     for index, block in enumerate(blocks):
         raw, text = block['text'], _body(block['text'])
         if index <= consumed:
             continue
-        if re.match(r'^\s*Điều\s+\d+[a-zđ]?\s*[.:]', raw, re.I):
-            scope = text
-            scope_block = block
-        if not ACTION.search(text):
+        point = POINT_HEADING.match(raw)
+        if ARTICLE_HEADING.match(raw):
+            article_scope = (text, block) if ACTION.search(text) else None
+            clause_scope = None
+            inside_clause = phrase_group = False
+        elif CLAUSE_HEADING.match(raw):
+            inside_clause = True
+            phrase_group = bool(PHRASE_GROUP_HEADING.fullmatch(text))
+            clause_scope = None
+        if not (ACTION.search(text) or (point and phrase_group and PHRASE.fullmatch(text))):
             continue
+        active_scope = (clause_scope if point and inside_clause else None) or article_scope
+        scope, scope_block = active_scope or ('', None)
         # A generic amendment article heading scopes concrete child directives.
         if text.casefold() in {'sửa đổi', 'sửa đổi, bổ sung'}:
-            continue
-        if re.search(r'một số điều', text, re.I) and not LOCATOR.search(text):
             continue
         quote = None if PHRASE.search(text) else _quoted(blocks, index)
         if quote:
             consumed = quote[2]
+        if (CLAUSE_HEADING.match(raw) and text.endswith(':') and not quote
+                and any(_document_hint(text)[:3])):
+            # A clause may introduce a different target for its own lettered points.
+            clause_scope = (text, block)
+        if (re.search(r'một số điều', text, re.I) and not LOCATOR.search(text)) or phrase_group and not point:
+            continue
         yield block, text, scope, quote, scope_block
 
 
@@ -253,64 +282,151 @@ def _link_whole_phrase(boundary, block, text, scope, base_header, base_numbers, 
     return items,warnings
 
 
+def _phrase_locations(locator):
+    """Split explicit body locations while keeping any non-body remainder for review."""
+    keys = []
+    tail = locator.strip()
+    while location := PHRASE_LOCATION.match(tail):
+        point = location['point'].casefold() if location['point'] else None
+        clauses = [value.casefold() for value in CLAUSE.findall(location['clauses'] or '')]
+        if point and len(clauses) != 1:
+            return [], locator
+        keys.extend((location['article'].casefold(), clause, point) for clause in clauses or [None])
+        tail = tail[location.end():]
+        separator = LOCATION_SEPARATOR.match(tail)
+        if not separator:
+            if tail.strip(' .;'):
+                return [], locator
+            return list(dict.fromkeys(keys)), ''
+        tail = tail[separator.end():]
+        if NON_BODY_LOCATION.match(tail):
+            return list(dict.fromkeys(keys)), tail
+    return [], locator
+
+
+def _link_multiple_phrase_locations(phrase, instruction, units, next_id):
+    keys, remainder = _phrase_locations(phrase['locator'])
+    if not keys or (len(keys) == 1 and not remainder):
+        return None
+    items, warnings = [], []
+    for key in [*keys, *([None] if remainder else [])]:
+        aid = next_id(len(items))
+        target_candidates = units.get(key, [])
+        target = target_candidates[0] if len(target_candidates) == 1 else None
+        locator = (f"Điều {key[0]}" + (f" / khoản {key[1]}" if key[1] else '')
+                   + (f" / điểm {key[2]}" if key[2] else '')) if key else remainder
+        item = dict(amendment_id=aid, operation='AMEND', instruction=instruction,
+                    target_document='v1', target_locator=locator, target_unit_ids=[],
+                    applicability='UNRESOLVED', before_text=None, after_text=None,
+                    after_basis='UNRESOLVED', evidence=[instruction], effect_info=[],
+                    context=dict(general_context='', evidence=[], references=[]), needs_review=True)
+        if key is None:
+            reason = ('UNSUPPORTED_LOCATOR', 'Chưa hỗ trợ đối chiếu vị trí trong Mẫu hoặc Phụ lục.')
+        elif target is None:
+            reason = _target_location_issue(target_candidates)
+        else:
+            item.update(applicability='APPLIES', target_unit_ids=[target['unit_id']])
+            item['evidence'].append(dict(document_id='v1', source_refs=target['source_refs'],
+                                         quote=target['content']))
+            if target['content'].count(phrase['old']) == 1:
+                item.update(before_text=target['content'], after_basis='DERIVED',
+                            after_text=target['content'].replace(phrase['old'], phrase['new'], 1))
+                reason = ('CONTEXT_NOT_CONFIRMED', 'Chưa xác minh đầy đủ ngữ cảnh và hiệu lực pháp lý.')
+            else:
+                reason = ('PHRASE_NOT_UNIQUE', 'Cụm từ cũ không xuất hiện đúng một lần ở vị trí này.')
+        item['review_reason'] = reason[1]
+        warnings.append(issue(*reason, aid))
+        items.append(item)
+    return items, warnings
+
+
+def _target_location_issue(targets):
+    message = ('Có nhiều vị trí cùng khớp Điều, Khoản hoặc Điểm trong V1.' if targets
+               else 'Không tìm thấy Điều, Khoản hoặc Điểm được chỉ dẫn trong V1.')
+    return ('TARGET_NOT_UNIQUE', message)
+
+
 def link_amendments(boundary, *, verified_base_number=None):
     documents, units = boundary.documents, boundary.units
     base_header, base_numbers = base_document_numbers(documents['v1']['blocks'])
     if not base_numbers and verified_base_number:
         base_numbers = [verified_base_number]
     items, warnings = [], []
-    for block, text, scope, quote, _ in iter_directives(documents['s']['blocks']):
+    for block, text, scope, quote, scope_block in iter_directives(documents['s']['blocks']):
         raw = block['text']
+        instruction = {'document_id': 's', 'source_refs': [block['source_ref']], 'quote': raw}
+        scope_evidence = []
+        if scope_block is not None and scope_block is not block and analyze_target_hint(text, scope)[3]:
+            scope_evidence.append(dict(document_id='s', source_refs=[scope_block['source_ref']],
+                                       quote=scope_block['text']))
         if WHOLE_PHRASE.fullmatch(text):
             planned, issues = _link_whole_phrase(boundary,block,text,scope,base_header,base_numbers,len(items))
             for value in planned:
+                value['evidence'].extend(scope_evidence)
                 validate_amendment(value,documents,boundary.clauses)
             items.extend(planned); warnings.extend(issues)
             continue
+        applicability, document, reason = _target_document(text, scope, base_header, base_numbers)
+        phrase = PHRASE.fullmatch(text)
+        if phrase and applicability == 'APPLIES':
+            multiple = _link_multiple_phrase_locations(
+                phrase, instruction, units['v1'], lambda offset: f's:amendment_{len(items)+offset+1}')
+            if multiple:
+                planned, issues = multiple
+                for value in planned:
+                    value['evidence'].extend(scope_evidence)
+                    validate_amendment(value, documents, boundary.clauses)
+                items.extend(planned)
+                warnings.extend(issues)
+                continue
         atomic = plan(text, quote)
         if atomic is not None:
-            applicability, document, reason = _target_document(text, scope, base_header, base_numbers)
-            instruction = {'document_id':'s','source_refs':[block['source_ref']],'quote':raw}
             planned, issues = link_plans(atomic, instruction=instruction,
                 applicability=applicability, document=document, identity_reason=reason,
                 units=units['v1'], quote=quote, make_issue=issue,
                 next_id=lambda offset: f's:amendment_{len(items)+offset+1}')
             for value in planned:
+                value['evidence'].extend(scope_evidence)
                 validate_amendment(value, documents, boundary.clauses)
             items.extend(planned); warnings.extend(issues)
             continue
         aid = f"s:amendment_{len(items)+1}"
-        instruction = {'document_id': 's', 'source_refs': [block['source_ref']], 'quote': raw}
         item = {'amendment_id': aid, 'operation': 'UNRESOLVED', 'instruction': instruction,
                 'target_document': '', 'target_locator': text, 'target_unit_ids': [],
                 'applicability': 'UNRESOLVED', 'before_text': None, 'after_text': None,
-                'after_basis': 'UNRESOLVED', 'evidence': [instruction], 'effect_info': [],
+                'after_basis': 'UNRESOLVED', 'evidence': [instruction, *scope_evidence], 'effect_info': [],
                 'context': {'general_context': '', 'evidence': [], 'references': []},
                 'needs_review': True, 'review_reason': 'Chưa xác minh đầy đủ ngữ cảnh và hiệu lực pháp lý.'}
-        locators = LOCATOR.findall(text)
-        clauses, points = CLAUSE.findall(text), POINT.findall(text)
-        applicability, document, reason = _target_document(text, scope, base_header, base_numbers)
+        locator_text = QUOTED_TEXT.sub(' ', phrase['locator'] if phrase else text)
+        locator_text = re.split(r'\bnhư sau\s*:', locator_text, maxsplit=1, flags=re.I)[0]
+        locators = LOCATOR.findall(locator_text)
+        clauses, points = CLAUSE.findall(locator_text), POINT.findall(locator_text)
         item['target_document'] = document
         item['operation'], supported_operation = _operation(text)
+        if phrase:
+            item['operation'], supported_operation = 'AMEND', True
         if applicability != 'APPLIES':
             item['applicability'] = applicability
         elif not PHRASE.search(text) and len(re.findall(r'\b(?:sửa đổi|bổ sung|bãi bỏ)\s+',text,re.I)) > 1:
             item['operation'] = 'UNRESOLVED'
             reason = ('UNSUPPORTED_COMPOUND_INSTRUCTION', 'Chưa tách chắc chắn thao tác hỗn hợp và nội dung tương ứng; giữ chỉ dẫn để kiểm tra.')
-        elif len(locators) != 1 or len(clauses) > 1 or len(points) > 1 or (points and not clauses):
+        elif (len(locators) != 1 or len(clauses) > 1 or len(points) > 1 or (points and not clauses)
+              or LOCATOR_LIST.search(locator_text)
+              or re.search(r'\b(?:Phụ lục|Mẫu số|Tiểu mục|Mục)\s+\w', locator_text, re.I)):
             reason = ('UNSUPPORTED_LOCATOR', 'Demo cần đúng một Điều, tùy chọn một khoản và một điểm; chưa hỗ trợ nhiều đích.')
         else:
             key = (locators[0].casefold(), clauses[0].casefold() if clauses else None, points[0].casefold() if points else None)
             targets = units['v1'].get(key, [])
             if len(targets) != 1:
-                reason = ('TARGET_NOT_UNIQUE', 'Không tìm thấy duy nhất vị trí đích trong V1; không tự đoán theo tên gần giống.')
+                reason = _target_location_issue(targets)
             else:
                 target = targets[0]
                 item.update(applicability='APPLIES', target_locator=target['id'], target_unit_ids=[target['unit_id']])
+                item['evidence'].append({'document_id': 'v1', 'source_refs': target['source_refs'],
+                                         'quote': target['content']})
                 if not supported_operation:
                     reason = ('UNSUPPORTED_OPERATION', 'Demo chưa hỗ trợ thao tác này; giữ chỉ dẫn và đích, không tự chuyển thành AMEND.')
                 else:
-                    phrase = PHRASE.search(text)
                     if phrase and target['content'].count(phrase['old']) == 1:
                         item.update(before_text=target['content'], after_text=target['content'].replace(phrase['old'], phrase['new'], 1), after_basis='DERIVED')
                     elif phrase:
@@ -328,8 +444,6 @@ def link_amendments(boundary, *, verified_base_number=None):
                             item['evidence'].append({'document_id': 's', 'source_refs': refs, 'quote': value})
                     else:
                         reason = ('UNSUPPORTED_INSTRUCTION', 'Chưa nhận được một lệnh thay cụm từ hoặc đoạn thay thế trích nguyên văn đóng/mở đầy đủ.')
-                    if item['before_text'] is not None:
-                        item['evidence'].append({'document_id': 'v1', 'source_refs': target['source_refs'], 'quote': target['content']})
         if reason:
             item['review_reason'] = reason[1]
             warnings.append(issue(*reason, aid))

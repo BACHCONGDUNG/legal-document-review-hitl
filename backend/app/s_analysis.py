@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
-from .context import indirect_impact
+from .context.indirect_impact import summary as indirect_summary
 from .context.version_history import version_warnings
 from .s_scope import scope_warnings
 from .schemas.contracts import TargetRetrieval
@@ -76,9 +76,13 @@ class Analysis:
     indirect_conclusion: dict | None = None
 
     def indirect_items(self):
-        return [{'target_id': key, **item}
-                for key, result in self.comparisons.items() if result['indirect'] is not None
-                for item in result['indirect']['items']]
+        """Nhận định gián tiếp của mọi đích, theo đúng phạm vi đã rà soát trong báo cáo."""
+        items = []
+        for key, comparison in self.comparisons.items():
+            run = comparison.get('indirect_review')
+            if run and run.get('state', run.get('status', 'NOT_RUN')) != 'NOT_RUN':
+                items.extend({'target_id': key, **item} for item in run['items'])
+        return items
 
     def target(self, target_id):
         for target in self.lookup['targets']:
@@ -96,6 +100,7 @@ class Analysis:
                 'target_id': None, 'amendment_id': None, 'operation': None,
                 'instruction': entry['instruction'], 'reason': entry['reason'],
                 'detail': entry['detail_reason'], 'mentioned_numbers': entry['mentioned_numbers'],
+                'review_status': 'NEEDS_REVIEW',
             })
         analyzed = 0
         for found in self.lookup['targets']:
@@ -103,7 +108,7 @@ class Analysis:
             attempt = self.latest_attempts.get(key)
             target = {**found, 'target_id': key, 'lookup_status': found['status'],
                       'report': None, 'source_bindings': {}, 'version_id': None,
-                      'selection': None, 'retrieval': None, 'latest_attempt': attempt,
+                      'selection': None, 'retrieval': None, 'indirect_review': None, 'latest_attempt': attempt,
                       'error': attempt['error'] if attempt else None}
             if target['error']:
                 errors.append({'target_id': key, **target['error']})
@@ -113,7 +118,10 @@ class Analysis:
             warnings = {}
             target['instruction_results'] = {}
             if completed:
-                target.update({name: value for name, value in completed.items() if name != 'indirect'})
+                target.update({name: value for name, value in completed.items() if name != 'indirect_review'})
+                if completed['indirect_review'] is not None:
+                    target['indirect_review'] = {key: value for key, value in completed['indirect_review'].items()
+                                                 if key not in {'items', 'references'}}
                 report = target['report']
                 target['status'] = report['status']
                 analyzed += any(result['text_diff'] is not None for result in report['results'])
@@ -139,6 +147,7 @@ class Analysis:
                         'instruction_id': identity, 'target_id': key, 'amendment_id': None,
                         'operation': None, 'instruction': instruction, 'reason': reason,
                         'detail': target['error']['message'] if target['error'] else found['selection_reason'],
+                        'review_status': 'NEEDS_REVIEW',
                     })
                 for result in matched:
                     if result['text_diff'] is None:
@@ -150,18 +159,37 @@ class Analysis:
                             'instruction': instruction,
                             'reason': warning.get('code', 'DIRECT_ANALYSIS_UNAVAILABLE'),
                             'detail': item['review_reason'],
+                            'review_status': 'NEEDS_REVIEW',
+                            'target_locator': item['target_locator'],
                         })
             targets.append(target)
         retrievals = [target['retrieval'] or {} for target in targets]
-        indirect_runs = [(key, result['indirect']) for key, result in self.comparisons.items()
-                         if result['indirect'] is not None]
-        reviewed = any(result['status'] == 'PARTIAL' for _, result in indirect_runs)
-        impacts = self.indirect_items()
-        indirect_warnings = dict.fromkeys(warning for _, result in indirect_runs for warning in result['warnings'])
         retrieval_status = 'NOT_RUN'
         if any(retrieval.get('retrieval_attempted') for retrieval in retrievals):
             retrieval_status = ('COMPLETE' if all(retrieval.get('state') == 'READY'
                                                   for retrieval in retrievals) else 'PARTIAL')
+        indirect_runs = [comparison['indirect_review'] for comparison in self.comparisons.values()
+                         if comparison['indirect_review']]
+        def review_state(run):
+            return run.get('state', run.get('status', 'NOT_RUN'))
+
+        checked = [run for run in indirect_runs if review_state(run) != 'NOT_RUN']
+        indirect_status = 'NOT_RUN'
+        if checked:
+            indirect_status = ('COMPLETE' if len(checked) == len(targets)
+                               and all(review_state(run) == 'COMPLETE' for run in checked)
+                               and not unresolved else 'PARTIAL')
+        indirect_warnings = list(dict.fromkeys(
+            warning for run in indirect_runs
+            for warning in [*run.get('warnings', ()),
+                            *(('INDIRECT_ANALYSIS_LIMIT', message) for message in run.get('issues', ()))]
+        ))
+        impacts = self.indirect_items()
+        references = []
+        for key, comparison in self.comparisons.items():
+            run = comparison['indirect_review']
+            if run and review_state(run) != 'NOT_RUN':
+                references.extend({'target_id': key, **item} for item in run.get('references', ()))
         return {
             'analysis_id': self.analysis_id,
             'amendment_document': self.amendment_document,
@@ -175,21 +203,26 @@ class Analysis:
                                     'FAILED' if not analyzed else
                                     'PARTIAL' if unresolved or errors or any(
                                         t['status'] != 'SUCCESS' for t in targets) else 'COMPLETE'),
-                'retrieval': retrieval_status, 'indirect_analysis': 'PARTIAL' if reviewed else 'NOT_RUN',
+                'retrieval': retrieval_status, 'indirect_analysis': indirect_status,
+                'indirect_snapshot_ids': sorted({run['snapshot_id'] for run in checked if 'snapshot_id' in run}),
+                'indirect_scope': ('VERIFIED_GRAPH_EDGES' if any('snapshot_id' in run for run in checked)
+                                   else None),
             },
             'scope_check': self.scope,
             'version_check': self.versions,
             'targets': targets, 'unresolved_amendments': unresolved,
             'effect_info': self.effects,
-            'indirect_impacts': impacts if reviewed else None,
-            'indirect_summary': indirect_impact.summary(impacts) if impacts else None,
+            'indirect_impacts': impacts if checked else None,
+            'indirect_references': references,
+            'indirect_summary': indirect_summary(impacts) if impacts else None,
             'indirect_conclusion': self.indirect_conclusion,
             'status': 'PARTIAL' if useful else 'FAILED',
             'warnings': [{'code': code, 'message': message} for code, message in [
                 *scope_warnings(self.scope),
                 *version_warnings(self.versions),
-                *(indirect_warnings or (() if reviewed else
-                   [('INDIRECT_ANALYSIS_NOT_RUN', 'Chưa phân tích tác động gián tiếp.')])),
+                *([('INDIRECT_ANALYSIS_NOT_RUN', 'Chưa phân tích tác động gián tiếp.')]
+                  if indirect_status == 'NOT_RUN' else []),
+                *indirect_warnings,
                 *[(code, 'Chưa nhận diện được chỉ dẫn thuộc mẫu hỗ trợ.') for code in self.lookup['issues']],
             ]],
             'errors': errors,
@@ -208,7 +241,7 @@ class Analysis:
             'report': report, 'source_bindings': bindings,
             'selection': selection, 'version_id': bindings['v1']['version_id'],
             'retrieval': target_retrieval(report, context),
-            'indirect': indirect,
+            'indirect_review': indirect,
         }
 
 

@@ -39,13 +39,13 @@ def conclude_indirect_impacts(impacts, model, deadline, *, transport=None):
             text=f"{related['number']} · {related['locator']}: {basis['text']}",
             evidence_ids=[entry['id'] for entry in evidence], evidence=evidence,
         )
-    result = dict(state='NEEDS_REVIEW', issue=None, statements=[], verified_claim_count=len(claims),
-                  review_count=review_count)
+    mode = 'LLM_HTTP_SIMULATED' if transport is not None else model.mode
+    result = dict(state='NEEDS_REVIEW', mode=mode, issue=None, statements=[],
+                  verified_claim_count=len(claims), review_count=review_count)
     if not claims:
         return result
-    mode = model.mode
     try:
-        if mode != 'LLM_LIVE':
+        if model.mode != 'LLM_LIVE':
             selected = list(claims)[:8]
         else:
             # Text and document IDs are server-projected, never accepted back from the model.

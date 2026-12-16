@@ -28,6 +28,10 @@ C1 nhận A trước/sau, Text Diff và đoạn B định danh từ nguồn đã
 
 C2 nhận các nhận định đã kiểm chứng, lấy tối đa tám ID theo lượt tổng hợp. Backend dựng từng câu và gắn ID bằng chứng thuộc đúng nhận định. Nội dung trả về nằm trong `indirect_conclusion`. Mục cần rà soát vẫn xem được trong kết quả theo quy tắc, kèm nguyên văn và vị trí nguồn còn có. Mỗi cập nhật đối chiếu tính lại kết luận cấp S. Đọc lại báo cáo dùng kết quả đã lưu.
 
+Kết luận của quy tắc được lấy từ đúng trường: luồng rà soát đồ thị giữ `status` ở `NEEDS_REVIEW` vì quyết định cuối thuộc về người rà soát, còn kết luận của `verify_change` nằm ở `impact_status` với `impact_basis = RULE_VERIFIED`. C1 kiểm chứng theo kết luận đó, nên một nhận định `POTENTIALLY_AFFECTED` vẫn vào được kết luận cấp S trong khi người dùng vẫn phải rà soát. Nhận định không có quy tắc đánh giá (`impact_basis = NO_RULE_FOR_RELATION`) không có kết luận để kiểm chứng nên được tính vào phần cần rà soát.
+
+`indirect_conclusion.mode` ghi chế độ thực thi của lượt tổng hợp: `LLM_MOCK`, `LLM_HTTP_SIMULATED` hoặc `LLM_LIVE`. Giao diện in nhãn chế độ ngay tại phần kết luận, vì nhãn "S mô phỏng" chỉ nói về nguồn S chứ không nói về chế độ gọi mô hình.
+
 ## Chạy lại ca RG-04
 
 Ca này dùng `rg04-s-mo-phong.docx` để thay “Sổ địa chính” bằng “Cơ sở dữ liệu” trong điểm a khoản 1 Điều 6 của bản V1 `99_2022_NĐ-CP-159372.docx`. B là khoản 2 Điều 23 trong `21_2021_NĐ-CP-147004.docx`. Hai DOCX trong kho được kiểm hash và trích đoạn. Script lấy cạnh RG-04 có sẵn và đưa Text Diff thực tế của S mô phỏng qua `verify_change` của PR #22.

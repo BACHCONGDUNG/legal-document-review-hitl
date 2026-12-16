@@ -264,16 +264,8 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
         nodes, edges = getattr(graph, 'nodes', None), getattr(graph, 'edges', None)
         return None if nodes is None or edges is None else VersionHistory(nodes, edges)
 
-    def semantic_rule_edges():
-        if knowledge_results is None:
-            return None
-        try:
-            return require_document_graph().rule_edges
-        except HTTPException:
-            return []
-
     add_analysis_routes(app, catalog, _inspect_upload, compare_with_context, service.context, decorate_lookup,
-                        semantic_edges=semantic_rule_edges if knowledge_results is not None else None,
+                        require_graph=require_document_graph, snapshot_root=snapshot_root,
                         version_history=document_version_history,
                         impact_evaluator=impact_evaluator, impact_model=impact_model or service.semantic_model,
                         impact_transport=impact_transport)
