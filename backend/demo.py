@@ -18,6 +18,13 @@ app.state.analysis_runner = run_demo_analysis
 app.add_api_route('/api/compare', compare_documents, methods=['POST'])
 
 SAMPLES = {
+    'case_10': {
+        'label': 'Giao dịch bảo đảm – một S sửa hai văn bản',
+        'document_number': '08/2014/TT-BTP',
+        'v1': None,
+        's': '08_2014_TT-BTP.docx',
+        's_only': True,
+    },
     'case_01': {'label': 'Đo đạc và bản đồ · có chỉ dẫn nhắm văn bản khác',
                 'v1': '34_2017_TT-BTC_v1.docx', 's': '33_2019_TT-BTC_amendment.docx'},
     'case_02': {'label': 'Ngân hàng · sửa khoản 5 Điều 16',
@@ -43,7 +50,7 @@ def demo_config():
 
 @app.get('/api/demo/files/{case}/{role}')
 def sample_file(case: str, role: str):
-    if case not in SAMPLES or role not in {'v1', 's'}:
+    if case not in SAMPLES or role not in {'v1', 's'} or not SAMPLES[case].get(role):
         raise HTTPException(404, detail='Không có tài liệu mẫu này.')
     path = ROOT / 'data' / 'raw' / case / SAMPLES[case][role]
     if not path.is_file():

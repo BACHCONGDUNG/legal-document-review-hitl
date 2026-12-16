@@ -1,800 +1,813 @@
-import {createGraphRenderer, relationStyles} from './document-graph-renderer.js';
 import {
+  ALL_RELATION_TYPES,
   DIRECT_RELATION_TYPES,
   EDGE_FILTER_MODES,
   RELATION_LABELS,
+  SEMANTIC_RELATION_TYPE,
   computeFilteredStats,
   getEnabledTypesForFilter,
   normalizeOverviewPayload,
 } from '../services/graph-data.js';
+import {relationStyles} from './document-graph-renderer.js';
 
-const spacing = 23;
+const endpoint = '/api/demo/document-graph/overview';
+const fmt = new Intl.NumberFormat('vi-VN');
 
-export function arrange(nodes, edges) {
-  const adjacency = nodes.map(() => new Set());
-  for (const [from, to] of edges) {
-    adjacency[from].add(to);
-    adjacency[to].add(from);
+const DEFAULT_EDGE_STYLE = {
+  AMENDS: {color: '#b45309', dash: []},
+  SUPPLEMENTS: {color: '#18766c', dash: []},
+  REPEALS: {color: '#b91c1c', dash: []},
+  CITES: {color: '#1d4ed8', dash: []},
+  BASIS: {color: '#0f766e', dash: []},
+  SEMANTIC: {color: '#7c3aed', dash: [6, 4]},
+};
+
+function getEdgeStyle(type) {
+  const fromRenderer = relationStyles?.[type];
+  const fallback = DEFAULT_EDGE_STYLE[type] || {color: '#18766c', dash: []};
+  return {
+    color: fromRenderer?.color || fallback.color,
+    dash: type === SEMANTIC_RELATION_TYPE
+      ? (fromRenderer?.dash?.length ? fromRenderer.dash : [6, 4])
+      : (fromRenderer?.dash || []),
+  };
+}
+
+function computeGraphLayout(nodes, edges) {
+  const count = nodes.length;
+  if (!count) return [];
+  const positions = new Array(count);
+  const degree = new Array(count).fill(0);
+  const adj = Array.from({length: count}, () => []);
+
+  for (const [u, v] of edges) {
+    if (u === v) continue;
+    degree[u] += 1;
+    degree[v] += 1;
+    adj[u].push(v);
+    adj[v].push(u);
   }
-  const order = nodes.map((_, i) => i).sort((a, b) => adjacency[b].size - adjacency[a].size);
-  const groupIndex = new Int32Array(nodes.length).fill(-1);
-  const seeds = [];
-  const groups = [];
-  const queue = [];
-  function startGroup(node) {
-    groupIndex[node] = groups.length;
-    groups.push([node]);
-    queue.push(node);
+
+  // Deterministic placement: connected nodes in inner rings, isolated nodes in outer ring
+  const connected = [];
+  const isolated = [];
+  for (let i = 0; i < count; i++) {
+    if (degree[i] > 0) connected.push(i);
+    else isolated.push(i);
   }
-  for (const node of order) {
-    if (seeds.length >= Math.ceil(Math.sqrt(nodes.length) / 2) || adjacency[node].size < 4) break;
-    if (seeds.some(seed => adjacency[node].has(seed))) continue;
-    seeds.push(node);
-    startGroup(node);
-  }
-  function spread() {
-    for (let i = 0; i < queue.length; i++) {
-      const node = queue[i];
-      for (const peer of adjacency[node]) {
-        if (groupIndex[peer] !== -1) continue;
-        groupIndex[peer] = groupIndex[node];
-        groups[groupIndex[node]].push(peer);
-        queue.push(peer);
+  connected.sort((a, b) => degree[b] - degree[a] || a - b);
+
+  const innerRadius = Math.max(180, Math.sqrt(Math.max(connected.length, 1)) * 58);
+  connected.forEach((idx, rank) => {
+    const ring = rank === 0 ? 0 : Math.floor(Math.sqrt(rank));
+    const angle = rank * 2.399963229728653; // Golden angle for even spread
+    const r = rank === 0 ? 0 : Math.min(innerRadius, 55 + ring * 48);
+    positions[idx] = {x: Math.cos(angle) * r, y: Math.sin(angle) * r};
+  });
+
+  // Light spring relaxation for connected nodes (fixed iterations, deterministic)
+  for (let iter = 0; iter < 35 && connected.length > 1; iter++) {
+    const dispX = new Float64Array(count);
+    const dispY = new Float64Array(count);
+    for (let i = 0; i < connected.length; i++) {
+      const u = connected[i];
+      for (let j = i + 1; j < connected.length; j++) {
+        const v = connected[j];
+        let dx = positions[u].x - positions[v].x;
+        let dy = positions[u].y - positions[v].y;
+        let dist = Math.hypot(dx, dy) || 0.01;
+        if (dist < 140) {
+          const force = (140 - dist) * 0.08;
+          dx = (dx / dist) * force;
+          dy = (dy / dist) * force;
+          dispX[u] += dx;
+          dispY[u] += dy;
+          dispX[v] -= dx;
+          dispY[v] -= dy;
+        }
       }
     }
-    queue.length = 0;
-  }
-  spread();
-  const isolates = [];
-  for (const node of order) {
-    if (groupIndex[node] !== -1) continue;
-    if (adjacency[node].size === 0) {
-      isolates.push(node);
-      continue;
+    for (const [u, v] of edges) {
+      if (u === v) continue;
+      const dx = positions[v].x - positions[u].x;
+      const dy = positions[v].y - positions[u].y;
+      const dist = Math.hypot(dx, dy) || 0.01;
+      const force = (dist - 110) * 0.04;
+      const fx = (dx / dist) * force;
+      const fy = (dy / dist) * force;
+      dispX[u] += fx;
+      dispY[u] += fy;
+      dispX[v] -= fx;
+      dispY[v] -= fy;
     }
-    startGroup(node);
-    spread();
+    for (const idx of connected) {
+      positions[idx].x += Math.max(-18, Math.min(18, dispX[idx]));
+      positions[idx].y += Math.max(-18, Math.min(18, dispY[idx]));
+    }
   }
-  groups.sort((a, b) => b.length - a.length);
-  if (isolates.length) groups.push(isolates);
 
-  const positions = new Array(nodes.length);
-  const shelfWidth = Math.max(2, Math.ceil(Math.sqrt(Math.max(1, nodes.length)) * 1.6));
-  let left = 1;
-  let top = 1;
-  let shelfHeight = 0;
-  let extentX = 2;
-  for (const group of groups) {
-    const cols = Math.max(1, Math.ceil(Math.sqrt(group.length * 1.45)));
-    const rows = Math.ceil(group.length / cols);
-    if (left > 1 && left + cols > shelfWidth) {
-      left = 1;
-      top += shelfHeight + 1;
-      shelfHeight = 0;
-    }
-    group.forEach((node, i) => {
-      const dx = ((node * 19) % 13 - 6) / 35;
-      const dy = ((node * 29) % 11 - 5) / 35;
-      positions[node] = [(left + i % cols + dx) * spacing, (top + Math.floor(i / cols) + dy) * spacing];
-    });
-    left += cols + 1;
-    extentX = Math.max(extentX, left);
-    shelfHeight = Math.max(shelfHeight, rows);
-  }
-  return {positions, width: extentX * spacing, height: (top + shelfHeight + 1) * spacing};
+  const outerBase = innerRadius + 95;
+  isolated.forEach((idx, rank) => {
+    const perRing = Math.max(18, Math.floor((2 * Math.PI * outerBase) / 42));
+    const ringIndex = Math.floor(rank / perRing);
+    const slot = rank % perRing;
+    const r = outerBase + ringIndex * 44;
+    const angle = (2 * Math.PI * slot) / perRing + ringIndex * 0.25;
+    positions[idx] = {x: Math.cos(angle) * r, y: Math.sin(angle) * r};
+  });
+
+  return positions;
 }
 
-export function edgeGeometry(positions, edges) {
-  const parallel = new Map();
-  const totals = new Map();
-  const pair = (from, to) => Math.min(from, to) + ':' + Math.max(from, to);
-  for (const [from, to] of edges) {
-    const key = pair(from, to);
-    totals.set(key, (totals.get(key) || 0) + 1);
-  }
-  return edges.map(([from, to, type]) => {
-    const key = pair(from, to);
-    const lane = parallel.get(key) || 0;
-    parallel.set(key, lane + 1);
-    const [ax, ay] = positions[from];
-    const [bx, by] = positions[to];
-    const dx = bx - ax;
-    const dy = by - ay;
-    const length = Math.hypot(dx, dy) || 1;
-    const offset = (lane - (totals.get(key) - 1) / 2) * 5 * (from < to ? 1 : -1);
-    return {
-      from, to, type, ax, ay, bx, by,
-      mx: (ax + bx) / 2 - dy / length * offset,
-      my: (ay + by) / 2 + dx / length * offset,
-    };
-  });
+function createLegendLineSvg(color, dashed) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', '28');
+  svg.setAttribute('height', '10');
+  svg.setAttribute('viewBox', '0 0 28 10');
+  svg.setAttribute('aria-hidden', 'true');
+  const line = document.createElementNS(ns, 'line');
+  line.setAttribute('x1', '1');
+  line.setAttribute('y1', '5');
+  line.setAttribute('x2', '27');
+  line.setAttribute('y2', '5');
+  line.setAttribute('stroke', color);
+  line.setAttribute('stroke-width', '2.5');
+  if (dashed) line.setAttribute('stroke-dasharray', '5 3');
+  svg.append(line);
+  return svg;
 }
 
-function createLegendElement(make) {
-  const legend = make('div', undefined, 'graph-legend');
-  legend.setAttribute('aria-label', 'Chú giải ký hiệu sơ đồ');
+export function createGraphOverview(
+  container,
+  make,
+  request,
+  onSelectNode,
+  filterHost,
+  onFilterChange
+) {
+  let model = null;
+  let positions = [];
+  let loadRun = 0;
+  let loading = false;
+  let loadError = null;
+  let filterMode = EDGE_FILTER_MODES.BOTH;
+  let selectedIndex = -1;
+  let hoveredIndex = -1;
+  let popoverOpen = false;
+  let expanded = false;
 
-  const items = [
-    {
-      label: 'Quan hệ văn bản (nét liền · A → B: văn bản A tác động/dẫn chiếu B)',
-      color: relationStyles.AMENDS.color,
-      dash: '',
-      arrow: true,
-    },
-    {
-      label: 'Quan hệ ngữ nghĩa (nét đứt · cạnh hai chiều, liên kết quy định giữa A và B)',
-      color: relationStyles.SEMANTIC.color,
-      dash: '7 3 2 3',
-      arrow: false,
-    },
-  ];
+  // Camera state preserved when opening/closing the overview popover
+  const camera = {x: 0, y: 0, zoom: 1};
 
-  for (const item of items) {
-    const entry = make('span', undefined, 'graph-legend-item');
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('width', '36');
-    svg.setAttribute('height', '12');
-    svg.setAttribute('viewBox', '0 0 36 12');
-    svg.setAttribute('aria-hidden', 'true');
-    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    line.setAttribute('x1', '1');
-    line.setAttribute('y1', '6');
-    line.setAttribute('x2', item.arrow ? '29' : '35');
-    line.setAttribute('y2', '6');
-    line.setAttribute('stroke', item.color);
-    line.setAttribute('stroke-width', '2.4');
-    if (item.dash) line.setAttribute('stroke-dasharray', item.dash);
-    svg.append(line);
-    if (item.arrow) {
-      const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      arrow.setAttribute('d', 'M 27 2 L 35 6 L 27 10 z');
-      arrow.setAttribute('fill', item.color);
-      svg.append(arrow);
-    }
-    entry.append(svg, make('span', item.label));
-    legend.append(entry);
-  }
-
-  const nodeAvailable = make('span', undefined, 'graph-legend-item');
-  const dotAvail = make('span', '', 'graph-legend-dot available');
-  nodeAvailable.append(dotAvail, make('span', 'Văn bản có toàn văn'));
-
-  const nodeMissing = make('span', undefined, 'graph-legend-item');
-  const dotMiss = make('span', '', 'graph-legend-dot missing');
-  nodeMissing.append(dotMiss, make('span', 'Chưa có toàn văn'));
-
-  legend.append(nodeAvailable, nodeMissing);
-  return legend;
-}
-
-export function createGraphOverview(container, make, request, openNodeDetail, filterPanel, onFilterChange, onStateNotice) {
-  const number = new Intl.NumberFormat('vi-VN');
-  const percent = new Intl.NumberFormat('vi-VN', {style: 'percent'});
-
-  // 1. Non-action Overview Info Trigger + Accessible Hover/Focus/Touch Popover
-  const infoAnchor = make('div', undefined, 'graph-info-anchor');
-  const infoTrigger = make('div', 'ⓘ Tổng quan dữ liệu đồ thị', 'graph-info-trigger');
-  infoTrigger.tabIndex = 0;
-  infoTrigger.setAttribute('role', 'button');
-  infoTrigger.setAttribute('aria-expanded', 'false');
-  infoTrigger.setAttribute('aria-controls', 'graph-overview-info-popover');
-  infoTrigger.setAttribute('aria-label', 'Thông tin tổng quan đồ thị. Di chuột, đưa tiêu điểm hoặc chạm để xem; bấm không thực hiện hành động.');
-
-  const infoPopover = make('div', undefined, 'graph-info-popover');
-  infoPopover.id = 'graph-overview-info-popover';
-  infoPopover.setAttribute('role', 'region');
-  infoPopover.setAttribute('aria-label', 'Chi tiết số liệu tổng quan đồ thị');
-  infoPopover.hidden = true;
-  infoAnchor.append(infoTrigger, infoPopover);
-
-  let touchPinned = false;
-  function setInfoOpen(open) {
-    infoPopover.hidden = !open;
-    infoTrigger.setAttribute('aria-expanded', String(open));
-  }
-
-  // Click performs NO action
-  infoTrigger.addEventListener('click', event => {
-    event.preventDefault();
-  });
-
-  // Mouse hover opens/closes
-  infoAnchor.addEventListener('mouseenter', () => {
-    if (!touchPinned) setInfoOpen(true);
-  });
-  infoAnchor.addEventListener('mouseleave', () => {
-    if (!touchPinned && !infoAnchor.contains(document.activeElement)) setInfoOpen(false);
-  });
-
-  // Keyboard focus opens/closes
-  infoAnchor.addEventListener('focusin', () => setInfoOpen(true));
-  infoAnchor.addEventListener('focusout', event => {
-    if (!infoAnchor.contains(event.relatedTarget)) {
-      touchPinned = false;
-      setInfoOpen(false);
-    }
-  });
-  infoAnchor.addEventListener('keydown', event => {
-    if (event.key === 'Escape') {
-      touchPinned = false;
-      setInfoOpen(false);
-    }
-  });
-
-  // Touch screen support
-  infoTrigger.addEventListener('pointerdown', event => {
-    if (event.pointerType === 'touch' || event.pointerType === 'pen') {
-      event.preventDefault();
-      touchPinned = !touchPinned;
-      setInfoOpen(touchPinned);
-    }
-  });
-  document.addEventListener('pointerdown', event => {
-    if (touchPinned && !infoAnchor.contains(event.target)) {
-      touchPinned = false;
-      setInfoOpen(false);
-    }
-  });
-
-  // 2. Three-option Edge Filter ("Quan hệ văn bản", "Quan hệ ngữ nghĩa", "Cả hai") + Fixed Legend
-  let currentFilterMode = EDGE_FILTER_MODES.BOTH;
-  let enabled = getEnabledTypesForFilter(currentFilterMode);
-
+  // --- 1. Filter bar + Data Overview Popover (in filterHost) ---
   const filterBar = make('div', undefined, 'graph-filter-bar');
-  const filterGroup = make('div', undefined, 'graph-filter-radios');
+
+  const filterGroup = make('div', undefined, 'graph-control-group');
   filterGroup.setAttribute('role', 'radiogroup');
-  filterGroup.setAttribute('aria-label', 'Bộ lọc loại cạnh quan hệ');
+  filterGroup.setAttribute('aria-label', 'Bộ lọc loại quan hệ');
+  filterGroup.append(make('span', 'Bộ lọc cạnh:', 'graph-group-label'));
 
   const filterOptions = [
-    {mode: EDGE_FILTER_MODES.DOCUMENT, label: 'Quan hệ văn bản'},
-    {mode: EDGE_FILTER_MODES.SEMANTIC, label: 'Quan hệ ngữ nghĩa'},
-    {mode: EDGE_FILTER_MODES.BOTH, label: 'Cả hai'},
+    {mode: EDGE_FILTER_MODES.BOTH, label: 'Tất cả quan hệ'},
+    {mode: EDGE_FILTER_MODES.DOCUMENT, label: 'Chỉ quan hệ văn bản'},
+    {mode: EDGE_FILTER_MODES.SEMANTIC, label: 'Chỉ quan hệ ngữ nghĩa'},
   ];
-
   const filterButtons = new Map();
+
   for (const opt of filterOptions) {
     const btn = make('button', opt.label, 'graph-filter-option');
     btn.type = 'button';
     btn.setAttribute('role', 'radio');
-    btn.setAttribute('aria-checked', String(opt.mode === currentFilterMode));
-    btn.disabled = true;
+    btn.setAttribute('aria-checked', String(opt.mode === filterMode));
     btn.addEventListener('click', () => {
-      if (currentFilterMode === opt.mode) return;
-      currentFilterMode = opt.mode;
-      enabled = getEnabledTypesForFilter(currentFilterMode);
+      if (filterMode === opt.mode) return;
+      filterMode = opt.mode;
       for (const [m, el] of filterButtons.entries()) {
-        el.setAttribute('aria-checked', String(m === currentFilterMode));
+        el.setAttribute('aria-checked', String(m === filterMode));
       }
-      applyFilterUpdate();
+      updateOverviewTable();
+      renderCanvas();
+      if (typeof onFilterChange === 'function') onFilterChange();
     });
     filterButtons.set(opt.mode, btn);
     filterGroup.append(btn);
   }
 
+  // Floating Overview Dialog anchor (Click-only toggle; NEVER opens on hover or focus)
+  const infoAnchor = make('div', undefined, 'graph-info-anchor');
+  const infoTrigger = make('button', 'Tổng quan dữ liệu', 'secondary graph-info-trigger');
+  infoTrigger.type = 'button';
+  infoTrigger.setAttribute('aria-expanded', 'false');
+  infoTrigger.setAttribute('aria-haspopup', 'dialog');
+
+  const popover = make('div', undefined, 'graph-info-popover');
+  popover.setAttribute('role', 'dialog');
+  popover.setAttribute('aria-label', 'Tổng quan dữ liệu đồ thị');
+  popover.hidden = true;
+
+  const popoverHead = make('div', undefined, 'graph-popover-head');
+  const closeBtn = make('button', 'Đóng', 'secondary graph-popover-close');
+  closeBtn.type = 'button';
+  popoverHead.append(make('h4', 'Tổng quan dữ liệu'), closeBtn);
+
+  const table = make('table', undefined, 'graph-overview-table');
+  const thead = make('thead');
+  const headRow = make('tr');
+  headRow.append(
+    make('th', 'Chỉ số', 'col-metric'),
+    make('th', 'Đã nạp', 'col-num'),
+    make('th', 'Đang hiển thị', 'col-num')
+  );
+  thead.append(headRow);
+  const tbody = make('tbody');
+  table.append(thead, tbody);
+
+  popover.append(popoverHead, table);
+  infoAnchor.append(infoTrigger, popover);
   filterBar.append(filterGroup, infoAnchor);
-  const legend = createLegendElement(make);
-  filterPanel.append(filterBar, legend);
 
-  // 3. Stage, Toolbar, Overlap Disambiguation & Selection Bar
-  const toolbar = make('div', undefined, 'graph-overview-tools');
-  const message = make('p', undefined, 'meta');
-  message.setAttribute('role', 'status');
-  const overlapPicker = make('div', undefined, 'graph-overlap-picker');
-  overlapPicker.hidden = true;
-  const stage = make('div', undefined, 'graph-overview-stage');
-  const canvas = make('canvas', undefined, 'graph-overview-canvas');
-  canvas.tabIndex = 0;
-  canvas.setAttribute('aria-label', 'Sơ đồ toàn bộ đồ thị văn bản');
-  const map = make('canvas', undefined, 'graph-minimap');
-  map.setAttribute('aria-label', 'Bản đồ nhỏ của khung đang xem');
-  const tooltip = make('div', '', 'graph-overview-tooltip');
-  tooltip.hidden = true;
-  stage.append(canvas, map, tooltip);
+  // Legend distinguishing nodes & two relation groups by BOTH color and line style
+  const legend = make('div', undefined, 'graph-legend');
+  const nodeAvailItem = make('span', undefined, 'graph-legend-item');
+  nodeAvailItem.append(make('span', undefined, 'graph-legend-dot available'), make('span', 'Có toàn văn'));
+  const nodeMissItem = make('span', undefined, 'graph-legend-item');
+  nodeMissItem.append(make('span', undefined, 'graph-legend-dot missing'), make('span', 'Chưa có toàn văn'));
 
-  const selected = make('div', undefined, 'graph-overview-selection');
-  selected.setAttribute('aria-live', 'polite');
+  const docEdgeItem = make('span', undefined, 'graph-legend-item');
+  docEdgeItem.append(
+    createLegendLineSvg('#18766c', false),
+    make('span', 'Quan hệ văn bản (nét liền · Sửa đổi, Bổ sung, Bãi bỏ, Dẫn chiếu, Căn cứ)')
+  );
 
-  const ctx = canvas.getContext('2d');
-  const mapCtx = map.getContext('2d');
+  const semEdgeItem = make('span', undefined, 'graph-legend-item');
+  semEdgeItem.append(
+    createLegendLineSvg('#7c3aed', true),
+    make('span', 'Quan hệ ngữ nghĩa (nét đứt · hai chiều)')
+  );
 
-  let overviewModel = null;
-  let renderer = null;
-  let layout = null;
-  let pending = null;
-  let mapTransform = null;
-  let width = 1, height = 1, dpr = 1, fitScale = 1;
-  let scale = 1, x = 0, y = 0, frame = 0, idleTimer = 0;
-  let active = null, pointer = null, detailed = false, hasFittedOnce = false;
+  legend.append(nodeAvailItem, nodeMissItem, docEdgeItem, semEdgeItem);
+  filterHost.replaceChildren(filterBar, legend);
 
-  function button(label, action, css = 'secondary') {
-    const control = make('button', label, css);
-    control.type = 'button';
-    control.addEventListener('click', action);
-    return control;
+  function setPopoverOpen(nextOpen, {restoreFocus = false} = {}) {
+    if (popoverOpen === nextOpen) return;
+    popoverOpen = nextOpen;
+    popover.hidden = !popoverOpen;
+    infoTrigger.setAttribute('aria-expanded', String(popoverOpen));
+    if (popoverOpen) {
+      updateOverviewTable();
+    } else if (restoreFocus) {
+      infoTrigger.focus();
+    }
+    // Intentionally do NOT modify camera.x, camera.y, camera.zoom, or selectedIndex
   }
 
-  function renderInfoPopover() {
-    infoPopover.replaceChildren();
-    if (!overviewModel) {
-      infoPopover.append(make('p', 'Đang tải thông tin tổng quan đồ thị…', 'meta'));
+  infoTrigger.addEventListener('click', event => {
+    event.stopPropagation();
+    setPopoverOpen(!popoverOpen);
+  });
+  closeBtn.addEventListener('click', () => setPopoverOpen(false, {restoreFocus: true}));
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && popoverOpen) {
+      event.preventDefault();
+      setPopoverOpen(false, {restoreFocus: true});
+    }
+  });
+
+  document.addEventListener('click', event => {
+    if (popoverOpen && !infoAnchor.contains(event.target)) {
+      setPopoverOpen(false);
+    }
+  });
+
+  function addTableRow(metricText, loadedText, visibleText, isSubRow = false) {
+    const tr = make('tr', undefined, isSubRow ? 'sub-row' : undefined);
+    tr.append(
+      make('td', metricText, 'col-metric'),
+      make('td', loadedText, 'col-num'),
+      make('td', visibleText, 'col-num')
+    );
+    tbody.append(tr);
+  }
+
+  function updateOverviewTable() {
+    tbody.replaceChildren();
+    if (!model) {
+      addTableRow('Trạng thái dữ liệu', loading ? 'Đang tải…' : 'Chưa có dữ liệu', '—');
       return;
     }
-    const filtered = computeFilteredStats(overviewModel, enabled);
+    const enabled = getEnabledTypesForFilter(filterMode);
+    const stats = computeFilteredStats(model, enabled);
 
-    infoPopover.append(make('h4', 'Tổng quan dữ liệu sơ đồ văn bản'));
-
-    const table = make('table', undefined, 'graph-overview-table');
-    const thead = make('thead');
-    const headRow = make('tr');
-    headRow.append(
-      make('th', 'Chỉ số'),
-      make('th', 'Dữ liệu đã nạp'),
-      make('th', 'Đang hiển thị')
+    addTableRow('Tổng số văn bản (nút)', fmt.format(model.totalNodes), fmt.format(stats.visibleNodes));
+    addTableRow('Tổng số quan hệ (cạnh)', fmt.format(model.totalEdges), fmt.format(stats.visibleEdges));
+    addTableRow(
+      'Quan hệ văn bản trực tiếp',
+      fmt.format(model.documentRelationCount),
+      fmt.format(stats.visibleDocumentEdges)
     );
-    thead.append(headRow);
-    table.append(thead);
-
-    const tbody = make('tbody');
-    function addRow(label, loadedText, visibleText, sub = false) {
-      const tr = make('tr', undefined, sub ? 'sub-row' : '');
-      tr.append(
-        make('td', label),
-        make('td', loadedText),
-        make('td', visibleText)
-      );
-      tbody.append(tr);
-    }
-
-    addRow(
-      'Tổng số văn bản / nút',
-      number.format(overviewModel.totalNodes),
-      number.format(filtered.visibleNodes)
-    );
-    addRow(
-      'Tổng số cạnh',
-      number.format(overviewModel.totalEdges),
-      number.format(filtered.visibleEdges)
-    );
-    addRow(
-      'Cạnh quan hệ văn bản',
-      number.format(overviewModel.documentRelationCount),
-      number.format(filtered.visibleDocumentEdges)
-    );
-    addRow(
-      'Cạnh quan hệ ngữ nghĩa',
-      overviewModel.semanticSummaryText,
-      overviewModel.semanticLoaded
-        ? number.format(filtered.visibleSemanticEdges)
-        : 'Chưa nạp dữ liệu quan hệ ngữ nghĩa'
-    );
-
-    for (const type of DIRECT_RELATION_TYPES) {
-      const loadedCount = overviewModel.byType.get(type) || 0;
-      const visibleCount = filtered.visibleByType.get(type) || 0;
-      addRow(
-        '· ' + (RELATION_LABELS[type] || type),
-        number.format(loadedCount),
-        number.format(visibleCount),
+    for (const relType of DIRECT_RELATION_TYPES) {
+      addTableRow(
+        RELATION_LABELS[relType] || relType,
+        fmt.format(model.byType.get(relType) || 0),
+        fmt.format(stats.visibleByType.get(relType) || 0),
         true
       );
     }
-    table.append(tbody);
-    infoPopover.append(table);
-
-    if (!overviewModel.semanticLoaded) {
-      infoPopover.append(
-        make('p', 'Chưa nạp dữ liệu quan hệ ngữ nghĩa; chỉ số trên không khẳng định toàn kho không có quan hệ ngữ nghĩa.', 'meta')
-      );
-    }
-
-    if (overviewModel.provenance.length) {
-      const metaList = make('dl', undefined, 'graph-provenance-list');
-      for (const item of overviewModel.provenance) {
-        metaList.append(make('dt', item.label), make('dd', item.value));
-      }
-      infoPopover.append(metaList);
-    } else {
-      infoPopover.append(make('p', 'Nguồn/mốc dựng: Backend chưa trả trường snapshot riêng.', 'meta'));
+    addTableRow(
+      'Quan hệ ngữ nghĩa',
+      model.semanticLoadedCell,
+      model.semanticLoaded ? fmt.format(stats.visibleSemanticEdges) : 'Chưa nạp'
+    );
+    for (const prov of model.provenance || []) {
+      addTableRow(prov.label, prov.value, '—', true);
     }
   }
 
-  function updateSelection() {
-    if (active === null || !overviewModel || !renderer) {
-      selected.replaceChildren();
+  // --- 2. State banners + Separate Zoom Controls + Canvas (in container) ---
+  const stateBox = make('div', undefined, 'graph-state-box');
+  stateBox.setAttribute('aria-live', 'polite');
+
+  const zoomTools = make('div', undefined, 'graph-overview-tools graph-control-group');
+  zoomTools.setAttribute('role', 'group');
+  zoomTools.setAttribute('aria-label', 'Điều khiển thu phóng đồ thị');
+  zoomTools.append(make('span', 'Thu phóng:', 'graph-group-label'));
+
+  const zoomOutBtn = make('button', 'Thu nhỏ (−)', 'secondary');
+  zoomOutBtn.type = 'button';
+  const zoomLabel = make('span', '100%', 'graph-zoom-value');
+  const zoomInBtn = make('button', 'Phóng to (+)', 'secondary');
+  zoomInBtn.type = 'button';
+  const fitBtn = make('button', 'Vừa khung hình', 'secondary');
+  fitBtn.type = 'button';
+  const expandBtn = make('button', 'Toàn màn hình', 'secondary');
+  expandBtn.type = 'button';
+  expandBtn.setAttribute('aria-pressed', 'false');
+
+  zoomTools.append(zoomOutBtn, zoomLabel, zoomInBtn, fitBtn, expandBtn);
+
+  const stage = make('div', undefined, 'graph-overview-stage');
+  const canvas = make('canvas', undefined, 'graph-overview-canvas');
+  canvas.tabIndex = 0;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', 'Sơ đồ tổng quan các văn bản và quan hệ pháp luật');
+
+  const minimap = make('canvas', undefined, 'graph-minimap');
+  minimap.setAttribute('aria-hidden', 'true');
+
+  const tooltip = make('div', undefined, 'graph-overview-tooltip');
+  tooltip.hidden = true;
+
+  stage.append(canvas, minimap, tooltip);
+
+  const selectionBar = make('div', undefined, 'graph-overview-selection');
+  const selectionText = make('span', 'Nhấp vào một nút văn bản trên đồ thị để xem thông tin hoặc mở chi tiết.', 'meta');
+  const inspectBtn = make('button', 'Xem quanh văn bản này', 'primary-compact');
+  inspectBtn.type = 'button';
+  inspectBtn.hidden = true;
+  inspectBtn.addEventListener('click', () => {
+    if (model && selectedIndex >= 0 && model.nodes[selectedIndex]) {
+      onSelectNode(model.nodes[selectedIndex].id);
+    }
+  });
+  selectionBar.append(selectionText, inspectBtn);
+
+  container.replaceChildren(stateBox, zoomTools, stage, selectionBar);
+
+  function renderStateBanners() {
+    stateBox.replaceChildren();
+    if (loading) {
+      const banner = make('div', 'Đang tải dữ liệu đồ thị quan hệ…', 'graph-state-banner');
+      banner.setAttribute('role', 'status');
+      stateBox.append(banner);
       return;
     }
-    const node = overviewModel.nodes[active];
-    const edges = renderer.incident[active].filter(edge => enabled.has(edge.type));
-    const outgoing = edges.filter(edge => edge.from === active).length;
-    selected.replaceChildren(
-      make('strong', node.displayTitle),
-      make('span', `${node.fullTextLabel} · ${number.format(outgoing)} cạnh đi · ${number.format(edges.length - outgoing)} cạnh đến`, 'meta'),
-      button('Mở thông tin văn bản', () => openNodeDetail(node.id, getViewportState()), 'primary-compact'),
-      button('Bỏ chọn', () => {
-        active = null;
-        overlapPicker.hidden = true;
-        updateSelection();
-        redraw();
-      })
-    );
-  }
-
-  function applyFilterUpdate() {
-    if (!overviewModel || !renderer) return;
-    const filtered = computeFilteredStats(overviewModel, enabled);
-    let statusLine = `Đang hiện ${number.format(filtered.visibleNodes)} nút (giữ cả nút đứng riêng) · ${number.format(filtered.visibleEdges)} / ${number.format(overviewModel.totalEdges)} cạnh`;
-    if (currentFilterMode === EDGE_FILTER_MODES.SEMANTIC && !overviewModel.semanticLoaded) {
-      statusLine += ' · Chưa nạp dữ liệu quan hệ ngữ nghĩa';
+    if (loadError) {
+      const banner = make('div', undefined, 'graph-state-banner error');
+      banner.setAttribute('role', 'alert');
+      const retryBtn = make('button', 'Thử lại', 'secondary');
+      retryBtn.type = 'button';
+      retryBtn.addEventListener('click', () => load(true));
+      banner.append(make('span', `Tải dữ liệu đồ thị thất bại: ${loadError}`), retryBtn);
+      stateBox.append(banner);
+      return;
     }
-    message.textContent = statusLine;
-    renderInfoPopover();
-    updateSelection();
-    redraw(true);
-    if (onFilterChange) onFilterChange(enabled);
+    if (!model) return;
+
+    if (model.isEmpty) {
+      const banner = make('div', undefined, 'graph-state-banner warning');
+      const reloadBtn = make('button', 'Tải lại', 'secondary');
+      reloadBtn.type = 'button';
+      reloadBtn.addEventListener('click', () => load(true));
+      banner.append(make('span', 'Chưa nạp dữ liệu đồ thị (0 văn bản).'), reloadBtn);
+      stateBox.append(banner);
+      return;
+    }
+    if (model.hasZeroEdges) {
+      const banner = make(
+        'div',
+        `Đã nạp ${fmt.format(model.totalNodes)} văn bản nhưng đồ thị hiện có 0 cạnh quan hệ.`,
+        'graph-state-banner warning'
+      );
+      stateBox.append(banner);
+    }
+    if (model.semanticDataStatus === 'PILOT') {
+      stateBox.append(
+        make(
+          'div',
+          'Quan hệ ngữ nghĩa đang hiển thị từ dữ liệu pilot (thử nghiệm).',
+          'graph-state-banner warning'
+        )
+      );
+    } else if (model.semanticDataStatus === 'REVIEW_REQUIRED' || model.semanticReview.length > 0) {
+      stateBox.append(
+        make(
+          'div',
+          'Dữ liệu quan hệ ngữ nghĩa có mục cần rà soát trước khi kết luận.',
+          'graph-state-banner warning'
+        )
+      );
+    }
   }
 
-  const zoomValue = make('output', '100%', 'graph-zoom-value');
-  zoomValue.setAttribute('aria-label', 'Mức thu phóng');
-  const panel = container.closest('.document-graph');
-  const expand = button('Toàn màn hình', () => {
-    setExpanded(!panel.classList.contains('graph-expanded'));
-  });
-  expand.setAttribute('aria-pressed', 'false');
-  function setExpanded(expanded) {
-    panel.classList.toggle('graph-expanded', expanded);
-    expand.textContent = expanded ? 'Thoát toàn màn hình' : 'Toàn màn hình';
-    expand.setAttribute('aria-pressed', String(expanded));
+  function updateSelectionBar() {
+    if (!model || selectedIndex < 0 || !model.nodes[selectedIndex]) {
+      selectionText.textContent = 'Nhấp vào một nút văn bản trên đồ thị để xem thông tin hoặc mở chi tiết.';
+      inspectBtn.hidden = true;
+      return;
+    }
+    const n = model.nodes[selectedIndex];
+    const extra = n.title && n.title !== n.displayTitle ? ` · ${n.title}` : '';
+    selectionText.textContent = `Đang chọn: ${n.displayTitle}${extra} (${n.fullTextLabel})`;
+    inspectBtn.hidden = false;
+  }
+
+  function fitToViewport(resetSelection = false) {
+    if (resetSelection) selectedIndex = -1;
+    updateSelectionBar();
+    if (!positions.length) {
+      camera.x = 0;
+      camera.y = 0;
+      camera.zoom = 1;
+      zoomLabel.textContent = '100%';
+      renderCanvas();
+      return;
+    }
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const p of positions) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+    const spanX = Math.max(240, maxX - minX + 120);
+    const spanY = Math.max(200, maxY - minY + 120);
+    const width = canvas.clientWidth || 800;
+    const height = canvas.clientHeight || 520;
+    camera.zoom = Math.max(0.15, Math.min(2.5, Math.min(width / spanX, height / spanY)));
+    camera.x = (minX + maxX) / 2;
+    camera.y = (minY + maxY) / 2;
+    zoomLabel.textContent = `${Math.round(camera.zoom * 100)}%`;
+    renderCanvas();
+  }
+
+  function setZoom(nextZoom, anchorScreenX = null, anchorScreenY = null) {
+    const clamped = Math.max(0.12, Math.min(5, nextZoom));
+    const width = canvas.clientWidth || 800;
+    const height = canvas.clientHeight || 520;
+    if (anchorScreenX !== null && anchorScreenY !== null) {
+      const worldX = camera.x + (anchorScreenX - width / 2) / camera.zoom;
+      const worldY = camera.y + (anchorScreenY - height / 2) / camera.zoom;
+      camera.zoom = clamped;
+      camera.x = worldX - (anchorScreenX - width / 2) / camera.zoom;
+      camera.y = worldY - (anchorScreenY - height / 2) / camera.zoom;
+    } else {
+      camera.zoom = clamped;
+    }
+    zoomLabel.textContent = `${Math.round(camera.zoom * 100)}%`;
+    renderCanvas();
+  }
+
+  zoomInBtn.addEventListener('click', () => setZoom(camera.zoom * 1.25));
+  zoomOutBtn.addEventListener('click', () => setZoom(camera.zoom / 1.25));
+  fitBtn.addEventListener('click', () => fitToViewport(false));
+  expandBtn.addEventListener('click', () => {
+    expanded = !expanded;
+    const rootPanel = container.closest('.document-graph');
+    if (rootPanel) rootPanel.classList.toggle('graph-expanded', expanded);
+    expandBtn.setAttribute('aria-pressed', String(expanded));
+    expandBtn.textContent = expanded ? 'Thu gọn màn hình' : 'Toàn màn hình';
     resize();
-    expand.focus();
-  }
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && panel.classList.contains('graph-expanded')) setExpanded(false);
   });
 
-  toolbar.append(
-    button('Thu nhỏ', () => zoom(1 / 1.4)),
-    zoomValue,
-    button('Phóng to', () => zoom(1.4)),
-    button('Vừa khung', fit),
-    expand
-  );
+  function worldToScreen(wx, wy, width, height) {
+    return {
+      x: (wx - camera.x) * camera.zoom + width / 2,
+      y: (wy - camera.y) * camera.zoom + height / 2,
+    };
+  }
 
-  container.append(
-    toolbar,
-    message,
-    overlapPicker,
-    stage,
-    selected,
-    make('p', 'Kéo để di chuyển, cuộn chuột để thu phóng. Bấm vào một nút để mở màn hình thông tin chi tiết văn bản.', 'meta')
-  );
+  function screenToWorld(sx, sy, width, height) {
+    return {
+      x: camera.x + (sx - width / 2) / camera.zoom,
+      y: camera.y + (sy - height / 2) / camera.zoom,
+    };
+  }
 
-  function paint() {
-    frame = 0;
-    if (!renderer || container.hidden || !width || !height) return;
-    const zoomRatio = scale / fitScale;
-    renderer.draw({
-      width,
-      height,
-      dpr,
-      x,
-      y,
-      scale,
-      enabled,
-      active,
-      detailed: detailed && zoomRatio >= 2.2,
-      showLabels: detailed && zoomRatio >= 2.8,
-    });
-    if (mapCtx) {
-      const mw = map.clientWidth, mh = map.clientHeight;
-      if (mw > 0 && mh > 0) {
-        mapTransform = renderer.drawMap(
-          mw,
-          mh,
-          {left: -x / scale, top: -y / scale, width: width / scale, height: height / scale},
-          dpr
-        );
-      }
+  function hitTestNode(sx, sy) {
+    if (!model || !positions.length) return -1;
+    const width = canvas.clientWidth || 800;
+    const height = canvas.clientHeight || 520;
+    const hitRadius = Math.max(9, 7 * Math.sqrt(camera.zoom));
+    for (let i = positions.length - 1; i >= 0; i--) {
+      const sp = worldToScreen(positions[i].x, positions[i].y, width, height);
+      if (Math.hypot(sp.x - sx, sp.y - sy) <= hitRadius) return i;
     }
+    return -1;
   }
 
-  function redraw(interacting = false) {
-    if (interacting) {
-      detailed = false;
-      clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => {
-        detailed = true;
-        redraw();
-      }, 140);
+  function renderCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    const width = canvas.clientWidth || 800;
+    const height = canvas.clientHeight || 520;
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
     }
-    if (!frame) frame = requestAnimationFrame(paint);
-  }
+    const ctx = canvas.getContext('2d');
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
 
-  function updateZoom() {
-    zoomValue.textContent = percent.format(scale / fitScale);
-  }
-
-  function fit() {
-    if (!renderer || !width || !height) return;
-    fitScale = Math.min(width / renderer.worldWidth, height / renderer.worldHeight) * 0.96;
-    scale = fitScale;
-    x = (width - renderer.worldWidth * scale) / 2 - renderer.bounds.left * scale;
-    y = (height - renderer.worldHeight * scale) / 2 - renderer.bounds.top * scale;
-    hasFittedOnce = true;
-    tooltip.hidden = true;
-    updateZoom();
-    redraw(true);
-  }
-
-  function resize() {
-    if (container.hidden || !renderer) return;
-    const nextW = canvas.clientWidth;
-    const nextH = canvas.clientHeight;
-    if (!nextW || !nextH) return;
-
-    const resized = width !== nextW || height !== nextH;
-    const prevFit = fitScale || 1;
-    const centerX = (width / 2 - x) / scale;
-    const centerY = (height / 2 - y) / scale;
-    const ratio = scale / prevFit;
-
-    width = nextW;
-    height = nextH;
-    dpr = Math.min(2, window.devicePixelRatio || 1);
-
-    function buffer(surface, w, h) {
-      const bw = Math.max(1, Math.round(w * dpr));
-      const bh = Math.max(1, Math.round(h * dpr));
-      if (surface.width !== bw) surface.width = bw;
-      if (surface.height !== bh) surface.height = bh;
-    }
-    buffer(canvas, width, height);
-    buffer(map, map.clientWidth, map.clientHeight);
-    fitScale = Math.min(width / renderer.worldWidth, height / renderer.worldHeight) * 0.96;
-
-    if (!hasFittedOnce) {
-      fit();
-    } else if (resized && ratio > 1.01) {
-      scale = fitScale * ratio;
-      x = width / 2 - centerX * scale;
-      y = height / 2 - centerY * scale;
-      updateZoom();
-      redraw(true);
-    } else if (resized) {
-      fit();
-    } else {
-      redraw();
-    }
-  }
-
-  function zoom(factor, aroundX = width / 2, aroundY = height / 2) {
-    if (!renderer) return;
-    const next = Math.min(Math.max(scale * factor, fitScale * 0.6), fitScale * 32);
-    x = aroundX - (aroundX - x) * next / scale;
-    y = aroundY - (aroundY - y) * next / scale;
-    scale = next;
-    tooltip.hidden = true;
-    updateZoom();
-    redraw(true);
-  }
-
-  function moveTo(px, py) {
-    x = width / 2 - px * scale;
-    y = height / 2 - py * scale;
-    tooltip.hidden = true;
-    redraw(true);
-  }
-
-  function select(index, center = false) {
-    active = index;
-    if (center && layout?.positions[index]) {
-      scale = Math.max(scale, fitScale * 4);
-      updateZoom();
-      moveTo(...layout.positions[index]);
-    }
-    updateSelection();
-    redraw();
-  }
-
-  function getViewportState() {
-    return {x, y, scale, active};
-  }
-
-  function restoreViewportState(saved) {
-    if (!saved || !renderer) return;
-    x = saved.x;
-    y = saved.y;
-    scale = saved.scale;
-    active = saved.active;
-    updateZoom();
-    updateSelection();
-    redraw(true);
-  }
-
-  function showOverlapChoices(candidateIndices) {
-    overlapPicker.replaceChildren();
-    if (!candidateIndices || candidateIndices.length <= 1) {
-      overlapPicker.hidden = true;
+    if (!model || !positions.length) {
+      ctx.restore();
+      renderMinimap();
       return;
     }
-    overlapPicker.hidden = false;
-    overlapPicker.append(
-      make('span', `Có ${candidateIndices.length} văn bản gần vị trí vừa bấm — chọn chính xác:`, 'meta')
+
+    const enabled = getEnabledTypesForFilter(filterMode);
+    const activeNode = selectedIndex >= 0 ? selectedIndex : hoveredIndex;
+
+    // 1. Draw edges (Solid for Document relations; Dashed for Semantic relations)
+    for (const [u, v, type] of model.edges) {
+      if (!enabled.has(type)) continue;
+      const p1 = worldToScreen(positions[u].x, positions[u].y, width, height);
+      const p2 = worldToScreen(positions[v].x, positions[v].y, width, height);
+      if (
+        (p1.x < -60 && p2.x < -60) ||
+        (p1.x > width + 60 && p2.x > width + 60) ||
+        (p1.y < -60 && p2.y < -60) ||
+        (p1.y > height + 60 && p2.y > height + 60)
+      ) {
+        continue;
+      }
+      const isHighlighted = activeNode >= 0 && (u === activeNode || v === activeNode);
+      const style = getEdgeStyle(type);
+      ctx.save();
+      ctx.beginPath();
+      ctx.strokeStyle = style.color;
+      ctx.globalAlpha = activeNode >= 0 ? (isHighlighted ? 0.95 : 0.16) : 0.55;
+      ctx.lineWidth = isHighlighted ? 2.2 : 1.15;
+      ctx.setLineDash(style.dash);
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+
+      // Arrowhead only for directed document relations
+      if (type !== SEMANTIC_RELATION_TYPE && (camera.zoom >= 0.45 || isHighlighted)) {
+        const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+        const r = isHighlighted ? 8 : 6;
+        const ax = p2.x - Math.cos(angle) * r;
+        const ay = p2.y - Math.sin(angle) * r;
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.fillStyle = style.color;
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(ax - 7 * Math.cos(angle - 0.38), ay - 7 * Math.sin(angle - 0.38));
+        ctx.lineTo(ax - 7 * Math.cos(angle + 0.38), ay - 7 * Math.sin(angle + 0.38));
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 2. Draw nodes
+    const baseR = Math.max(4, Math.min(11, 5.5 * Math.sqrt(camera.zoom)));
+    for (let i = 0; i < positions.length; i++) {
+      const sp = worldToScreen(positions[i].x, positions[i].y, width, height);
+      if (sp.x < -30 || sp.x > width + 30 || sp.y < -30 || sp.y > height + 30) continue;
+      const node = model.nodes[i];
+      const isSelected = i === selectedIndex;
+      const isHovered = i === hoveredIndex;
+      const r = isSelected ? baseR + 3 : isHovered ? baseR + 2 : baseR;
+
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = isSelected ? '#18766c' : node.hasFullText ? '#243c56' : '#8e9faf';
+      ctx.fill();
+
+      if (isSelected || isHovered) {
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = isSelected ? '#0f4c45' : '#18766c';
+        ctx.stroke();
+      }
+
+      if (isSelected || isHovered || camera.zoom >= 1.15) {
+        ctx.font = isSelected ? '600 12px Inter, system-ui, sans-serif' : '11px Inter, system-ui, sans-serif';
+        ctx.fillStyle = '#172d3a';
+        ctx.fillText(node.displayTitle, sp.x + r + 5, sp.y + 4);
+      }
+    }
+
+    ctx.restore();
+    renderMinimap();
+  }
+
+  function renderMinimap() {
+    const mw = 156;
+    const mh = 105;
+    const dpr = window.devicePixelRatio || 1;
+    if (minimap.width !== Math.round(mw * dpr) || minimap.height !== Math.round(mh * dpr)) {
+      minimap.width = Math.round(mw * dpr);
+      minimap.height = Math.round(mh * dpr);
+    }
+    const ctx = minimap.getContext('2d');
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, mw, mh);
+    if (!model || !positions.length) {
+      ctx.restore();
+      return;
+    }
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const p of positions) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+    const pad = 60;
+    minX -= pad;
+    maxX += pad;
+    minY -= pad;
+    maxY += pad;
+    const scale = Math.min(mw / (maxX - minX || 1), mh / (maxY - minY || 1));
+    const ox = (mw - (maxX - minX) * scale) / 2;
+    const oy = (mh - (maxY - minY) * scale) / 2;
+
+    ctx.fillStyle = '#647582';
+    for (let i = 0; i < positions.length; i++) {
+      const mx = ox + (positions[i].x - minX) * scale;
+      const my = oy + (positions[i].y - minY) * scale;
+      ctx.fillRect(mx - 1, my - 1, 2, 2);
+    }
+
+    const cw = canvas.clientWidth || 800;
+    const ch = canvas.clientHeight || 520;
+    const topLeft = screenToWorld(0, 0, cw, ch);
+    const botRight = screenToWorld(cw, ch, cw, ch);
+    ctx.strokeStyle = '#18766c';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(
+      ox + (topLeft.x - minX) * scale,
+      oy + (topLeft.y - minY) * scale,
+      (botRight.x - topLeft.x) * scale,
+      (botRight.y - topLeft.y) * scale
     );
-    for (const idx of candidateIndices.slice(0, 8)) {
-      const node = overviewModel.nodes[idx];
-      overlapPicker.append(
-        button(node.displayTitle, () => {
-          overlapPicker.hidden = true;
-          select(idx);
-          openNodeDetail(node.id, getViewportState());
-        }, 'graph-node')
-      );
-    }
+    ctx.restore();
   }
 
-  function load(forceReload = false) {
-    if (overviewModel && !forceReload) {
-      resize();
-      return Promise.resolve(overviewModel);
-    }
-    if (!ctx) {
-      message.textContent = 'Trình duyệt này chưa hỗ trợ Canvas.';
-      if (onStateNotice) onStateNotice({state: 'error', error: 'Trình duyệt không hỗ trợ Canvas.'});
-      return Promise.resolve(null);
-    }
-    if (pending) return pending;
-
-    message.textContent = 'Đang tải toàn bộ đồ thị…';
-    if (onStateNotice) onStateNotice({state: 'loading'});
-
-    pending = request('/api/demo/document-graph/overview')
-      .then(rawResult => {
-        const model = normalizeOverviewPayload(rawResult);
-        overviewModel = model;
-        layout = arrange(model.nodes, model.edges);
-        const geometry = edgeGeometry(layout.positions, model.edges);
-        renderer = createGraphRenderer(ctx, mapCtx, layout, geometry, model.nodes);
-
-        for (const btn of filterButtons.values()) btn.disabled = false;
-        hasFittedOnce = false;
-        resize();
-        applyFilterUpdate();
-
-        if (model.isEmpty) {
-          if (onStateNotice) onStateNotice({state: 'empty', model});
-        } else if (model.isPartial) {
-          if (onStateNotice) onStateNotice({state: 'partial', model});
-        } else {
-          if (onStateNotice) onStateNotice({state: 'ready', model});
-        }
-        return model;
-      })
-      .catch(error => {
-        message.textContent = '';
-        renderInfoPopover();
-        if (onStateNotice) onStateNotice({state: 'error', error: error.message});
-        return null;
-      })
-      .finally(() => {
-        pending = null;
-      });
-
-    return pending;
-  }
-
-  function hitAllAtEvent(event) {
-    const rect = canvas.getBoundingClientRect();
-    return renderer.hitAll(
-      (event.clientX - rect.left - x) / scale,
-      (event.clientY - rect.top - y) / scale,
-      Math.max(10 / scale, 7)
-    );
-  }
-
-  function showTooltip(event) {
-    const index = hitAllAtEvent(event).nearest;
-    tooltip.hidden = index === null;
-    if (index === null) return;
-    const node = overviewModel.nodes[index];
-    const visibleIncident = renderer.incident[index].filter(e => enabled.has(e.type)).length;
-    tooltip.textContent = `${node.displayTitle} · ${node.fullTextLabel} · ${number.format(visibleIncident)} cạnh đang hiện`;
-    const box = stage.getBoundingClientRect();
-    tooltip.style.left = Math.max(4, Math.min(event.clientX - box.left + 12, box.width - tooltip.offsetWidth - 5)) + 'px';
-    tooltip.style.top = Math.max(4, event.clientY - box.top - 32) + 'px';
-  }
-
-  new ResizeObserver(resize).observe(canvas);
-
-  canvas.addEventListener('wheel', event => {
-    event.preventDefault();
-    zoom(event.deltaY < 0 ? 1.2 : 1 / 1.2, event.offsetX, event.offsetY);
-  }, {passive: false});
+  // Canvas pointer interactions
+  let dragging = false;
+  let moved = false;
+  let lastClientX = 0;
+  let lastClientY = 0;
 
   canvas.addEventListener('pointerdown', event => {
-    if (!renderer || !event.isPrimary || event.button !== 0) return;
+    dragging = true;
+    moved = false;
+    lastClientX = event.clientX;
+    lastClientY = event.clientY;
     canvas.setPointerCapture(event.pointerId);
-    tooltip.hidden = true;
-    pointer = {id: event.pointerId, startX: event.clientX, startY: event.clientY, x, y, moved: false};
   });
 
   canvas.addEventListener('pointermove', event => {
-    if (!renderer) return;
-    if (!pointer) {
-      if (event.pointerType === 'mouse') showTooltip(event);
+    const rect = canvas.getBoundingClientRect();
+    const sx = event.clientX - rect.left;
+    const sy = event.clientY - rect.top;
+    if (dragging) {
+      const dx = event.clientX - lastClientX;
+      const dy = event.clientY - lastClientY;
+      if (Math.hypot(dx, dy) > 2) moved = true;
+      camera.x -= dx / camera.zoom;
+      camera.y -= dy / camera.zoom;
+      lastClientX = event.clientX;
+      lastClientY = event.clientY;
+      tooltip.hidden = true;
+      renderCanvas();
       return;
     }
-    if (pointer.id !== event.pointerId) return;
-    const dx = event.clientX - pointer.startX;
-    const dy = event.clientY - pointer.startY;
-    if (Math.hypot(dx, dy) < 4 && !pointer.moved) return;
-    pointer.moved = true;
-    x = pointer.x + dx;
-    y = pointer.y + dy;
-    redraw(true);
-  });
-
-  canvas.addEventListener('pointerleave', () => {
-    tooltip.hidden = true;
+    const hit = hitTestNode(sx, sy);
+    if (hit !== hoveredIndex) {
+      hoveredIndex = hit;
+      canvas.style.cursor = hit >= 0 ? 'pointer' : 'grab';
+      renderCanvas();
+    }
+    if (hit >= 0 && model?.nodes[hit]) {
+      const n = model.nodes[hit];
+      tooltip.hidden = false;
+      tooltip.textContent = `${n.displayTitle}${n.title && n.title !== n.displayTitle ? ' · ' + n.title : ''} (${n.fullTextLabel})`;
+      tooltip.style.left = `${Math.min(rect.width - 220, Math.max(8, sx + 12))}px`;
+      tooltip.style.top = `${Math.max(8, sy - 28)}px`;
+    } else {
+      tooltip.hidden = true;
+    }
   });
 
   canvas.addEventListener('pointerup', event => {
-    if (pointer?.id !== event.pointerId) return;
-    if (!pointer.moved) {
-      const {nearest, candidates} = hitAllAtEvent(event);
-      if (nearest !== null) {
-        const snapshotBeforeOpen = getViewportState();
-        select(nearest);
-        if (candidates.length > 1) {
-          showOverlapChoices(candidates);
-        } else {
-          overlapPicker.hidden = true;
-          openNodeDetail(overviewModel.nodes[nearest].id, snapshotBeforeOpen);
-        }
-      } else {
-        overlapPicker.hidden = true;
-      }
+    const rect = canvas.getBoundingClientRect();
+    const sx = event.clientX - rect.left;
+    const sy = event.clientY - rect.top;
+    if (dragging && !moved) {
+      const hit = hitTestNode(sx, sy);
+      selectedIndex = hit;
+      updateSelectionBar();
+      renderCanvas();
     }
-    pointer = null;
+    dragging = false;
   });
 
-  canvas.addEventListener('lostpointercapture', () => {
-    pointer = null;
-  });
-
-  canvas.addEventListener('keydown', event => {
-    const keys = {ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40]};
-    if (!renderer) return;
-    if (event.key in keys) {
-      event.preventDefault();
-      x += keys[event.key][0];
-      y += keys[event.key][1];
-      redraw(true);
-    } else if (['+', '=', '-', '0'].includes(event.key)) {
-      event.preventDefault();
-      if (event.key === '0') fit();
-      else zoom(event.key === '-' ? 1 / 1.4 : 1.4);
-    } else if (event.key === 'Enter' && active !== null && overviewModel?.nodes[active]) {
-      event.preventDefault();
-      openNodeDetail(overviewModel.nodes[active].id, getViewportState());
+  canvas.addEventListener('dblclick', event => {
+    const rect = canvas.getBoundingClientRect();
+    const hit = hitTestNode(event.clientX - rect.left, event.clientY - rect.top);
+    if (hit >= 0 && model?.nodes[hit]) {
+      onSelectNode(model.nodes[hit].id);
     }
   });
 
-  map.addEventListener('click', event => {
-    if (!mapTransform) return;
-    moveTo((event.offsetX - mapTransform.x) / mapTransform.scale, (event.offsetY - mapTransform.y) / mapTransform.scale);
-  });
+  canvas.addEventListener('wheel', event => {
+    event.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const factor = event.deltaY < 0 ? 1.15 : 1 / 1.15;
+    setZoom(camera.zoom * factor, event.clientX - rect.left, event.clientY - rect.top);
+  }, {passive: false});
 
-  return {
-    load,
-    resize,
-    enabledRelations: () => [...enabled],
-    getModel: () => overviewModel,
-    getViewportState,
-    restoreViewportState,
-    async focus(id) {
-      const model = await load();
-      const index = model?.idToIndex?.get(id);
-      if (index !== undefined) select(index, true);
-    },
-  };
+  async function load(force = false) {
+    if (model && !force && !loadError) return model;
+    const run = ++loadRun;
+    loading = true;
+    loadError = null;
+    renderStateBanners();
+    updateOverviewTable();
+    try {
+      const raw = await request(endpoint);
+      if (run !== loadRun) return null;
+      model = normalizeOverviewPayload(raw);
+      positions = computeGraphLayout(model.nodes, model.edges);
+      loading = false;
+      renderStateBanners();
+      updateOverviewTable();
+      fitToViewport(true);
+      return model;
+    } catch (error) {
+      if (run !== loadRun) return null;
+      loading = false;
+      loadError = error.message || 'Không thể kết nối tới máy chủ đồ thị.';
+      renderStateBanners();
+      updateOverviewTable();
+      renderCanvas();
+      return null;
+    }
+  }
+
+  function focus(nodeId) {
+    if (!model) return;
+    const idx = model.idToIndex.get(nodeId);
+    if (idx === undefined || !positions[idx]) return;
+    selectedIndex = idx;
+    camera.x = positions[idx].x;
+    camera.y = positions[idx].y;
+    if (camera.zoom < 1.25) camera.zoom = 1.25;
+    zoomLabel.textContent = `${Math.round(camera.zoom * 100)}%`;
+    updateSelectionBar();
+    renderCanvas();
+  }
+
+  function resize() {
+    renderCanvas();
+  }
+
+  function enabledRelations() {
+    return Array.from(getEnabledTypesForFilter(filterMode));
+  }
+
+  return {load, focus, resize, enabledRelations};
 }
