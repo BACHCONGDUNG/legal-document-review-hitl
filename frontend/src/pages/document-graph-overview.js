@@ -246,7 +246,8 @@ export function createGraphOverview(
   request,
   onSelectNode,
   filterHost,
-  onFilterChange
+  onFilterChange,
+  onLoaded
 ) {
   let model = null;
   let positions = [];
@@ -878,6 +879,9 @@ export function createGraphOverview(
       renderStateBanners();
       updateOverviewTable();
       fitToViewport(true);
+      // A reload started from the graph itself must refresh the surrounding
+      // totals and search form too, not only the canvas.
+      if (typeof onLoaded === 'function') onLoaded(model);
       return model;
     } catch (error) {
       if (run !== loadRun) return null;
@@ -886,6 +890,7 @@ export function createGraphOverview(
       renderStateBanners();
       updateOverviewTable();
       renderCanvas();
+      if (typeof onLoaded === 'function') onLoaded(null);
       return null;
     }
   }

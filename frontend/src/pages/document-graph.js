@@ -72,7 +72,12 @@ export function mountDocumentGraph(make, request, {retrievalEnabled = false} = {
   }
 
   const overview = createGraphOverview(fullView, make, request, id => setMode(false, id),
-    filters, () => { if (!fullMode) select(selectionId); });
+    filters, () => { if (!fullMode) select(selectionId); },
+    snapshot => {
+      if (!fullMode) return;
+      if (snapshot) showTotals(snapshot.totalNodes, snapshot.totalEdges, snapshot.semanticReview, snapshot);
+      else totals.textContent = '';
+    });
   const fullButton = button('Toàn bộ đồ thị', () => setMode(true));
   const detailButton = button('Quanh một văn bản', () => setMode(false));
   switcher.append(fullButton, detailButton);
