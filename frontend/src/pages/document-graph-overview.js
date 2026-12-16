@@ -419,7 +419,7 @@ export function createGraphOverview(
     }
     addTableRow(
       'Quan hệ ngữ nghĩa',
-      model.semanticLoadedCell,
+      model.semanticSummaryText,
       model.semanticLoaded ? fmt.format(stats.visibleSemanticEdges) : 'Chưa nạp'
     );
     for (const prov of model.provenance || []) {

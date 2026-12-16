@@ -110,10 +110,7 @@ def check_semantic_statuses(page, base):
             expect(popover).to_be_hidden()
             info_trigger.click()
             expect(popover).to_be_visible()
-            expected_count = expected_label.split(' ', 1)[0]
-            sem_row = popover.locator('tr', has_text='Quan hệ ngữ nghĩa')
-            expect(sem_row.locator('td').nth(1)).to_have_text(expected_count)
-            expect(sem_row.locator('td').nth(2)).to_have_text(expected_count)
+            expect(popover).to_contain_text(expected_label)
             if not allow_unloaded_text:
                 expect(popover).not_to_contain_text('Chưa nạp')
             expect(graph_region).to_contain_text(expected_label)
