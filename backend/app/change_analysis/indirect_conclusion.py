@@ -35,6 +35,9 @@ def conclude_indirect_impacts(impacts, model, deadline, *, transport=None):
         evidence = [{**sources[ref], 'id': f'{claim_id}:{ref}'} for ref in dict.fromkeys(basis['evidence_ids'])]
         claims[claim_id] = dict(
             claim_id=claim_id, target_id=impact['target_id'], instruction_id=impact['instruction_id'],
+            # One instruction can carry several operations on the same target, so the
+            # statement must name the operation it came from, not only the instruction.
+            amendment_id=impact.get('amendment_id'),
             status=verification['status'], simulated_s=impact.get('simulated_s', False),
             text=f"{related['number']} · {related['locator']}: {basis['text']}",
             evidence_ids=[entry['id'] for entry in evidence], evidence=evidence,

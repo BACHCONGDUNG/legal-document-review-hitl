@@ -13,6 +13,7 @@ from test.context_suite.test_indirect_review import V1, V1_NUMBER, amendment_fix
 
 
 def submit(page, case):
+    page.locator('#step-tab-documents').click()
     page.locator('#s-file').set_input_files({
         'name': f'{case}-fixture.docx',
         'mimeType': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -22,9 +23,11 @@ def submit(page, case):
     upload = page.get_by_label(f'Bổ sung V1 cho {V1_NUMBER}')
     expect(upload).to_be_enabled(timeout=REQUEST_TIMEOUT_MS)
     upload.set_input_files(V1)
-    expect(page.locator('#target-lookup')).to_contain_text(
+    expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible(timeout=REQUEST_TIMEOUT_MS)
+    page.locator('#step-tab-conclusion').click()
+    expect(page.locator('#step-conclusion')).to_contain_text(
         '1/1 đích có kết quả so sánh', timeout=REQUEST_TIMEOUT_MS)
-    return page.locator('#target-lookup .impact-review')
+    return page.locator('#step-conclusion .impact-review')
 
 
 def verify(page, base, *, recording):

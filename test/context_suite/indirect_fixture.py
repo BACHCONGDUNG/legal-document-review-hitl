@@ -95,3 +95,71 @@ class RG04:
                 simulated_s=True, evidence=evidence,
             ))
         return assessments
+
+
+class TwoOperations:
+    """One phrase instruction amending two provisions of the same target document.
+
+    The S report then holds two operations under a single instruction, so a
+    conclusion statement can only name the operation it came from through its
+    amendment_id. Both operations are given the same RG-04 related provision so
+    the two statements differ only by operation.
+    """
+
+    INSTRUCTION = ('1. Thay thế cụm từ “Sở Tài nguyên và Môi trường” bằng cụm từ '
+                   '“Sở Nông nghiệp và Môi trường” tại khoản 1 Điều 10 và khoản 8 Điều 55.')
+    OLD_PHRASE = 'Sở Tài nguyên và Môi trường'
+    NEW_PHRASE = 'Sở Nông nghiệp và Môi trường'
+    LOCATORS = ('Điều 10 / khoản 1', 'Điều 55 / khoản 8')
+
+    def __init__(self):
+        base = RG04()
+        self.edge = base.edge
+        self.base_path = base.base_path
+        self.b_path = base.b_path
+        self.b_block = base.b_block
+        self.amendment = docx('S MÔ PHỎNG · một chỉ dẫn, hai thao tác',
+                              'Điều 1. Sửa đổi một số điều của Nghị định số 99/2022/NĐ-CP',
+                              self.INSTRUCTION)
+        self.s_sha256 = sha256(self.amendment).hexdigest()
+
+    def __call__(self, target_id, report, bindings, blocks):
+        edge = self.edge
+        if (target_id != edge['source']['number'] or bindings['s']['content_sha256'] != self.s_sha256
+                or bindings['v1']['content_sha256'] != edge['source']['version_sha256']):
+            return None
+        assessments = []
+        for row in report['results']:
+            item, diff = row['amendment'], row['text_diff']
+            if not diff or item['target_locator'] not in self.LOCATORS:
+                continue
+            instruction = item['instruction']
+            b = edge['target']
+            v1_ref, = [entry['source_refs'][0] for entry in item['evidence']
+                       if entry['document_id'] == 'v1' and self.OLD_PHRASE in entry['quote']]
+            evidence = [
+                dict(id='s-instruction', purpose='S_INSTRUCTION', document_id='s',
+                     source_ref=instruction['source_refs'][0], locator='Điều 1 của S mô phỏng',
+                     quote=instruction['quote'], block_text=blocks['s'][instruction['source_refs'][0]],
+                     version_sha256=self.s_sha256),
+                dict(id='v1-before', purpose='V1_BEFORE', document_id='v1', source_ref=v1_ref,
+                     locator=item['target_locator'], quote=self.OLD_PHRASE,
+                     block_text=blocks['v1'][v1_ref], version_sha256=bindings['v1']['content_sha256']),
+                dict(id='s-after', purpose='S_AFTER', document_id='s',
+                     source_ref=instruction['source_refs'][0], locator='Cụm từ thay thế trong S mô phỏng',
+                     quote=self.NEW_PHRASE, block_text=blocks['s'][instruction['source_refs'][0]],
+                     version_sha256=self.s_sha256),
+                dict(id='b-usage', purpose='B_USAGE', document_id=b['document_id'],
+                     source_ref=b['source_ref'], locator='Khoản 2 Điều 23',
+                     quote=b['values']['semantic_role']['value'], block_text=self.b_block,
+                     version_sha256=b['version_sha256']),
+            ]
+            assessments.append(ImpactAssessment(
+                instruction_id=instruction_id(instruction), text_diff=diff, edge_id=edge['id'],
+                related_provision=dict(document_id=b['document_id'], number=b['number'],
+                                       locator='Khoản 2 Điều 23', version_sha256=b['version_sha256']),
+                status='POTENTIALLY_AFFECTED',
+                reason=f"Thao tác tại {item['target_locator']} có thể ảnh hưởng tới quy định liên quan.",
+                limits=(), simulated_s=True, evidence=evidence,
+            ))
+        return assessments

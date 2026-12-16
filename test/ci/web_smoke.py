@@ -258,23 +258,28 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     page.locator('#s-file').set_input_files(amendment_case_02)
     find_targets.click()
     expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible(timeout=REQUEST_TIMEOUT_MS)
+    page.locator('#step-tab-conclusion').click()
     expect(page.get_by_role('heading', name='Báo cáo tổng hợp văn bản S')).to_be_visible()
-    expect(page.locator('#target-lookup')).to_contain_text('1/1 đích có kết quả so sánh')
+    expect(page.locator('#step-conclusion')).to_contain_text('1/1 đích có kết quả so sánh')
+    page.locator('#step-tab-diff').click()
     expect(page.locator('#report-items')).to_contain_text('Khoản 5 Điều 16')
     expect(page.locator('#report-items')).to_contain_text('V1 · Nội dung trước sửa đổi')
     expect(page.locator('#report-items')).to_contain_text('Phân tích ý nghĩa')
     expect(page.locator('#report-items')).to_contain_text('Phân loại & mức tác động')
     expect(page.locator('#report-items')).to_contain_text('Bằng chứng nhận định')
     expect(page.locator('#report-issues')).to_contain_text('LOCAL_BASELINE_ONLY')
+    page.locator('#step-tab-documents').click()
     sample_target = page.locator('#target-lookup .result-card').filter(
         has=page.get_by_role('heading', name='22/2019/TT-NHNN', exact=True))
     expect(sample_target.locator('label.file-button')).to_have_text('Nộp V1 khác cho 22/2019/TT-NHNN')
     expect(sample_target.get_by_label('Bổ sung V1 cho 22/2019/TT-NHNN')).to_be_enabled()
+    page.locator('#step-tab-diff').click()
     page.locator('#report-items .semantic-change details').first.click()
     page.locator('#report-items article.result-card > details > summary').filter(
         has_text='bằng chứng nguồn').click()
     page.locator('#results').screenshot(path=evidence_dir / 'tuananh-s-case02-report.png')
 
+    page.locator('#step-tab-documents').click()
     amendment_152 = Path(__file__).resolve().parents[2] / 'data/legal-dataset-study/data/lightrag/152_2024_NĐ-CP-171896.docx'
     page.locator('#s-file').set_input_files(amendment_152)
     page.get_by_role('button', name='Tìm văn bản gốc', exact=True).click()
@@ -314,11 +319,13 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     candidate.get_by_role('button', name='Dùng phiên bản này').first.click()
     expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible(timeout=REQUEST_TIMEOUT_MS)
     expect(page.locator('#report-items')).not_to_be_empty(timeout=REQUEST_TIMEOUT_MS)
+    page.locator('#step-tab-documents').click()
     expect(candidate).to_contain_text('Đã có báo cáo', timeout=REQUEST_TIMEOUT_MS)
     expect(missing).to_contain_text('Kho chưa có V1 cho đích này. Hãy bổ sung file nếu có.',
                                     timeout=REQUEST_TIMEOUT_MS)
+    page.locator('#step-tab-conclusion').click()
     with page.expect_download() as export:
-        targets.get_by_role('button', name='Tải báo cáo cấp S (JSON)').click()
+        page.locator('#step-conclusion').get_by_role('button', name='Tải báo cáo cấp S (JSON)').click()
     analysis = json.loads(export.value.path().read_text(encoding='utf-8'))
     assert analysis['coverage']['targets_with_diff'] >= 1
     assert analysis['coverage']['indirect_analysis'] == 'NOT_RUN'
@@ -327,6 +334,7 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
                for t in analysis['targets'] if t['report'])
 
     # Kiểm tra chuyển sang Sơ đồ rồi quay lại Phân tích không làm mất báo cáo và đích đang xem
+    page.locator('#step-tab-diff').click()
     graph_tab.click()
     expect(graph_tab).to_have_attribute('aria-selected', 'true')
     expect(page.locator('#results')).to_be_hidden()
@@ -334,6 +342,7 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     expect(analysis_tab).to_have_attribute('aria-selected', 'true')
     expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible()
     expect(page.locator('#report-items')).not_to_be_empty()
+    page.locator('#step-tab-documents').click()
     expect(page.locator('#target-lookup')).to_be_visible()
 
     # Kiểm tra giữ đồng thời zoom, bộ lọc và nút đang chọn khi đổi tab bằng bàn phím

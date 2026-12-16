@@ -80,6 +80,7 @@ def main():
        expect(panel.get_by_text('Các đoạn là ứng viên ngữ cảnh; chưa xác nhận trả lời đúng câu hỏi hoặc chứng minh tác động pháp lý.',exact=True)).to_be_visible()
        expect(panel.get_by_text('SHA-256',exact=False)).to_be_visible()
       page.get_by_role('tab',name='Phân tích văn bản sửa đổi',exact=True).click()
+      page.locator('#step-tab-documents').click()
       source=next((sample/CORPUS_DIR).glob('*-56666.docx'))
       page.locator('#s-file').set_input_files(source)
       page.get_by_role('button',name='Tìm văn bản gốc',exact=True).click()
@@ -89,6 +90,7 @@ def main():
       if enabled:expect(candidate).to_have_attribute('data-index-snapshot-match','true')
       candidate.get_by_role('button',name='Dùng phiên bản này',exact=True).click()
       expect(page.get_by_role('heading',name='Báo cáo đối chiếu',exact=True)).to_be_visible(timeout=180000)
+      page.locator('#step-tab-documents').click()
       context=card.locator('details.target-context');context.locator('summary').first.click()
       if enabled:
        expect(context.get_by_text('Trạng thái truy xuất: PARTIAL',exact=True)).to_be_visible()
@@ -106,6 +108,7 @@ def main():
       else:
        expect(context.get_by_text('Chưa truy xuất được ngữ cảnh. Báo cáo trước–sau vẫn có thể xem.',exact=True)).to_be_visible()
       context.screenshot(path=OUT/('enabled.png' if enabled else 'disabled.png'))
+      page.locator('#step-tab-conclusion').click()
       with page.expect_download() as download:
        page.get_by_role('button',name='Tải báo cáo cấp S (JSON)',exact=True).click()
       report=json.loads(download.value.path().read_text(encoding='utf-8'))

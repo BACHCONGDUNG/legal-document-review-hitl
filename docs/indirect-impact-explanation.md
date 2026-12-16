@@ -30,6 +30,8 @@ C2 nhận các nhận định đã kiểm chứng, lấy tối đa tám ID theo 
 
 Kết luận của quy tắc được lấy từ đúng trường: luồng rà soát đồ thị giữ `status` ở `NEEDS_REVIEW` vì quyết định cuối thuộc về người rà soát, còn kết luận của `verify_change` nằm ở `impact_status` với `impact_basis = RULE_VERIFIED`. C1 kiểm chứng theo kết luận đó, nên một nhận định `POTENTIALLY_AFFECTED` vẫn vào được kết luận cấp S trong khi người dùng vẫn phải rà soát. Nhận định không có quy tắc đánh giá (`impact_basis = NO_RULE_FOR_RELATION`) không có kết luận để kiểm chứng nên được tính vào phần cần rà soát.
 
+Mỗi câu trong `indirect_conclusion.statements` mang `instruction_id`, `target_id` và `amendment_id`. Một chỉ dẫn có thể sinh nhiều thao tác trên cùng một đích, nên chỉ `amendment_id` mới xác định được thao tác gốc; giao diện dùng nó để mở đúng thẻ ở bước “Trước – sau”, và báo "chưa xác định" khi không khớp được thao tác nào thay vì mở thẻ đầu tiên.
+
 `indirect_conclusion.mode` ghi chế độ thực thi của lượt tổng hợp: `LLM_MOCK`, `LLM_HTTP_SIMULATED` hoặc `LLM_LIVE`. Giao diện in nhãn chế độ ngay tại phần kết luận, vì nhãn "S mô phỏng" chỉ nói về nguồn S chứ không nói về chế độ gọi mô hình.
 
 ## Chạy lại ca RG-04

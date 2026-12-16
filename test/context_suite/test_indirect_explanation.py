@@ -40,6 +40,25 @@ class IndirectExplanationTests(unittest.TestCase):
                          [['claim-2:b-usage'], ['claim-1:b-usage']])
         self.assertEqual([row['evidence'][0]['quote'] for row in result['statements']], ['Nguồn 2', 'Nguồn 1'])
 
+    def test_two_operations_of_one_instruction_keep_separate_statements(self):
+        """One instruction can hold several operations on a target, so each claim names its own."""
+        impacts = [
+            dict(target_id='A1', instruction_id='s:block:4', amendment_id=f's:amendment_{index}',
+                 related_provision=dict(number=f'B{index}', locator='Điều 2'),
+                 verification=dict(state='VERIFIED', status='POTENTIALLY_AFFECTED'),
+                 explanation=dict(points=[dict(kind='RULE_BASIS', text=f'Căn cứ {index}', evidence_ids=['b-usage'])]),
+                 evidence=[dict(id='b-usage', quote=f'Nguồn {index}')])
+            for index in (1, 2)
+        ]
+        result = conclude_indirect_impacts(
+            impacts, HTTP_MODEL, monotonic() + 5, transport=httpx.MockTransport(
+                lambda _: model_response({'claim_ids': ['claim-2', 'claim-1']})))
+        # Same instruction and same target on both, so only the operation tells them apart.
+        self.assertEqual([row['instruction_id'] for row in result['statements']], ['s:block:4', 's:block:4'])
+        self.assertEqual([row['target_id'] for row in result['statements']], ['A1', 'A1'])
+        self.assertEqual([row['amendment_id'] for row in result['statements']],
+                         ['s:amendment_2', 's:amendment_1'])
+
     def test_configured_rule_edges_flow_into_explanation_without_replacing_rule_fields(self):
         fixture = RG04()
         graph = SimpleNamespace(corpus_binding=None, summary={}, rule_edges=[fixture.edge])
