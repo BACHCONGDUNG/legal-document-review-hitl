@@ -51,6 +51,8 @@ def run(output, env_file, channel):
 
             reports = []
             for index, number in enumerate(NUMBERS):
+                if index > 0:
+                    page.locator('#step-tab-documents').click()
                 field = targets.get_by_label(f'Bổ sung V1 cho {number}', exact=True)
                 field.locator('..').scroll_into_view_if_needed()
                 page.wait_for_timeout(950)
@@ -59,6 +61,8 @@ def run(output, env_file, channel):
                     field.set_input_files(output / list(files)[index])
                 report = comparison.value.json()
                 reports.append(report)
+                if index > 0:
+                    page.locator('#step-tab-diff').click()
                 items = page.locator('#report-items')
                 expect(items).to_contain_text('Phân tích ý nghĩa', timeout=12000)
                 if index == 0:

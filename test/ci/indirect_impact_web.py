@@ -26,6 +26,8 @@ def submit_report(page, url, source, v1, target):
     with page.expect_response(lambda response: response.request.method == 'POST'
                               and '/targets/' in response.url) as posted:
         page.get_by_label(f'Bổ sung V1 cho {target}', exact=True).set_input_files(v1)
+    expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible(timeout=15000)
+    page.locator('#step-tab-conclusion').click()
     impact, = posted.value.json()['indirect_impacts']
     return impact
 
