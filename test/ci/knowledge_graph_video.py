@@ -20,7 +20,7 @@ def record(page, base):
         graph.get_by_label('Tìm theo số hiệu hoặc tên văn bản').fill(number)
         graph.get_by_role('button', name='Tìm văn bản', exact=True).click()
         graph.locator('.graph-results').get_by_role('button', name=re.compile('^' + re.escape(number))).click()
-        graph.get_by_role('button', name='Mở thông tin văn bản').click()
+        graph.get_by_role('button', name='Xem quanh văn bản này').click()
 
     choose('08/2014/TT-BTP')
     graph.get_by_role('button', name='Quan hệ trực tiếp · 05/2011/TT-BTP', exact=True).press('Enter')

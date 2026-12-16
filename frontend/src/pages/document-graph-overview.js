@@ -138,6 +138,108 @@ function createLegendLineSvg(color, dashed) {
   return svg;
 }
 
+const spacing = 23;
+
+export function arrange(nodes, edges) {
+  const adjacency = nodes.map(() => new Set());
+  for (const [from, to] of edges) {
+    adjacency[from].add(to);
+    adjacency[to].add(from);
+  }
+  const order = nodes.map((_, i) => i).sort((a, b) => adjacency[b].size - adjacency[a].size);
+  const groupIndex = new Int32Array(nodes.length).fill(-1);
+  const seeds = [];
+  const groups = [];
+  const queue = [];
+  function startGroup(node) {
+    groupIndex[node] = groups.length;
+    groups.push([node]);
+    queue.push(node);
+  }
+  for (const node of order) {
+    if (seeds.length >= Math.ceil(Math.sqrt(nodes.length) / 2) || adjacency[node].size < 4) break;
+    if (seeds.some(seed => adjacency[node].has(seed))) continue;
+    seeds.push(node);
+    startGroup(node);
+  }
+  function spread() {
+    for (let i = 0; i < queue.length; i++) {
+      const node = queue[i];
+      for (const peer of adjacency[node]) {
+        if (groupIndex[peer] !== -1) continue;
+        groupIndex[peer] = groupIndex[node];
+        groups[groupIndex[node]].push(peer);
+        queue.push(peer);
+      }
+    }
+    queue.length = 0;
+  }
+  spread();
+  const isolates = [];
+  for (const node of order) {
+    if (groupIndex[node] !== -1) continue;
+    if (adjacency[node].size === 0) {
+      isolates.push(node);
+      continue;
+    }
+    startGroup(node);
+    spread();
+  }
+  groups.sort((a, b) => b.length - a.length);
+  if (isolates.length) groups.push(isolates);
+
+  const positions = new Array(nodes.length);
+  const shelfWidth = Math.max(2, Math.ceil(Math.sqrt(Math.max(1, nodes.length)) * 1.6));
+  let left = 1;
+  let top = 1;
+  let shelfHeight = 0;
+  let extentX = 2;
+  for (const group of groups) {
+    const cols = Math.max(1, Math.ceil(Math.sqrt(group.length * 1.45)));
+    const rows = Math.ceil(group.length / cols);
+    if (left > 1 && left + cols > shelfWidth) {
+      left = 1;
+      top += shelfHeight + 1;
+      shelfHeight = 0;
+    }
+    group.forEach((node, i) => {
+      const dx = ((node * 19) % 13 - 6) / 35;
+      const dy = ((node * 29) % 11 - 5) / 35;
+      positions[node] = [(left + i % cols + dx) * spacing, (top + Math.floor(i / cols) + dy) * spacing];
+    });
+    left += cols + 1;
+    extentX = Math.max(extentX, left);
+    shelfHeight = Math.max(shelfHeight, rows);
+  }
+  return {positions, width: extentX * spacing, height: (top + shelfHeight + 1) * spacing};
+}
+
+export function edgeGeometry(positions, edges) {
+  const parallel = new Map();
+  const totals = new Map();
+  const pair = (from, to) => Math.min(from, to) + ':' + Math.max(from, to);
+  for (const [from, to] of edges) {
+    const key = pair(from, to);
+    totals.set(key, (totals.get(key) || 0) + 1);
+  }
+  return edges.map(([from, to, type]) => {
+    const key = pair(from, to);
+    const lane = parallel.get(key) || 0;
+    parallel.set(key, lane + 1);
+    const [ax, ay] = positions[from];
+    const [bx, by] = positions[to];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const length = Math.hypot(dx, dy) || 1;
+    const offset = (lane - (totals.get(key) - 1) / 2) * 5 * (from < to ? 1 : -1);
+    return {
+      from, to, type, ax, ay, bx, by,
+      mx: (ax + bx) / 2 - dy / length * offset,
+      my: (ay + by) / 2 + dx / length * offset,
+    };
+  });
+}
+
 export function createGraphOverview(
   container,
   make,
