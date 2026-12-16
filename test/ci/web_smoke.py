@@ -250,9 +250,13 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     expect(analysis_tab).to_have_attribute('aria-selected', 'true')
     expect(path).to_be_hidden()
 
-    page.get_by_label('Chọn bộ dữ liệu mẫu').select_option('case_02')
-    page.get_by_role('button', name='Nạp file mẫu', exact=False).click()
-    page.get_by_role('button', name='Tìm văn bản gốc', exact=True).click()
+    find_targets = page.get_by_role('button', name='Tìm văn bản gốc', exact=True)
+    expect(find_targets).to_be_visible()
+    expect(page.locator('#sample-select')).to_be_hidden()
+    expect(page.locator('#load-sample')).to_be_hidden()
+    amendment_case_02 = Path(__file__).resolve().parents[2] / 'data/raw/case_02/08_2020_TT-NHNN.docx'
+    page.locator('#s-file').set_input_files(amendment_case_02)
+    find_targets.click()
     expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible(timeout=REQUEST_TIMEOUT_MS)
     expect(page.get_by_role('heading', name='Báo cáo tổng hợp văn bản S')).to_be_visible()
     expect(page.locator('#target-lookup')).to_contain_text('1/1 đích có kết quả so sánh')
