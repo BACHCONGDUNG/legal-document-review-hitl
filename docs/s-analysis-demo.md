@@ -67,3 +67,21 @@ Kiểm thử API nằm trong test/context_suite/test_s_analysis.py. Kiểm thử
 Chạy python data/acceptance/run_s_context_ui.py để kiểm giao diện khi chưa cấu hình truy xuất và khi LightRAG trả bằng chứng qua HTTP giả lập. Lượt này cần Playwright và Edge trên máy.
 
 Bước diễn giải dùng đoạn nguồn đã kiểm chứng của các kết quả đủ điều kiện. Khi V1 sửa quy định sử dụng mốc, quy định xác định mốc được lưu riêng trong `indirect_references` làm căn cứ đối chiếu. Các mục này không đi vào danh sách quy định phụ thuộc cần rà soát. [Hợp đồng đầu vào và cách chạy ca RG-04](indirect-impact-explanation.md).
+
+#### Phạm vi cạnh ngữ nghĩa trên UI
+
+Trong lượt dựng toàn kho dùng cho demo, bộ quy tắc chỉ sinh cạnh ngữ nghĩa cho một dạng liên hệ
+(`LAND_SECURITY_REGISTRATION_TIME`). Một đầu phải xác định mốc ghi nhận đăng ký đối với quyền sử
+dụng đất, đầu kia phải dùng chính mốc đăng ký để xác định thời điểm phát sinh hiệu lực đối kháng.
+Nếu quy định nêu đăng ký tại cơ quan có thẩm quyền, căn cứ về hiệu lực hợp đồng bảo đảm phải có
+trong cùng Điều và cùng bản chụp. Hai đầu cạnh phải có định danh, vị trí và đoạn nguồn kiểm chứng được.
+
+Lượt dựng kho trước khi mở rộng quy tắc xét 22 cặp, trong đó 3 cặp `SUPPORTED`, 11 cặp
+`NEEDS_REVIEW` và 8 cặp `REJECTED`. Quy tắc hiện nhận diện thêm trường hợp một câu nêu rõ
+hai nhánh độc lập. Ví dụ, khoản 1 Điều 297 Bộ luật Dân sự nêu các mốc đăng ký hoặc nắm giữ,
+chiếm giữ tài sản. Cạnh với Nghị định 99/2022/NĐ-CP chỉ gắn vào trích đoạn của nhánh đăng ký.
+UI cho mở toàn bộ câu gốc để người rà soát thấy phạm vi của cạnh và các nhánh còn lại.
+Khi dựng lại cùng kho, kết quả là 4 cặp `SUPPORTED`, 10 cặp `NEEDS_REVIEW` và 8 cặp `REJECTED`.
+Dẫn chiếu Chương/Mục ở ca
+`08/2014/TT-BTP` được hiển thị trong danh sách quy định cần rà soát với quan hệ `CITES`,
+nên không làm tăng số cạnh `SEMANTIC`. Xem thêm [kiểm chứng đồ thị](knowledge-graph-review.md).
