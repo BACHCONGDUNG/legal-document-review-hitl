@@ -973,10 +973,14 @@ function renderIndirectConclusion(summary, conclusion, report) {
     stmtBox.append(node('p',statement.text));
     if (statement.simulated_s) stmtBox.append(node('span','S mô phỏng','badge warning'));
     const firstEv = (statement.evidence || [])[0];
-    // A statement names its instruction, not the operation, so read the operation off the
-    // impact row the statement was built from.
-    const claimed = (report?.indirect_impacts || []).find(impact =>
+    // A statement carries the operation it came from. On an older report that only names
+    // the instruction, fall back to the impact row — but one instruction can hold several
+    // operations on the same target, so accept the row only when it is the only match.
+    const sameInstruction = (report?.indirect_impacts || []).filter(impact =>
       impact.instruction_id === statement.instruction_id && impact.target_id === statement.target_id);
+    const claimed = statement.amendment_id
+      ? sameInstruction.find(impact => impact.amendment_id === statement.amendment_id)
+      : (sameInstruction.length === 1 ? sameInstruction[0] : null);
     const targetMatch = (report?.targets || []).find(t =>
       (statement.target_id && t.target_id === statement.target_id)
       || (firstEv?.document_id && (t.target_id === firstEv.document_id || t.document_number === firstEv.document_id))
@@ -985,7 +989,7 @@ function renderIndirectConclusion(summary, conclusion, report) {
     actionsRow.append(makeJumpToDiffButton({
       targetId: targetMatch?.target_id || statement.target_id || null,
       targetNumber: targetMatch?.document_number || firstEv?.document_id || null,
-      amendmentId: statement.amendment_id || claimed?.amendment_id || null,
+      amendmentId: claimed?.amendment_id || statement.amendment_id || null,
       locator: claimed?.target_locator || firstEv?.locator || null,
       label: firstEv?.locator || statement.text.slice(0, 48),
     }));

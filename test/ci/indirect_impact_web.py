@@ -14,7 +14,7 @@ from playwright.sync_api import expect, sync_playwright
 from backend.app.change_analysis.semantic_provider import SemanticModel
 from backend.shared_demo import create_app
 from test.ci.web_smoke import serve_app
-from test.context_suite.indirect_fixture import RG04, ROOT
+from test.context_suite.indirect_fixture import RG04, ROOT, TwoOperations
 
 
 def submit_report(page, url, source, v1, target):
@@ -28,19 +28,53 @@ def submit_report(page, url, source, v1, target):
         page.get_by_label(f'Bổ sung V1 cho {target}', exact=True).set_input_files(v1)
     expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible(timeout=15000)
     page.locator('#step-tab-conclusion').click()
-    impact, = posted.value.json()['indirect_impacts']
-    return impact
+    return posted.value.json()['indirect_impacts']
 
 
 def check_jump_lands_on_its_operation(page, impact):
     """The jump must open the card of this statement's own operation, not the first card."""
     page.locator('section.indirect-impact .jump-diff-btn').first.click()
+    assert_only_card(page, impact['amendment_id'])
+    page.locator('#step-tab-conclusion').click()
+
+
+def assert_only_card(page, amendment_id):
     highlighted = page.locator('#report-items article.result-card.jump-highlight')
     expect(highlighted).to_have_count(1)
-    assert highlighted.get_attribute('data-amendment-id') == impact['amendment_id'], (
-        highlighted.get_attribute('data-amendment-id'), impact['amendment_id'])
+    assert highlighted.get_attribute('data-amendment-id') == amendment_id, (
+        highlighted.get_attribute('data-amendment-id'), amendment_id)
     expect(page.locator('#step-notice')).to_be_hidden()
-    page.locator('#step-tab-conclusion').click()
+
+
+def check_two_operations_of_one_instruction(page, output, port, record):
+    """One instruction, two operations on one target: each conclusion opens its own card.
+
+    The statements share instruction_id and target_id, so only the operation id
+    tells them apart; the second statement must open the second card.
+    """
+    fixture = TwoOperations()
+    source = output / 'mot-chi-dan-hai-thao-tac.docx'
+    output.mkdir(parents=True, exist_ok=True)
+    source.write_bytes(fixture.amendment)
+    app = create_app(settings={}, runtime=output, impact_evaluator=fixture,
+                     impact_model=SemanticModel(mode='LLM_MOCK'))
+    with patch('backend.shared_demo.load_catalog', return_value=[]), serve_app(app, port) as url:
+        impacts = submit_report(page, url, source, fixture.base_path, '99/2022/NĐ-CP')
+        assert len(impacts) == 2, impacts
+        assert len({impact['instruction_id'] for impact in impacts}) == 1, impacts
+        assert len({impact['target_id'] for impact in impacts}) == 1, impacts
+        ordered = [impact['amendment_id'] for impact in impacts]
+        assert len(set(ordered)) == 2, ordered
+        statements = page.locator('.indirect-conclusion .conclusion-statement')
+        expect(statements).to_have_count(2)
+        for index in (1, 0):
+            statements.nth(index).locator('.jump-diff-btn').click()
+            assert_only_card(page, ordered[index])
+            if record:
+                page.wait_for_timeout(900)
+            page.locator('#step-tab-conclusion').click()
+    return dict(instruction_id=impacts[0]['instruction_id'], operations=ordered,
+                locators=list(fixture.LOCATORS))
 
 
 def check_rule_directions(page, fixture, source, reverse_source, output, port, record):
@@ -59,7 +93,7 @@ def check_rule_directions(page, fixture, source, reverse_source, output, port, r
              'Căn cứ đối chiếu · Quy định xác định mốc', 'block:60', 'NEEDS_REVIEW',
              'Quy tắc yêu cầu rà soát'),
         ]:
-            impact = submit_report(page, url, document, v1, target)
+            impact, = submit_report(page, url, document, v1, target)
             assert impact['status'] == status
             assert impact['related_provision']['number'] == other
             endpoint = fixture.edge['source' if purpose == 'B_REFERENCE' else 'target']
@@ -119,7 +153,7 @@ def run(output, port, record, channel):
                 app = create_app(settings={}, runtime=Path(temporary) / scenario,
                                  impact_evaluator=evaluator, impact_model=model, impact_transport=transport)
                 with patch('backend.shared_demo.load_catalog', return_value=[]), serve_app(app, port) as url:
-                    impact = submit_report(page, url, source, fixture.base_path, '99/2022/NĐ-CP')
+                    impact, = submit_report(page, url, source, fixture.base_path, '99/2022/NĐ-CP')
                     related = page.locator('section.indirect-impact').filter(
                         has=page.get_by_role('heading', name='21/2021/NĐ-CP · Khoản 2 Điều 23', exact=True))
                     expect(related.get_by_text('Có khả năng bị ảnh hưởng', exact=True)).to_be_visible()
@@ -141,6 +175,8 @@ def run(output, port, record, channel):
             assert [item['issue'] for item in results] == [None, 'INDIRECT_INSUFFICIENT_EVIDENCE', 'LLM_PROVIDER_ERROR']
             directions = check_rule_directions(page, fixture, source, reverse_source,
                                                Path(temporary) / 'rules', port, record)
+            two_operations = check_two_operations_of_one_instruction(
+                page, Path(temporary) / 'two-operations', port, record)
             assert not errors, errors
             context.close()
             if record:
@@ -150,11 +186,12 @@ def run(output, port, record, channel):
     metadata = dict(
         commit=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
         port=port, simulated_s=True, model='mock and simulated HTTP failure', results=results, directions=directions,
+        two_operations=two_operations,
         source_sha256={path.name: sha256(path.read_bytes()).hexdigest()
                        for path in (source, reverse_source, fixture.base_path, fixture.b_path)},
     )
     (output / 'run.json').write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    print(json.dumps(dict(results=results, directions=directions)))
+    print(json.dumps(dict(results=results, directions=directions, two_operations=two_operations)))
 
 
 if __name__ == '__main__':
