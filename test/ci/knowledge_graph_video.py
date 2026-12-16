@@ -16,10 +16,15 @@ def record(page, base):
     graph = page.get_by_role('region', name='Sơ đồ quan hệ văn bản pháp luật')
 
     def choose(number):
-        graph.get_by_role('button', name='Toàn bộ đồ thị', exact=True).click()
-        graph.get_by_label('Tìm theo số hiệu hoặc tên văn bản').fill(number)
+        full = graph.get_by_role('button', name='Toàn bộ đồ thị', exact=True)
+        if full.get_attribute('aria-pressed') != 'true':
+            full.click()
+        search = graph.get_by_label('Tìm theo số hiệu hoặc tên văn bản')
+        expect(search).to_be_visible(timeout=120000)
+        search.fill(number)
         graph.get_by_role('button', name='Tìm văn bản', exact=True).click()
-        graph.locator('.graph-results').get_by_role('button', name=re.compile('^' + re.escape(number))).click()
+        number_prefix = re.escape(number).replace('/', r'\/')
+        graph.locator('.graph-results').get_by_role('button', name=re.compile('^' + number_prefix + ' ·')).click()
         graph.get_by_role('button', name='Xem quanh văn bản này').click()
 
     choose('08/2014/TT-BTP')
@@ -30,19 +35,26 @@ def record(page, base):
     choose('99/2022/NĐ-CP')
     graph.get_by_role('button', name='Xem thuộc tính cùng nguồn').click()
     attributes = graph.locator('.graph-attributes')
-    expect(attributes.get_by_role('heading', name='Thuộc tính và nguồn')).to_be_visible()
+    expect(attributes.get_by_role('heading', name='Thuộc tính và nguồn')).to_be_visible(timeout=120000)
     attributes.locator('summary').first.click()
     expect(attributes.locator('blockquote').first).to_be_visible()
     page.wait_for_timeout(1800)
-    graph.get_by_role('radio', name='Quan hệ ngữ nghĩa', exact=True).click()
+    graph.get_by_role('radio', name='Chỉ quan hệ ngữ nghĩa', exact=True).click()
     edges = graph.locator('.graph-edge').filter(has_text='Quan hệ ngữ nghĩa')
-    expect(edges).to_have_count(3)
+    expect(edges).to_have_count(4, timeout=120000)
     edges.first.click()
     evidence = graph.locator('.graph-evidence')
     expect(evidence).to_contain_text('LAND_SECURITY_REGISTRATION_TIME')
     expect(evidence).to_contain_text('dataset:159372 · block:60')
-    expect(evidence.get_by_role('heading', name=re.compile('^Đầu đích'))).to_be_visible()
+    expect(evidence.get_by_role('heading', name=re.compile('^Đầu sử dụng mốc'))).to_be_visible()
     expect(evidence.locator('blockquote').nth(1)).to_be_attached()
+    civil_code = graph.locator('.graph-neighbor').filter(has_text='91/2015/QH13')
+    for edge in civil_code.locator('.graph-edge').filter(has_text='Quan hệ ngữ nghĩa').all():
+        edge.click()
+        if 'block:1357' in evidence.inner_text():
+            break
+    expect(evidence).to_contain_text('dataset:95942 · block:1357')
+    expect(evidence).to_contain_text('Cạnh chỉ nối nhánh đăng ký')
     page.wait_for_timeout(1800)
 
 
@@ -74,13 +86,15 @@ def main():
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         try:
-            record(page, base)
-            if errors:
-                raise AssertionError(errors)
+            try:
+                record(page, base)
+                if errors:
+                    raise AssertionError(errors)
+            finally:
+                context.close()
+            page.video.save_as(args.output_dir / 'knowledge-graph-ui-8002.webm')
         finally:
-            context.close()
             browser.close()
-        page.video.save_as(args.output_dir / 'knowledge-graph-ui-8002.webm')
     (args.output_dir / 'verification.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2) + '\n',
                                                        encoding='utf-8')
 

@@ -190,6 +190,37 @@ class CivilSemanticCliTests(unittest.TestCase):
         role, = [row["values"]["semantic_role"] for row in rows if "semantic_role" in row["values"]]
         self.assertTrue(role["value"].endswith("ghi, cập nhật nội dung đăng ký vào Sổ địa chính"))
 
+    def test_corpus_matches_only_the_registration_branch_of_a_combined_provision(self):
+        from backend.app.change_analysis.text_diff import compute_text_diff
+        from backend.civil_semantic_cli import DATA, scan
+
+        documents = []
+        for filename, identifier, number in [
+            ("99_2022_NĐ-CP-159372.docx", "159372", "99/2022/NĐ-CP"),
+            ("91_2015_QH13-95942.docx", "95942", "91/2015/QH13"),
+        ]:
+            node, rows = scan(DATA / "lightrag" / filename, filename,
+                              [{"id": identifier, "so_ky_hieu": number}])
+            documents.append({**node, "attributes": rows})
+
+        edge, = [row for row in relate(documents) if row["target"]["article"] == "297"]
+        self.assertEqual((edge["status"], edge["impact_status"]), ("SUPPORTED", "NOT_ASSESSED"))
+        target = edge["target"]
+        role = target["values"]["semantic_role"]
+        self.assertEqual(role["code"], "uses_registration_time_alternative")
+        self.assertEqual(target["quote"][role["start"] - target["start"]:role["end"] - target["start"]],
+                         role["value"])
+        self.assertTrue(role["value"].endswith("từ khi đăng ký biện pháp bảo đảm"))
+        self.assertIn("nắm giữ hoặc chiếm giữ", target["quote"])
+        self.assertNotIn("nắm giữ", role["value"])
+        item = {"amendment_id": "s:amendment_1", "before_text": target["quote"],
+                "after_text": target["quote"].replace("nắm giữ hoặc chiếm giữ", "nắm giữ")}
+        result = verify_change(edge, {**item, "target_id": target["document_id"],
+                                      "target_version_sha256": target["version_sha256"],
+                                      "article": "297", "clause": "1",
+                                      "text_diff": compute_text_diff(item)})
+        self.assertEqual(result["status"], "NO_IMPACT_SHOWN")
+
     def test_relation_status_records_why_a_grounded_file_cannot_be_linked(self):
         import json
         from pathlib import Path

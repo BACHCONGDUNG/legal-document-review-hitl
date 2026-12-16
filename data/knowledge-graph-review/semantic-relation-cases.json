@@ -157,8 +157,8 @@
   },
   {
     "id": "SR-05",
-    "expected": "NEEDS_REVIEW",
-    "reason": "Điểm a khoản 1 Điều 6 chỉ cung cấp mốc cho sự kiện đăng ký. Khoản 1 Điều 297 nêu các mốc thay thế bằng chữ “hoặc”, gồm đăng ký, nắm giữ và chiếm giữ. Cần cô lập nhánh đăng ký và kiểm tra nhóm tài sản trước khi công nhận quan hệ cho trích đoạn đích.",
+    "expected": "SUPPORTED",
+    "reason": "Điểm a khoản 1 Điều 6 cung cấp mốc đăng ký trong phạm vi quyền sử dụng đất. Khoản 1 Điều 297 nêu nhánh đăng ký biện pháp bảo đảm tách biệt với nhánh nắm giữ hoặc chiếm giữ. Cạnh được xác nhận cho trích đoạn nhánh đăng ký trong phạm vi giao nhau đối với quyền sử dụng đất.",
     "source": {
       "document_id": "dataset:159372",
       "number": "99/2022/NĐ-CP",

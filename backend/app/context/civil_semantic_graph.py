@@ -85,6 +85,12 @@ ROLE_PATTERNS = {
         rf" kể từ {_REGISTRATION_MOMENT_END}",
         re.I,
     ),
+    "uses_registration_time_alternative": re.compile(
+        rf"^\s*(?:\d+[.)]\s*)?(?P<registration>biện pháp bảo đảm phát sinh {_THIRD_PARTY_EFFECT}"
+        r" từ khi đăng ký biện pháp bảo đảm)(?= hoặc bên nhận bảo đảm nắm giữ hoặc chiếm giữ "
+        r"tài sản bảo đảm\s*[.]?\s*$)",
+        re.I,
+    ),
     "uses_escrow_time": re.compile(
         r"\bhiệu lực đối kháng[^.;]{0,95}?tài sản ký quỹ được gửi vào tài khoản phong tỏa\b", re.I),
     "uses_possession_time": re.compile(
@@ -110,7 +116,7 @@ _AUTHORITY_PATTERN = re.compile(_REGISTRATION_AT_AUTHORITY, re.I)
 _ROLE_NEGATION = re.compile(r"\b(?:không|chưa)(?:\s+(?:phải(?:\s+là)?|được))?\s+$", re.I)
 _INLINE_QUOTE = re.compile(r'“[^”]*(?:”|$)|"[^"]*(?:"|$)')
 _MODERN_TARGET_ROLES = (
-    "uses_registration_time", "uses_escrow_time", "uses_possession_time",
+    "uses_registration_time", "uses_registration_time_alternative", "uses_escrow_time", "uses_possession_time",
     "uses_uncertain_registration_time",
 )
 _TARGET_ROLES_BY_SOURCE = {
@@ -145,6 +151,7 @@ ROLE_LABELS = {
     "sets_change_registration_time": "Xác định mốc đăng ký thay đổi tài sản thế chấp",
     "sets_legacy_registration_time": "Xác định mốc đăng ký giao dịch bảo đảm theo bản chụp cũ",
     "uses_registration_time": "Sử dụng mốc đăng ký",
+    "uses_registration_time_alternative": "Sử dụng mốc đăng ký trong một nhánh áp dụng",
     "uses_escrow_time": "Sử dụng mốc gửi tài sản ký quỹ",
     "uses_possession_time": "Sử dụng mốc nắm giữ hoặc chiếm giữ tài sản",
     "uses_uncertain_registration_time": "Có mốc đăng ký, cần làm rõ phạm vi",
@@ -307,6 +314,12 @@ def _find_registration_role(text):
     return None
 
 
+def _registration_span(match, offset=0):
+    # For a verified alternative, only the registration branch participates in the edge.
+    group = "registration" if "registration" in match.groupdict() else 0
+    return _value(match.string, match.start(group), match.end(group), offset)
+
+
 def extract_attributes(tree, document_id, number=None):
     """Use the parser's source spans and skip headings, quotes, and unsupported blocks."""
     blocks = {block["source_ref"]: block for block in tree["source_blocks"]}
@@ -339,7 +352,7 @@ def extract_attributes(tree, document_id, number=None):
                 labels = [] if role_only else classify_provision(wording, lower)
                 if role and (lower, upper) == (start, end):
                     code, match = role
-                    span = _span(match, start)
+                    span = _registration_span(match, start)
                     attrs["semantic_role"] = {**span, "code": code}
                     labels.append(dict(code=code, label=ROLE_LABELS[code], **span))
                 if labels or any(value["status"] == "FOUND" for value in attrs.values()):
@@ -377,12 +390,16 @@ def _status_for_rule(source_role, target_role, source, target, conditions):
         if (exception.get("status") == "FOUND"
                 and exception["start"] < trigger["end"] and trigger["start"] < exception["end"]):
             return ("NEEDS_REVIEW", "Mốc xuất hiện trong ngoại lệ. Cần xác định quy định mà ngoại lệ giới hạn.")
-    if any(ROLE_PATTERNS[role].search(target["quote"]) for role in ("uses_escrow_time", "uses_possession_time")):
+    if target_role != "uses_registration_time_alternative" and any(
+            ROLE_PATTERNS[role].search(target["quote"]) for role in ("uses_escrow_time", "uses_possession_time")):
         return ("NEEDS_REVIEW", "Đoạn đích nêu nhiều sự kiện. Cần xác định nhánh dùng mốc đăng ký.")
     if target["point"] is not None:
         return ("NEEDS_REVIEW", "Quy định đích nằm ở cấp Điểm. Cần đối chiếu phạm vi từ Khoản hoặc Điều cha.")
     if _AUTHORITY_PATTERN.fullmatch(target["values"]["semantic_role"]["value"]) and not conditions:
         return ("NEEDS_REVIEW", "Thiếu căn cứ về hiệu lực hợp đồng bảo đảm trong cùng Điều với quy định đích.")
+    if target_role == "uses_registration_time_alternative":
+        return ("SUPPORTED", "Hai quy định dùng cùng mốc đăng ký trong phạm vi giao nhau đối với quyền "
+                "sử dụng đất. Cạnh chỉ nối nhánh đăng ký của quy định đích.")
     return ("SUPPORTED", "Nguồn xác định thời điểm ghi nhận đăng ký đối với quyền sử dụng đất. "
             "Đích dùng thời điểm đăng ký để xác định hiệu lực đối kháng trong phần phạm vi giao nhau.")
 
@@ -649,7 +666,8 @@ def verify_change(edge, change):
                        "được vai trò tương ứng trong nội dung sau sửa đổi.",
                        amended, related, role_before=role_before, changed_regions=touched)
     code, match = found
-    role_after = {"quote": match.group(0), "start": match.start(), "end": match.end(),
+    after_span = _registration_span(match)
+    role_after = {"quote": after_span["value"], "start": after_span["start"], "end": after_span["end"],
                   "code": code, "label": ROLE_LABELS.get(code)}
     if not sets_registration_event(role.get("code")):
         # The change sits on the side that uses the moment. The edge still points at
