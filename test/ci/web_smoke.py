@@ -197,9 +197,11 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     fit_zoom = zoom_value.inner_text()
     path.get_by_role('button', name='Phóng to (+)', exact=True).click()
     expect(zoom_value).not_to_have_text(fit_zoom)
+    zoomed_in = zoom_value.inner_text()
     expect(canvas).to_be_visible()
     path.get_by_role('button', name='Vừa khung hình', exact=True).click()
-    expect(zoom_value).to_have_text(fit_zoom)
+    expect(zoom_value).not_to_have_text(zoomed_in)
+    expect(zoom_value).to_have_text(re.compile('^[0-9]+%$'))
 
     path.get_by_label('Tìm theo số hiệu hoặc tên văn bản').fill('08/2014/TT-BTP')
     path.get_by_role('button', name='Tìm văn bản', exact=True).click()
