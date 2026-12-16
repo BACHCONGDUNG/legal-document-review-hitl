@@ -32,6 +32,17 @@ def submit_report(page, url, source, v1, target):
     return impact
 
 
+def check_jump_lands_on_its_operation(page, impact):
+    """The jump must open the card of this statement's own operation, not the first card."""
+    page.locator('section.indirect-impact .jump-diff-btn').first.click()
+    highlighted = page.locator('#report-items article.result-card.jump-highlight')
+    expect(highlighted).to_have_count(1)
+    assert highlighted.get_attribute('data-amendment-id') == impact['amendment_id'], (
+        highlighted.get_attribute('data-amendment-id'), impact['amendment_id'])
+    expect(page.locator('#step-notice')).to_be_hidden()
+    page.locator('#step-tab-conclusion').click()
+
+
 def check_rule_directions(page, fixture, source, reverse_source, output, port, record):
     graph = SimpleNamespace(corpus_binding=None, summary={}, overview={'nodes': [], 'edges': []},
                             rule_edges=[fixture.edge])
@@ -73,6 +84,7 @@ def check_rule_directions(page, fixture, source, reverse_source, output, port, r
                 summary_evidence = conclusion.get_by_text('Mở bằng chứng kết luận', exact=True)
                 summary_evidence.click()
                 expect(summary_evidence.locator('..').get_by_text(source_window['quote'], exact=True)).to_be_visible()
+            check_jump_lands_on_its_operation(page, impact)
             if record:
                 page.wait_for_timeout(1200)
             results.append(dict(target=target, related=other, source_ref=chosen_ref, purpose=purpose, rule_status=status))

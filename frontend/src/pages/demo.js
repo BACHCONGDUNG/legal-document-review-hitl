@@ -82,14 +82,20 @@ function getStepStates() {
   const {total, withDiff, unresolvedCount} = getTargetProgress();
   const hasLookup = Boolean(state.lookup);
 
-  // Step 1: Tài liệu — complete only when S is prepared and at least 1 target has Text Diff
-  const docsComplete = unlocked;
+  // Every target has a comparison; the stricter form also wants no unresolved instruction.
+  const allTargetsHaveDiff = hasLookup ? (total > 0 && withDiff === total) : unlocked;
+  const allTargetsCompared = allTargetsHaveDiff && (!hasLookup || unresolvedCount === 0);
+
+  // Step 1: Tài liệu — being able to open the next step is not the same as having every
+  // document ready, so a target still missing its V1 keeps step 1 unfinished. Instructions
+  // that stay unresolved are a reading problem, not a missing document, and belong to
+  // steps 2 and 3.
+  const docsComplete = unlocked && allTargetsHaveDiff;
   const docsSub = hasLookup
     ? `${withDiff}/${total} đích đã đối chiếu`
     : (state.report ? 'Đã đối chiếu V1 – S' : 'Chuẩn bị S & chọn V1');
 
   // Step 2: Trước – sau — unlocked when >= 1 target has Text Diff; complete only when all targets & items resolved
-  const allTargetsCompared = hasLookup ? (total > 0 && withDiff === total && unresolvedCount === 0) : unlocked;
   const allItemsHaveDiff = reportHasTextDiff(state.report)
     && (state.report.results || []).every(r => r.text_diff !== null);
   const diffComplete = unlocked && allTargetsCompared && allItemsHaveDiff;
@@ -177,8 +183,8 @@ function updateStepUI() {
     conclusionPanel.setAttribute('aria-hidden', String(active !== 'conclusion'));
   }
   if (lookupRoot) {
-    const showLookupRoot = Boolean(state.lookup) && (active === 'documents' || active === 'conclusion');
-    lookupRoot.hidden = !showLookupRoot;
+    // The conclusion panel is a sibling now, so this block only carries the target list.
+    lookupRoot.hidden = !(Boolean(state.lookup) && active === 'documents');
   }
   if (resultsPanel) {
     const showDiff = active === 'diff' && states.diff.unlocked;
@@ -674,17 +680,30 @@ function jumpToDiffEvidence({targetId = null, targetNumber = null, amendmentId =
   if (amendmentId) {
     matchCard = cards.find(c => c.dataset.amendmentId === amendmentId);
   }
-  if (!matchCard && locator) {
-    const norm = String(locator).toLowerCase();
-    matchCard = cards.find(c => (c.dataset.targetLocator || '').toLowerCase().includes(norm) || c.textContent.toLowerCase().includes(norm));
-  }
-  if (!matchCard && cards.length) {
-    matchCard = cards[0];
+  const wanted = locatorKey(locator);
+  if (!matchCard && wanted) {
+    matchCard = cards.find(c => locatorKey(c.dataset.targetLocator) === wanted);
   }
   if (matchCard) {
     matchCard.classList.add('jump-highlight');
     matchCard.scrollIntoView({behavior: 'smooth', block: 'center'});
+    return;
   }
+  // Never fall back to the first card: that would show evidence of another operation
+  // as if it belonged to this statement.
+  stepNotice('Chưa xác định được thao tác tương ứng với nhận định này trong bước Trước – sau'
+    + (label ? ` (${label})` : '') + '. Hãy tự đối chiếu trong danh sách bên dưới.', {warning: true});
+}
+
+// Read a provision address written in either order into one comparable key, so
+// "điểm a khoản 1 Điều 6" and "Điều 6 / khoản 1 / điểm a" compare equal.
+function locatorKey(text) {
+  const source = String(text || '');
+  const article = /Điều\s+(\d+[a-zđ]?)/i.exec(source)?.[1];
+  if (!article) return '';
+  const clause = /khoản\s+(\d+[a-zđ]?)/i.exec(source)?.[1] || '';
+  const point = /điểm\s+([a-zđ])\b/i.exec(source)?.[1] || '';
+  return [article, clause, point].join('/').toLowerCase();
 }
 
 function makeJumpToDiffButton(opts) {
@@ -954,6 +973,10 @@ function renderIndirectConclusion(summary, conclusion, report) {
     stmtBox.append(node('p',statement.text));
     if (statement.simulated_s) stmtBox.append(node('span','S mô phỏng','badge warning'));
     const firstEv = (statement.evidence || [])[0];
+    // A statement names its instruction, not the operation, so read the operation off the
+    // impact row the statement was built from.
+    const claimed = (report?.indirect_impacts || []).find(impact =>
+      impact.instruction_id === statement.instruction_id && impact.target_id === statement.target_id);
     const targetMatch = (report?.targets || []).find(t =>
       (statement.target_id && t.target_id === statement.target_id)
       || (firstEv?.document_id && (t.target_id === firstEv.document_id || t.document_number === firstEv.document_id))
@@ -962,8 +985,8 @@ function renderIndirectConclusion(summary, conclusion, report) {
     actionsRow.append(makeJumpToDiffButton({
       targetId: targetMatch?.target_id || statement.target_id || null,
       targetNumber: targetMatch?.document_number || firstEv?.document_id || null,
-      amendmentId: statement.amendment_id || statement.instruction_id || null,
-      locator: firstEv?.locator || null,
+      amendmentId: statement.amendment_id || claimed?.amendment_id || null,
+      locator: claimed?.target_locator || firstEv?.locator || null,
       label: firstEv?.locator || statement.text.slice(0, 48),
     }));
     stmtBox.append(actionsRow);
@@ -1050,8 +1073,8 @@ function renderIndirectImpacts(summary, report, impacts) {
     card.append(makeJumpToDiffButton({
       targetId: targetMatch?.target_id || impact.target_id || null,
       targetNumber: targetMatch?.document_number || impact.target_id || null,
-      amendmentId: impact.instruction_id || null,
-      locator: directEv?.locator || null,
+      amendmentId: impact.amendment_id || null,
+      locator: impact.target_locator || directEv?.locator || null,
       label: related ? `${related.number} · ${related.locator}` : (impact.target_id || ''),
     }));
 
@@ -1120,8 +1143,8 @@ function renderIndirectReview(parent, report) {
     card.append(makeJumpToDiffButton({
       targetId: targetMatch?.target_id || null,
       targetNumber: item.changed_provision?.document_number || null,
-      amendmentId: item.instruction?.amendment_id || null,
-      locator: provisionLabel(item.changed_provision || {}),
+      amendmentId: item.amendment_id || null,
+      locator: item.target_locator || provisionLabel(item.changed_provision || {}),
       label: `${related.document_number || related.document_id} · ${provisionLabel(related)}`,
     }));
 

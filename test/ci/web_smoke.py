@@ -260,7 +260,7 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible(timeout=REQUEST_TIMEOUT_MS)
     page.locator('#step-tab-conclusion').click()
     expect(page.get_by_role('heading', name='Báo cáo tổng hợp văn bản S')).to_be_visible()
-    expect(page.locator('#target-lookup')).to_contain_text('1/1 đích có kết quả so sánh')
+    expect(page.locator('#step-conclusion')).to_contain_text('1/1 đích có kết quả so sánh')
     page.locator('#step-tab-diff').click()
     expect(page.locator('#report-items')).to_contain_text('Khoản 5 Điều 16')
     expect(page.locator('#report-items')).to_contain_text('V1 · Nội dung trước sửa đổi')
@@ -325,7 +325,7 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
                                     timeout=REQUEST_TIMEOUT_MS)
     page.locator('#step-tab-conclusion').click()
     with page.expect_download() as export:
-        targets.get_by_role('button', name='Tải báo cáo cấp S (JSON)').click()
+        page.locator('#step-conclusion').get_by_role('button', name='Tải báo cáo cấp S (JSON)').click()
     analysis = json.loads(export.value.path().read_text(encoding='utf-8'))
     assert analysis['coverage']['targets_with_diff'] >= 1
     assert analysis['coverage']['indirect_analysis'] == 'NOT_RUN'

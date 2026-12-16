@@ -25,9 +25,9 @@ def submit(page, case):
     upload.set_input_files(V1)
     expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible(timeout=REQUEST_TIMEOUT_MS)
     page.locator('#step-tab-conclusion').click()
-    expect(page.locator('#target-lookup')).to_contain_text(
+    expect(page.locator('#step-conclusion')).to_contain_text(
         '1/1 đích có kết quả so sánh', timeout=REQUEST_TIMEOUT_MS)
-    return page.locator('#target-lookup .impact-review')
+    return page.locator('#step-conclusion .impact-review')
 
 
 def verify(page, base, *, recording):
