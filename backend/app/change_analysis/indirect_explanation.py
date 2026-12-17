@@ -176,6 +176,14 @@ def rule_source_windows(rule, amendment, source_blocks, bindings, edge):
                 refs = [ref for item in amendment['evidence'] if item['document_id'] == doc
                         for ref in item['source_refs']]
                 append_direct(key, purpose, doc, refs, amendment['target_locator'], role['quote'])
+        if not any(source.purpose in {'V1_BEFORE', 'S_AFTER'} for source in sources):
+            # A citation edge carries no semantic role window. The changed unit itself is
+            # then the source window on both sides, already matched to the pair report.
+            for field, purpose, doc in [('before_text', 'V1_BEFORE', 'v1'), ('after_text', 'S_AFTER', 's')]:
+                refs = [ref for item in amendment['evidence'] if item['document_id'] == doc
+                        for ref in item['source_refs']]
+                append_direct(purpose.lower().replace('_', '-'), purpose, doc, refs,
+                              amendment['target_locator'], amendment[field] or '')
     related = rule.get('related_provision')
     identity = ('document_id', 'version_sha256', 'source_ref', 'start', 'end', 'quote')
     endpoint = next((item for side in ('source', 'target') if related and (item := edge.get(side))
@@ -189,6 +197,14 @@ def rule_source_windows(rule, amendment, source_blocks, bindings, edge):
             document_id=related['document_id'], source_ref=related['source_ref'],
             locator=provision_locator(related), quote=quote, block_text=related['quote'],
             version_sha256=related['version_sha256'],
+        ))
+    elif related and related.get('source_text') and related['quote'] in related['source_text']:
+        # The citation span itself is the passage the related provision leans on.
+        sources.append(ImpactSource(
+            id='b-usage', purpose='B_USAGE',
+            document_id=related['document_id'], source_ref=related['source_ref'],
+            locator=provision_locator(related), quote=related['quote'],
+            block_text=related['source_text'], version_sha256=related['version_sha256'],
         ))
     return sources
 

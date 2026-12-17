@@ -1,4 +1,5 @@
 """Multipart endpoints for the shared demo S workflow."""
+from functools import cache
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,7 +10,7 @@ from uuid import uuid4
 from fastapi import File, Form, HTTPException, Response, UploadFile
 
 from .app.change_analysis.indirect_conclusion import conclude_indirect_impacts
-from .app.context.related_provisions import analyze_related_provisions
+from .app.context.related_provisions import analyze_related_provisions, dependent_articles
 from .app.change_analysis.indirect_explanation import (
     ImpactAssessment, IndirectExplanationRun, provision_locator, rule_source_windows,
 )
@@ -163,6 +164,20 @@ def compare_target(analysis, target, base, amendment, references, candidate_id,
 
             source_blocks = {}
 
+            @cache
+            def priority_articles():
+                """Articles of V1 that the corpus already depends on, for budget order."""
+                if not require_graph or snapshot_root is None:
+                    return frozenset()
+                try:
+                    graph = require_graph()
+                    if graph.corpus_binding is None:
+                        return frozenset()
+                    return frozenset(dependent_articles(graph, snapshot_root, expected, digests['v1']))
+                except (HTTPException, AttributeError, KeyError, TypeError, ValueError):
+                    # Only the order of the model budget depends on this.
+                    return frozenset()
+
             def analyze(parsed, comparison_id, inner_deadline):
                 if impact_evaluator is not None or require_graph:
                     source_blocks.update({
@@ -171,7 +186,8 @@ def compare_target(analysis, target, base, amendment, references, candidate_id,
                         for doc in parsed if doc.document.document_id in {'s', 'v1'}
                     })
                 return compare_with_context(parsed, comparison_id, inner_deadline,
-                                            source_catalog=entries.values, expected_base_number=expected)
+                                            source_catalog=entries.values, expected_base_number=expected,
+                                            priority_articles=priority_articles())
 
             report = run_comparison(documents, str(uuid4()), deadline=deadline, analysis_runner=analyze)
             bindings = {doc.document_id: source_binding(doc, digests[doc.document_id],
@@ -247,7 +263,7 @@ def rule_conclusion(impact):
     rà soát, còn kết luận của `verify_change` nằm ở `impact_status`. Các nhận định
     không có quy tắc đánh giá thì không có kết luận để kiểm chứng.
     """
-    if impact.get('impact_basis') == 'RULE_VERIFIED':
+    if impact.get('impact_basis') in {'RULE_VERIFIED', 'CITATION_SECTION_MEANING_CHANGED'}:
         return impact['impact_status']
     if impact.get('impact_basis'):
         return 'NEEDS_REVIEW'

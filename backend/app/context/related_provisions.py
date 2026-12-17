@@ -283,6 +283,30 @@ def _usable_change(result):
     return bool(item['applicability'] == 'APPLIES' and diff and diff['changes'])
 
 
+def meaning_change(result):
+    """A settled 'có đổi nghĩa' finding for this operation, or nothing.
+
+    A citation that only names a Chương or Mục does not say which article the
+    related provision leans on, so the operation itself has to carry a verified
+    meaning change before the citation can support any conclusion. Verified
+    means every changed aspect is bound to source quotes already checked
+    against the two documents. The review flags are not read: a model finding
+    always asks a reviewer to confirm the classification, and the related
+    provision stays at NEEDS_REVIEW whatever this returns.
+    """
+    semantic = result.get('semantic_diff')
+    if not semantic:
+        return None
+    changed = [change for change in semantic['changes']
+               if change['is_meaningful_change'] is True and change['aspects']
+               and all(aspect['evidence'] for aspect in change['aspects'])]
+    if not changed:
+        return None
+    groups = [aspect['field_group'] for change in changed for aspect in change['aspects']]
+    return dict(change_ids=[change['change_id'] for change in changed],
+                field_groups=list(dict.fromkeys(filter(None, groups))))
+
+
 def analyze_related_provisions(graph, root, number, report, bindings, instructions):
     """Verify which provisions use a changed V1 clause or a changed semantic premise."""
     if graph.summary.get('snapshot_status') != 'MATCHED':
@@ -473,12 +497,26 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
                               f'phần này gồm Điều {", ".join(section_articles)}, trong đó có đơn vị vừa thay đổi. '
                               'Dẫn chiếu dừng ở mức chương hoặc mục, chưa chỉ tới điều khoản, nên chưa kết '
                               'luận được tác động; cần người rà soát mở quy định liên quan.')
+                    if meaning := meaning_change(result):
+                        groups = ', '.join(meaning['field_groups'])
+                        impact_status = 'POTENTIALLY_AFFECTED'
+                        impact_basis = 'CITATION_SECTION_MEANING_CHANGED'
+                        reason = (f'Quy định liên quan dẫn chiếu {_section_label(section)} của văn bản đích, '
+                                  f'phần này gồm Điều {", ".join(section_articles)}, trong đó có đơn vị vừa '
+                                  'thay đổi. Phân tích ý nghĩa đã xác minh thay đổi này có đổi nghĩa'
+                                  + (f' ({groups})' if groups else '') + ', nên quy định liên quan có thể bị '
+                                  'ảnh hưởng. Dẫn chiếu chỉ dừng ở mức chương hoặc mục, chưa chỉ tới điều '
+                                  'khoản, nên mức tin cậy thấp hơn dẫn chiếu tới đúng điều khoản và người '
+                                  'rà soát vẫn phải mở quy định liên quan để kết luận.')
+                        assessment_fields = {'limits': ['CITATION_SECTION_SCOPE'],
+                                             'meaning_change': meaning}
             identity = (item['amendment_id'], edge['id'], tuple(related['source_refs']),
                         related['start'], section)
             if identity in seen:
                 continue
             seen.add(identity)
             impact_basis = ('REFERENCE_ONLY' if reference_only else
+                            impact_basis if impact_basis == 'CITATION_SECTION_MEANING_CHANGED' else
                             'RULE_VERIFIED' if impact_status != 'NOT_ASSESSED' else impact_basis)
             impact_id = f'{number}:{item["amendment_id"]}:{edge["id"]}:{related["start"]}'
             if section:
@@ -507,3 +545,45 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
             ))
     return dict(state='PARTIAL' if issues else 'COMPLETE', items=items, references=references,
                 issues=list(dict.fromkeys(issues)), snapshot_id=snapshot)
+
+
+def dependent_articles(graph, root, number, digest):
+    """Articles of V1 that some corpus document is known to lean on.
+
+    A scheduling hint only: the model budget for one target is small, so the
+    operations that already have a candidate related provision are analysed
+    first. Nothing here decides an impact, so the citing documents are read
+    from the edge evidence rather than re-verified against their snapshot.
+    """
+    matches = [node for node in graph.nodes.values()
+               if node.get('number') == number and (node.get('version') or {}).get('snapshot_sha256') == digest]
+    if len(matches) != 1:
+        return set()
+    base_id = matches[0]['id']
+    articles = set()
+    sections = []
+    for edge in graph.incident.get(base_id, ()):
+        if edge['relation'] == 'CITES' and edge['target_id'] == base_id:
+            for evidence in edge['evidence']:
+                parsed = _citation_span(evidence['quote'], number)
+                if parsed:
+                    articles.add(parsed[0][0])
+                    continue
+                found, _ = _citation_section(evidence['quote'], number)
+                if found:
+                    sections.extend(found[0])
+        elif edge['relation'] == 'SEMANTIC' and edge.get('status') == 'SUPPORTED':
+            for evidence in edge['evidence']:
+                if evidence.get('document_id') == base_id and evidence.get('article'):
+                    articles.add(str(evidence['article']).casefold())
+    if sections:
+        try:
+            node = graph.nodes[base_id]
+            path = (root / node['source']['path']).resolve()
+            if path.is_relative_to((root / CORPUS_DIR).resolve()):
+                index = _section_index(parse_docx(path, document_id=base_id))
+                for section in sections:
+                    articles.update(label.casefold() for label in (_section_articles(index, section) or ()))
+        except (OSError, KeyError, TypeError, ValueError, ParseError, BadZipFile):
+            return articles
+    return articles

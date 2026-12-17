@@ -953,6 +953,17 @@ function renderStep1SOverview(report) {
   container.append(card);
 }
 
+function claimedBasis(statement, report) {
+  // A statement names the operation it came from, so its basis is the one on that row.
+  const rows = (report?.indirect_impacts || []).filter(impact =>
+    impact.instruction_id === statement.instruction_id && impact.target_id === statement.target_id);
+  const row = statement.amendment_id
+    ? rows.find(impact => impact.amendment_id === statement.amendment_id)
+    : (rows.length === 1 ? rows[0] : null);
+  return row?.impact_basis || null;
+}
+
+
 function renderIndirectConclusion(summary, conclusion, report) {
   if (!conclusion) return;
   const section = node('section',null,'result-card indirect-conclusion');
@@ -972,6 +983,9 @@ function renderIndirectConclusion(summary, conclusion, report) {
     const stmtBox = node('div', undefined, 'conclusion-statement');
     stmtBox.append(node('p',statement.text));
     if (statement.simulated_s) stmtBox.append(node('span','S mô phỏng','badge warning'));
+    if (claimedBasis(statement, report) === 'CITATION_SECTION_MEANING_CHANGED') {
+      stmtBox.append(node('span','Dẫn chiếu mức chương · tin cậy thấp hơn','badge warning'));
+    }
     const firstEv = (statement.evidence || [])[0];
     // A statement carries the operation it came from. On an older report that only names
     // the instruction, fall back to the impact row — but one instruction can hold several
@@ -1139,6 +1153,12 @@ function renderIndirectReview(parent, report) {
       node('span','Cần rà soát','badge warning'),
       node('p',item.relation_type === 'CITES' ? 'Dẫn chiếu trực tiếp' : 'Quan hệ ngữ nghĩa','meta'),
       node('p',item.reason),node('p',impactLines[item.impact_status] || impactLines.NOT_ASSESSED,'review-reason'));
+    if (item.impact_basis === 'CITATION_SECTION_MEANING_CHANGED') {
+      card.append(node('p','Mức tin cậy thấp hơn: dẫn chiếu chỉ nêu '
+        + (item.cited_section || 'chương hoặc mục')
+        + ', chưa chỉ tới điều khoản, nên kết luận dựa vào việc thay đổi đã được xác minh là có đổi nghĩa.',
+        'review-reason'));
+    }
 
     const targetMatch = (report?.targets || []).find(t =>
       t.document_number === item.changed_provision?.document_number

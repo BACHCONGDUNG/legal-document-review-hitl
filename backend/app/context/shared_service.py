@@ -165,7 +165,8 @@ class SharedContextService:
         with self.state_lock:
             return deepcopy(self.comparisons.get(comparison_id))
 
-    def compare(self, parsed, comparison_id, deadline, *, catalog=None, expected_base_number=None):
+    def compare(self, parsed, comparison_id, deadline, *, catalog=None, expected_base_number=None,
+                priority_articles=None):
         @cache
         def comparison_catalog():
             return tuple(catalog() if catalog is not None else load_catalog(self.root))
@@ -211,7 +212,7 @@ class SharedContextService:
                 context_client=client, context_sink=capture,
                 pack_context_blocks=self.settings.get('LEGAL_AI_PROVIDER') == 'groq-jina',
                 base_catalog=comparison_catalog, verified_base_number=verified_number,
-                semantic_model=self.semantic_model)
+                semantic_model=self.semantic_model, priority_articles=priority_articles)
             artifact['state'] = 'READY' if artifact['items'] and all(x['verified'] for x in artifact['items']) and not artifact['issues'] else 'PARTIAL'
             for code in artifact['issues']:
                 outcome.warnings.append(issue('context', code, 'LightRAG chưa xác minh được; xem trạng thái Context.'))
