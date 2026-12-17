@@ -37,9 +37,19 @@ Mỗi nhận định trong `indirect_impacts` và `indirect_references` luôn gi
 Dẫn chiếu dừng ở mức Chương hoặc Mục cũng được nêu, nhưng tách riêng bằng `citation_scope: SECTION` và
 `cited_section`. Hệ thống đọc các tiêu đề Chương và Mục trong bản chụp V1 để biết phần được dẫn chiếu gồm
 những Điều nào, rồi chỉ nêu khi đơn vị vừa thay đổi nằm trong danh sách đó; lý do ghi rõ phần đó gồm những
-Điều nào và nói thẳng rằng dẫn chiếu chưa chỉ tới điều khoản nên chưa kết luận được tác động. Kết quả vẫn là
-`NOT_ASSESSED` với `impact_basis: NO_RULE_FOR_RELATION`, không bao giờ là một kết luận tác động. Dẫn chiếu
-mức Chương hoặc Mục mà phần đó không chứa đơn vị bị sửa thì không được nêu.
+Điều nào và nói thẳng rằng dẫn chiếu chưa chỉ tới điều khoản nên chưa kết luận được tác động. Kết quả là
+`NOT_ASSESSED` với `impact_basis: NO_RULE_FOR_RELATION`. Ngoại lệ duy nhất là quy tắc
+`SECTION_MEANING_CHANGE`: khi bước phân tích ý nghĩa đã xác minh đơn vị vừa sửa có đổi nghĩa
+(`is_meaningful_change: true`, có khía cạnh trích từ Text Diff), nhận định được ghi
+`impact_status: POTENTIALLY_AFFECTED` kèm `confidence: LOWER`, `limits` và lý do nói rõ mức tin cậy thấp hơn
+vì dẫn chiếu chưa chỉ ra B dựa vào đúng điều khoản nào. `review_status` vẫn là `NEEDS_REVIEW`. Bằng chứng gồm
+chỉ dẫn S, đoạn trước và sau đúng ở khía cạnh đã xác minh, và câu dẫn chiếu trong B; nhận định chỉ vào kết luận
+cấp S sau khi qua bước giải thích có kiểm nguồn như các nhận định khác. Dẫn chiếu mức Chương hoặc Mục mà phần đó
+không chứa đơn vị bị sửa thì không được nêu.
+
+Lượt gọi mô hình cho bước phân tích ý nghĩa có hạn (`HCI_SEMANTIC_MAX_CALLS`), nên các thao tác trên Điều mà
+một quy định khác trong đồ thị phụ thuộc vào (dẫn chiếu tới Điều đó, tới Chương/Mục chứa nó, hoặc cạnh ngữ
+nghĩa) được phân tích trước. Báo cáo vẫn giữ thứ tự thao tác theo S.
 
 Ba giới hạn của bước đọc dẫn chiếu mức Chương/Mục được xử lý theo hướng nêu ra thay vì đoán:
 

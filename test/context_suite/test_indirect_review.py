@@ -7,14 +7,17 @@ from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory, mkdtemp
 import unittest
+from unittest.mock import patch
 from urllib.parse import quote
 from zipfile import ZipFile, ZipInfo
 
 from fastapi.testclient import TestClient
 
+from backend.app.change_analysis.llm_semantic import SemanticRun
 from backend.app.change_analysis.semantic_provider import SemanticModel
 from backend.app.context.corpus_document_graph import build_corpus_graph
 from backend.app.context.document_graph import CATALOG_PATH, CORPUS_DIR
+from backend.app.demo_runner import _has_dependents
 from backend.app.context.related_provisions import _section_articles, _section_index
 from backend.app.document_processing.parser.legal_structure_parser import parse_docx
 from backend.civil_semantic_cli import run
@@ -389,3 +392,110 @@ class IndirectReviewTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def v1_block(source_ref):
+    block, = [row['text'] for row in parse_docx(V1)['source_blocks'] if row['source_ref'] == source_ref]
+    return block
+
+
+class SectionMeaningChangeTests(unittest.TestCase):
+    """A chương/mục citation reaches the S-level conclusion only with a verified change of meaning."""
+
+    setUpClass = IndirectReviewTests.__dict__['setUpClass']
+    add_explicit_citations = IndirectReviewTests.__dict__['add_explicit_citations']
+
+    def setUp(self):
+        app = create_app(settings={'HCI_SEMANTIC_MODE': 'mock'}, runtime=self.output / 'runtime',
+                         document_graph_path=self.graph_file, snapshot_root=self.root,
+                         knowledge_results=self.knowledge, impact_model=SemanticModel(mode='LLM_MOCK'))
+        self.client = TestClient(app)
+        self.addCleanup(self.client.close)
+
+    def amend(self, *instructions):
+        paragraphs = []
+        for index, (locator, source_ref, old, new) in enumerate(instructions, 1):
+            block = v1_block(source_ref)
+            after = block.replace(old, new, 1)
+            self.assertNotEqual(after, block)
+            paragraphs += [f'{index}. Sửa đổi, bổ sung {locator} như sau:', '“' + after + '”.']
+        return compare(self.client, deterministic_docx('Số: 18/2026/NĐ-CP', 'NGHỊ ĐỊNH', AMENDMENT_HEADING,
+                                                       *paragraphs))
+
+    def amend_deadline_in_article_16(self):
+        """khoản 1 Điều 16 sits in Chương II; the model answer names 03 → 05 ngày as a change of meaning.
+
+        The answer still goes through the same source checks as a live answer.
+        """
+        answer = json.dumps(dict(kind='CONTENT', points=[dict(
+            group='TIME_QUANTITY', old='03 ngày', new='05 ngày', context_indices=[],
+            explanation='Cơ quan đăng ký có thêm thời gian giải quyết hồ sơ.')]), ensure_ascii=False)
+        with patch('backend.app.change_analysis.llm_semantic._mock', return_value=answer):
+            return self.amend(('khoản 1 Điều 16', 'block:172', 'không quá 03 ngày', 'không quá 05 ngày'))
+
+    def test_a_chapter_citation_with_a_verified_meaning_change_may_be_affected_with_lower_confidence(self):
+        report = self.amend_deadline_in_article_16()
+        item = next(row for row in report['indirect_impacts']
+                    if row['related_provision']['document_id'] == 'dataset:647')
+        self.assertEqual((item['citation_scope'], item['cited_section']), ('SECTION', 'Chương 2'))
+        self.assertEqual((item['impact_status'], item['impact_basis'], item['confidence']),
+                         ('POTENTIALLY_AFFECTED', 'SECTION_MEANING_CHANGE', 'LOWER'))
+        # The final decision stays with the reviewer.
+        self.assertEqual(item['review_status'], 'NEEDS_REVIEW')
+        self.assertIn('Mức tin cậy thấp hơn', item['reason'])
+        self.assertIn('đã xác minh đơn vị này có đổi nghĩa', item['reason'])
+        self.assertTrue(item['limits'])
+        self.assertEqual((item['role_before']['quote'], item['role_after']['quote']), ('03 ngày', '05 ngày'))
+        self.assertEqual(item['verification']['state'], 'VERIFIED')
+        self.assertEqual(item['verification']['status'], 'POTENTIALLY_AFFECTED')
+        self.assertEqual({source['purpose'] for source in item['evidence']},
+                         {'S_INSTRUCTION', 'V1_BEFORE', 'S_AFTER', 'B_USAGE'})
+        b_usage, = [source for source in item['evidence'] if source['purpose'] == 'B_USAGE']
+        self.assertIn('Chương II', b_usage['quote'])
+
+    def test_the_s_level_conclusion_carries_the_chapter_statement_and_its_lower_confidence(self):
+        report = self.amend_deadline_in_article_16()
+        conclusion = report['indirect_conclusion']
+        self.assertEqual((conclusion['state'], conclusion['mode']), ('SUMMARIZED', 'LLM_MOCK'))
+        self.assertTrue(conclusion['statements'])
+        for statement in conclusion['statements']:
+            self.assertEqual(statement['status'], 'POTENTIALLY_AFFECTED')
+            self.assertIn('Mức tin cậy thấp hơn', statement['text'])
+            self.assertEqual([source['id'] for source in statement['evidence']], statement['evidence_ids'])
+
+    def test_a_chapter_citation_without_a_verified_meaning_change_stays_unassessed(self):
+        """The mock cannot verify a wording edit as a change of meaning, so nothing is concluded."""
+        report = self.amend(('khoản 1 Điều 14', 'block:154', 'bằng bản giấy', 'bằng bản giấy hoặc bản điện tử'))
+        sections = [row for row in report['indirect_impacts'] if row['citation_scope'] == 'SECTION']
+        self.assertTrue(sections)
+        for item in sections:
+            self.assertEqual((item['impact_status'], item['impact_basis']), ('NOT_ASSESSED', 'NO_RULE_FOR_RELATION'))
+            self.assertIn('chưa chỉ tới điều khoản', item['reason'])
+        self.assertEqual(report['indirect_conclusion']['statements'], [])
+
+    def test_the_model_budget_goes_first_to_operations_another_provision_depends_on(self):
+        """Điều 3 has no dependent provision, Điều 16 has; the report still keeps the order of S."""
+        seen = []
+        original = SemanticRun.analyze
+
+        def record(run, item, *args):
+            if item['applicability'] == 'APPLIES':
+                seen.append(item['target_locator'])
+            return original(run, item, *args)
+
+        with patch.object(SemanticRun, 'analyze', autospec=True, side_effect=record):
+            report = self.amend(('khoản 1 Điều 3', 'block:27', 'ghi, cập nhật', 'ghi và cập nhật'),
+                                ('khoản 1 Điều 16', 'block:172', 'không quá 03 ngày', 'không quá 05 ngày'))
+        self.assertEqual(seen, ['Điều 16 / khoản 1', 'Điều 3 / khoản 1'])
+        target, = [row for row in report['targets'] if row.get('report')]
+        self.assertEqual([row['amendment']['target_locator'] for row in target['report']['results']],
+                         ['Điều 3 / khoản 1', 'Điều 16 / khoản 1'])
+
+
+class SemanticPriorityTests(unittest.TestCase):
+    def test_only_operations_on_a_listed_article_come_first(self):
+        self.assertTrue(_has_dependents({'target_locator': 'Điều 16 / khoản 1'}, frozenset({'16'})))
+        self.assertTrue(_has_dependents({'target_locator': 'Điều 12A'}, frozenset({'12a'})))
+        self.assertFalse(_has_dependents({'target_locator': 'Điều 160 / khoản 1'}, frozenset({'16'})))
+        self.assertFalse(_has_dependents({'target_locator': 'Điều 16'}, None))
+        self.assertFalse(_has_dependents({'target_locator': None}, frozenset({'16'})))

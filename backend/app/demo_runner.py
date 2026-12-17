@@ -1,5 +1,6 @@
 """Executable comparison with local rules and optional source-checked LLM analysis."""
 import os
+import re
 from copy import deepcopy
 from .document_processing.effect_extractor import extract_effect_info
 from .document_processing.target_lookup import verify_comparison_base
@@ -31,6 +32,16 @@ def _known_sides(item):
         or (item['operation']=='REPEAL' and item['after_basis']=='ABSENT' and item['before_text'] is not None))
 
 
+_ARTICLE = re.compile(r'^Điều\s+(\d+[a-zđ]?)\b', re.I)
+
+
+def _has_dependents(item, articles):
+    if not articles:
+        return False
+    match = _ARTICLE.match(item.get('target_locator') or '')
+    return bool(match) and match.group(1).casefold() in articles
+
+
 def classify_demo_results(results):
     """Text comparison is usable even when semantics need review or changes=[].
 
@@ -50,7 +61,8 @@ def classify_demo_results(results):
 
 
 def run_demo_analysis(parsed, comparison_id, deadline, *, context_client=None, context_sink=None, pack_context_blocks=False,
-                      verified_base_number=None, base_catalog=None, expected_base_number=None, semantic_model=None, context_provider=None):
+                      verified_base_number=None, base_catalog=None, expected_base_number=None, semantic_model=None, context_provider=None,
+                      semantic_priority=None):
     base = next(document for document in parsed if document.document.role == 'BASE')
     amendment = next(document for document in parsed if document.document.role == 'AMENDMENT')
     base_number = verify_comparison_base(base, amendment, base_catalog,
@@ -102,16 +114,21 @@ def run_demo_analysis(parsed, comparison_id, deadline, *, context_client=None, c
         retrieve = lambda value, diff: context_provider.retrieve(value, diff, registry)
         warnings.append(issue('context', 'PINNED_SOURCE_SCOPE_LIMITED',
             'Chỉ truy xuất chỉ mục đoạn nguồn đã ghim; chưa xác nhận đủ ngữ cảnh toàn văn.'))
-    results = []
+    results = {}
     model_run = SemanticRun(semantic_model, deadline)
     max_chars = int(os.getenv('HCI_DEMO_MAX_UNIT_CHARS', '12000'))
     if max_chars < 1:
         raise ValueError('HCI_DEMO_MAX_UNIT_CHARS must be positive')
-    for item in items:
+    # The model budget is spent in this order: operations on articles that another
+    # provision depends on come first, so their meaning can support an S-level conclusion.
+    # The report keeps the order of S.
+    order = sorted(range(len(items)), key=lambda index: not _has_dependents(items[index], semantic_priority))
+    for index in order:
+        item = items[index]
         check_deadline(deadline)
         if item['applicability'] != 'APPLIES' or not _known_sides(item):
             model_run.analyze(item, None, boundary.documents, None, warnings)
-            results.append({'amendment': item, 'text_diff': None, 'semantic_diff': None, 'scoring': None})
+            results[index] = ({'amendment': item, 'text_diff': None, 'semantic_diff': None, 'scoring': None})
             continue
         if item['operation'] in {'ADD','REPEAL'}:
             if max(len(item['before_text'] or ''),len(item['after_text'] or '')) <= max_chars:
@@ -120,7 +137,7 @@ def run_demo_analysis(parsed, comparison_id, deadline, *, context_client=None, c
                 diff=None
                 warnings.append(issue('text_diff','DEMO_UNIT_TOO_LONG','Đơn vị vượt giới hạn demo; giữ thao tác chưa tính diff.'))
             semantic = model_run.analyze(item, diff, boundary.documents, None, warnings)
-            results.append({'amendment': item, 'text_diff': diff, 'semantic_diff': semantic,
+            results[index] = ({'amendment': item, 'text_diff': diff, 'semantic_diff': semantic,
                             'scoring': score_changes(semantic) if semantic is not None else None})
             continue
         if max(len(item['before_text']), len(item['after_text'])) > max_chars:
@@ -128,7 +145,7 @@ def run_demo_analysis(parsed, comparison_id, deadline, *, context_client=None, c
                              'message': 'Đơn vị sửa đổi vượt giới hạn độ dài của demo; chưa tính diff để tránh xử lý kéo dài.',
                              'amendment_id': item['amendment_id']})
             model_run.analyze(item, None, boundary.documents, None, warnings)
-            results.append({'amendment': item, 'text_diff': None, 'semantic_diff': None, 'scoring': None})
+            results[index] = ({'amendment': item, 'text_diff': None, 'semantic_diff': None, 'scoring': None})
             continue
         context, text, semantic = run_semantic_stage(item,
             context_prepare=prepare,
@@ -146,7 +163,8 @@ def run_demo_analysis(parsed, comparison_id, deadline, *, context_client=None, c
         if context_sink is not None:
             context_sink(context, text, registry)
         warnings.extend(context.issues)
-        results.append(result)
+        results[index] = (result)
+    results = [results[index] for index in range(len(items))]
     status = classify_demo_results(results)
     if status == 'FAILED':
         warnings.append(issue('analysis', 'NO_USABLE_ANALYSIS',

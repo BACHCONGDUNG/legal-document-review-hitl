@@ -985,6 +985,7 @@ function renderIndirectConclusion(summary, conclusion, report) {
       (statement.target_id && t.target_id === statement.target_id)
       || (firstEv?.document_id && (t.target_id === firstEv.document_id || t.document_number === firstEv.document_id))
     );
+    if (claimed?.confidence === 'LOWER') stmtBox.append(node('span',lowerConfidence,'badge warning'));
     const actionsRow = node('div', undefined, 'conclusion-actions');
     actionsRow.append(makeJumpToDiffButton({
       targetId: targetMatch?.target_id || statement.target_id || null,
@@ -1104,6 +1105,8 @@ function renderIndirectImpacts(summary, report, impacts) {
   summary.append(group);
 }
 
+const lowerConfidence = 'Mức tin cậy thấp hơn · dẫn chiếu cả chương/mục';
+
 const impactLines = {
   POTENTIALLY_AFFECTED:'Quy tắc cho thấy quy định liên quan có thể bị ảnh hưởng. Cần người rà soát xác nhận.',
   NEEDS_REVIEW:'Thiếu căn cứ: quy tắc chưa đủ bằng chứng để kết luận tác động. Cần người rà soát.',
@@ -1139,6 +1142,7 @@ function renderIndirectReview(parent, report) {
       node('span','Cần rà soát','badge warning'),
       node('p',item.relation_type === 'CITES' ? 'Dẫn chiếu trực tiếp' : 'Quan hệ ngữ nghĩa','meta'),
       node('p',item.reason),node('p',impactLines[item.impact_status] || impactLines.NOT_ASSESSED,'review-reason'));
+    if (item.confidence === 'LOWER') card.append(node('span',lowerConfidence,'badge warning'));
 
     const targetMatch = (report?.targets || []).find(t =>
       t.document_number === item.changed_provision?.document_number

@@ -97,11 +97,12 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
 
     app = FastAPI(title='hci Shared Context Demo', lifespan=lifespan)
     app.state.context_service = service
-    def compare_with_context(parsed, comparison_id, deadline, *, source_catalog=None, expected_base_number=None):
+    def compare_with_context(parsed, comparison_id, deadline, *, source_catalog=None, expected_base_number=None,
+                             semantic_priority=None):
         return service.compare(
             parsed, comparison_id, deadline,
             catalog=source_catalog if source_catalog is not None else lambda: catalog().values(),
-            expected_base_number=expected_base_number)
+            expected_base_number=expected_base_number, semantic_priority=semantic_priority)
 
     app.state.analysis_runner = compare_with_context
     # Reuse upload/validation and sample/static routes. Shared health/config/index

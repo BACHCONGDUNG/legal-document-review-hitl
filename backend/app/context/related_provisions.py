@@ -283,20 +283,22 @@ def _usable_change(result):
     return bool(item['applicability'] == 'APPLIES' and diff and diff['changes'])
 
 
-def analyze_related_provisions(graph, root, number, report, bindings, instructions):
-    """Verify which provisions use a changed V1 clause or a changed semantic premise."""
+def _scan_dependencies(graph, root, number, digest):
+    """Verify V1 in the graph and collect every provision that depends on part of it.
+
+    Returns ``(early_result, scan)``: exactly one of them is ``None``.
+    """
     if graph.summary.get('snapshot_status') != 'MATCHED':
-        return dict(state='NOT_RUN', items=[], issues=['Chưa xác minh được phiên bản kho của đồ thị.'])
+        return dict(state='NOT_RUN', items=[], issues=['Chưa xác minh được phiên bản kho của đồ thị.']), None
     snapshot = graph.summary['corpus_snapshot_id']
-    digest = bindings['v1']['content_sha256']
     matches = [node for node in graph.nodes.values()
                if node.get('number') == number and (node.get('version') or {}).get('snapshot_sha256') == digest]
     if len(matches) != 1:
         return dict(state='PARTIAL', items=[], snapshot_id=snapshot,
-                    issues=['Không có đúng một văn bản V1 khớp số hiệu và bản chụp trong đồ thị.'])
+                    issues=['Không có đúng một văn bản V1 khớp số hiệu và bản chụp trong đồ thị.']), None
     base_id = matches[0]['id']
     corpus = (root / CORPUS_DIR).resolve()
-    items, references, issues = [], [], []
+    issues = []
     if graph.summary.get('semantic_data_status') not in {'PILOT', 'CORPUS_RULES'}:
         issues.append('Chưa có đầy đủ cạnh ngữ nghĩa đã xác minh. Đã xét các cạnh dẫn chiếu đủ dữ liệu.')
     if graph.summary.get('semantic_data_status') == 'PILOT':
@@ -367,7 +369,7 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
         _, _, base_units, _, base_sections = read_source(base_id)
     except source_errors:
         return dict(state='PARTIAL', items=[], snapshot_id=snapshot,
-                    issues=[*issues, 'Không đọc hoặc xác minh lại được nguồn V1 trong đồ thị.'])
+                    issues=[*issues, 'Không đọc hoặc xác minh lại được nguồn V1 trong đồ thị.']), None
 
     candidates = []
     for edge in graph.incident.get(base_id, ()):
@@ -388,6 +390,40 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
                     candidates.append((edge, _key(amended), amended, related, conditions, None))
         except source_errors:
             issues.append(f'Không đối chiếu được vị trí hoặc đoạn nguồn của cạnh {edge["id"]}.')
+    return None, dict(base_id=base_id, snapshot=snapshot, base_units=base_units,
+                      base_sections=base_sections, candidates=candidates, issues=issues)
+
+
+def dependent_articles(graph, root, number, digest):
+    """Articles of V1 that some verified provision depends on, to spend the model budget there first."""
+    early, scan = _scan_dependencies(graph, root, number, digest)
+    if early is not None:
+        return frozenset()
+    articles = set()
+    for _, dependent_key, _, _, _, section in scan['candidates']:
+        if section:
+            articles.update(_section_articles(scan['base_sections'], section) or ())
+        elif dependent_key and dependent_key[0]:
+            articles.add(dependent_key[0])
+    return frozenset(label.casefold() for label in articles)
+
+
+def _verified_meaning_change(result):
+    """The change of this operation that the semantic step verified as a change of meaning."""
+    semantic = result.get('semantic_diff') or {}
+    return next((change for change in semantic.get('changes') or ()
+                 if change.get('is_meaningful_change') is True and change.get('aspects')), None)
+
+
+def analyze_related_provisions(graph, root, number, report, bindings, instructions):
+    """Verify which provisions use a changed V1 clause or a changed semantic premise."""
+    digest = bindings['v1']['content_sha256']
+    early, scan = _scan_dependencies(graph, root, number, digest)
+    if early is not None:
+        return early
+    base_id, snapshot, issues = scan['base_id'], scan['snapshot'], scan['issues']
+    base_units, base_sections, candidates = scan['base_units'], scan['base_sections'], scan['candidates']
+    items, references = [], []
 
     rules = {edge['id']: edge for edge in graph.rule_edges
              if base_id in (edge['source_id'], edge['target_id'])}
@@ -469,17 +505,37 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
                           'Loại quan hệ này chưa có quy tắc đánh giá tác động nên chưa kết luận được, '
                           'cần người rà soát mở quy định liên quan.')
                 if section:
-                    reason = (f'Quy định liên quan dẫn chiếu {_section_label(section)} của văn bản đích, '
-                              f'phần này gồm Điều {", ".join(section_articles)}, trong đó có đơn vị vừa thay đổi. '
-                              'Dẫn chiếu dừng ở mức chương hoặc mục, chưa chỉ tới điều khoản, nên chưa kết '
-                              'luận được tác động; cần người rà soát mở quy định liên quan.')
+                    scope = (f'Quy định liên quan dẫn chiếu {_section_label(section)} của văn bản đích, '
+                             f'phần này gồm Điều {", ".join(section_articles)}, trong đó có đơn vị vừa thay đổi.')
+                    meaning = _verified_meaning_change(result)
+                    if meaning is None:
+                        reason = (scope + ' Dẫn chiếu dừng ở mức chương hoặc mục, chưa chỉ tới điều khoản, nên '
+                                  'chưa kết luận được tác động; cần người rà soát mở quy định liên quan.')
+                    else:
+                        # Rule SECTION_MEANING_CHANGE: the cited chương/mục holds the changed unit and
+                        # the semantic step verified a change of meaning there. The citation does not
+                        # name the article B relies on, so the conclusion stays "may be affected" and
+                        # says that its confidence is lower than an article-level link.
+                        aspect = meaning['aspects'][0]
+                        impact_status, impact_basis = 'POTENTIALLY_AFFECTED', 'SECTION_MEANING_CHANGE'
+                        reason = (scope + ' Phân tích ý nghĩa đã xác minh đơn vị này có đổi nghĩa, nên B có '
+                                  'thể bị ảnh hưởng. Mức tin cậy thấp hơn: dẫn chiếu dừng ở mức chương hoặc '
+                                  'mục, chưa chỉ ra B dựa vào đúng điều khoản nào; cần người rà soát xác nhận.')
+                        assessment_fields = dict(
+                            confidence='LOWER',
+                            limits=['Dẫn chiếu ở mức chương hoặc mục, chưa chỉ tới điều khoản; '
+                                    'mức tin cậy thấp hơn dẫn chiếu tới đúng điều khoản.'],
+                            **{key: dict(quote=quote) for key, quote in
+                               (('role_before', aspect.get('old_quote')), ('role_after', aspect.get('new_quote')))
+                               if quote})
             identity = (item['amendment_id'], edge['id'], tuple(related['source_refs']),
                         related['start'], section)
             if identity in seen:
                 continue
             seen.add(identity)
-            impact_basis = ('REFERENCE_ONLY' if reference_only else
-                            'RULE_VERIFIED' if impact_status != 'NOT_ASSESSED' else impact_basis)
+            if impact_basis != 'SECTION_MEANING_CHANGE':
+                impact_basis = ('REFERENCE_ONLY' if reference_only else
+                                'RULE_VERIFIED' if impact_status != 'NOT_ASSESSED' else impact_basis)
             impact_id = f'{number}:{item["amendment_id"]}:{edge["id"]}:{related["start"]}'
             if section:
                 chapter, subsection = section

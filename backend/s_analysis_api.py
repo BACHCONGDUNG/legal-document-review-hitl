@@ -9,7 +9,7 @@ from uuid import uuid4
 from fastapi import File, Form, HTTPException, Response, UploadFile
 
 from .app.change_analysis.indirect_conclusion import conclude_indirect_impacts
-from .app.context.related_provisions import analyze_related_provisions
+from .app.context.related_provisions import analyze_related_provisions, dependent_articles
 from .app.change_analysis.indirect_explanation import (
     ImpactAssessment, IndirectExplanationRun, provision_locator, rule_source_windows,
 )
@@ -162,6 +162,14 @@ def compare_target(analysis, target, base, amendment, references, candidate_id,
             }
 
             source_blocks = {}
+            priority = None
+            if require_graph and impact_evaluator is None:
+                try:
+                    graph = require_graph()
+                    if graph.corpus_binding is not None or not graph.rule_edges:
+                        priority = dependent_articles(graph, snapshot_root, expected, digests['v1'])
+                except (HTTPException, OSError, KeyError, TypeError, ValueError):
+                    priority = None
 
             def analyze(parsed, comparison_id, inner_deadline):
                 if impact_evaluator is not None or require_graph:
@@ -170,8 +178,9 @@ def compare_target(analysis, target, base, amendment, references, candidate_id,
                                                    for block in doc.tree['source_blocks']}
                         for doc in parsed if doc.document.document_id in {'s', 'v1'}
                     })
+                extra = {'semantic_priority': priority} if priority else {}
                 return compare_with_context(parsed, comparison_id, inner_deadline,
-                                            source_catalog=entries.values, expected_base_number=expected)
+                                            source_catalog=entries.values, expected_base_number=expected, **extra)
 
             report = run_comparison(documents, str(uuid4()), deadline=deadline, analysis_runner=analyze)
             bindings = {doc.document_id: source_binding(doc, digests[doc.document_id],
@@ -247,7 +256,7 @@ def rule_conclusion(impact):
     rà soát, còn kết luận của `verify_change` nằm ở `impact_status`. Các nhận định
     không có quy tắc đánh giá thì không có kết luận để kiểm chứng.
     """
-    if impact.get('impact_basis') == 'RULE_VERIFIED':
+    if impact.get('impact_basis') in {'RULE_VERIFIED', 'SECTION_MEANING_CHANGE'}:
         return impact['impact_status']
     if impact.get('impact_basis'):
         return 'NEEDS_REVIEW'

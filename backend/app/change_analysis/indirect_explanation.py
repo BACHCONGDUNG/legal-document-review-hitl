@@ -72,7 +72,8 @@ DOCUMENTS = {'S_INSTRUCTION': 's', 'S_AFTER': 's', 'V1_BEFORE': 'v1'}
 PROMPT = (
     'Kiểm chứng ứng viên cho một quy định B. Trả đúng một JSON với ID instruction, before, after, usage; '
     'ba nguyên văn a_before_quote, a_after_quote, b_quote từ các ID tương ứng; '
-    'relation là USES_A khi B dùng mốc của A hoặc SETS_EVENT_FOR_A khi B xác định mốc để đối chiếu; '
+    'relation là USES_A khi B dùng mốc của A hoặc dẫn chiếu phần chứa A, '
+    'SETS_EVENT_FOR_A khi B xác định mốc để đối chiếu; '
     'touches_change là boolean và status là POTENTIALLY_AFFECTED, NO_IMPACT_SHOWN hoặc NEEDS_REVIEW. '
     'Đối chiếu A trước/sau, Text Diff, Khoản B và quyết định quy tắc. Nếu thiếu căn cứ, trả NEEDS_REVIEW. '
     'Không thêm văn bản, kết luận tự do hoặc nguồn. '
@@ -190,6 +191,16 @@ def rule_source_windows(rule, amendment, source_blocks, bindings, edge):
             locator=provision_locator(related), quote=quote, block_text=related['quote'],
             version_sha256=related['version_sha256'],
         ))
+    elif related and rule.get('impact_basis') == 'SECTION_MEANING_CHANGE':
+        # A chương/mục citation has no semantic role: the citation sentence itself is what B
+        # uses, and it must still sit in the verified block of B.
+        quote, block = related.get('quote'), related.get('source_text')
+        if quote and block and quote in block and len(quote) <= 2500:
+            sources.append(ImpactSource(
+                id='b-usage', purpose='B_USAGE', document_id=related['document_id'],
+                source_ref=related['source_ref'], locator=provision_locator(related), quote=quote,
+                block_text=block, version_sha256=related['version_sha256'],
+            ))
     return sources
 
 
