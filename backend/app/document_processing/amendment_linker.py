@@ -9,7 +9,7 @@ import unicodedata
 
 from ..schemas.report_validation import validate_amendment
 from .document_number import normalize_document_number
-from .atomic_amendments import plan, link_plans
+from .atomic_amendments import ARTICLE_HEADING as QUOTED_ARTICLE_HEADING, plan, link_plans
 
 NUMBER = re.compile(r'(?:^|[\n\t])\s*Số\s*:?\s*(\d+/\d{4}/[^\s;,]+)', re.I)
 DOC_CODE = re.compile(r'\b\d{1,6}\s*/\s*\d{4}\s*/\s*[A-ZĐ][A-ZĐ0-9]*(?:\s*[-–—‑−]\s*[A-ZĐ0-9]+)*', re.I)
@@ -340,6 +340,56 @@ def _link_multiple_phrase_locations(phrase, instruction, units, next_id):
     return items, warnings
 
 
+ADD_ANCHOR = re.compile(r'\bsau\s+(?P<kind>Điều|khoản|điểm)\s+(?P<label>\d+[a-zđ]?|[a-zđ])\b', re.I)
+
+
+def _new_unit_locator(key, anchor):
+    """Spell the address of a unit S adds, with the place S names for it."""
+    labels = [('Điều', key[0]), ('khoản', key[1]), ('điểm', key[2])]
+    address = ' / '.join(f'{label} {value}' for label, value in labels if value)
+    place = f'sau {anchor["kind"].casefold()} {anchor["label"]}' if anchor else 'bổ sung'
+    return f'{address} ({place})'
+
+
+def _link_new_unit(item, key, locators, clauses, points, text, quote, v1_units):
+    """Compare an added unit against its absence in V1, or say why it cannot be read.
+
+    An added Điều or khoản has no counterpart in V1 — that is the point of
+    adding it — so looking the address up in V1 would always fail. It is read
+    only when S quotes the new text under its own label and names somewhere in
+    V1 to hang it on: the article it is appended to, or the unit it follows.
+    """
+    if not quote:
+        return ('UNSUPPORTED_INSTRUCTION',
+                'Chỉ dẫn bổ sung đơn vị mới nhưng chưa có đoạn trích nguyên văn nội dung mới.')
+    value, refs, _ = quote
+    prefix = (rf'^{re.escape(points[0])}\)' if points
+              else rf'^{re.escape(clauses[0])}\s*[.)]' if clauses
+              else rf'^Điều\s+{re.escape(locators[0])}\s*[.:]')
+    if not re.search(prefix, value.strip(), re.I):
+        return ('QUOTED_TARGET_MISMATCH',
+                'Nhãn của nội dung trích dẫn không khớp đơn vị được bổ sung.')
+    headings = list(QUOTED_ARTICLE_HEADING.finditer(value))
+    peers = (len(headings) != 1 or headings[0].group(1).casefold() != key[0]
+             if not clauses and not points else bool(headings))
+    if peers:
+        # One instruction adds one unit; a second Điều in the payload is out of its scope.
+        return ('QUOTED_TARGET_MISMATCH',
+                'Đoạn trích chứa thêm đơn vị ngoài phạm vi chỉ dẫn bổ sung.')
+    anchor = ADD_ANCHOR.search(text)
+    parent = (key[0], key[1], None) if points else (key[0], None, None) if clauses else None
+    base = re.fullmatch(r'(?P<number>\d+)[a-zđ]', key[0])
+    held = (len(v1_units.get(parent, [])) == 1 if parent
+            else bool(base) and len(v1_units.get((base['number'], None, None), [])) == 1)
+    if not held and not anchor:
+        return ('ADD_POSITION_UNKNOWN',
+                'Chưa xác định được vị trí của đơn vị bổ sung trong V1; giữ chỉ dẫn để kiểm tra.')
+    item.update(applicability='APPLIES', target_locator=_new_unit_locator(key, anchor),
+                before_text='', after_text=value, after_basis='QUOTED')
+    item['evidence'].append({'document_id': 's', 'source_refs': refs, 'quote': value})
+    return None
+
+
 def _target_location_issue(targets):
     message = ('Có nhiều vị trí cùng khớp Điều, Khoản hoặc Điểm trong V1.' if targets
                else 'Không tìm thấy Điều, Khoản hoặc Điểm được chỉ dẫn trong V1.')
@@ -399,6 +449,9 @@ def link_amendments(boundary, *, verified_base_number=None):
                 'needs_review': True, 'review_reason': 'Chưa xác minh đầy đủ ngữ cảnh và hiệu lực pháp lý.'}
         locator_text = QUOTED_TEXT.sub(' ', phrase['locator'] if phrase else text)
         locator_text = re.split(r'\bnhư sau\s*:', locator_text, maxsplit=1, flags=re.I)[0]
+        if re.match(r'^Bổ sung\b', text, re.I):
+            # "sau Điều 10" says where the new unit goes; it is not a second target.
+            locator_text = ADD_ANCHOR.sub(' ', locator_text)
         locators = LOCATOR.findall(locator_text)
         clauses, points = CLAUSE.findall(locator_text), POINT.findall(locator_text)
         item['target_document'] = document
@@ -417,7 +470,9 @@ def link_amendments(boundary, *, verified_base_number=None):
         else:
             key = (locators[0].casefold(), clauses[0].casefold() if clauses else None, points[0].casefold() if points else None)
             targets = units['v1'].get(key, [])
-            if len(targets) != 1:
+            if item['operation'] == 'ADD' and not targets and not phrase:
+                reason = _link_new_unit(item, key, locators, clauses, points, text, quote, units['v1'])
+            elif len(targets) != 1:
                 reason = _target_location_issue(targets)
             else:
                 target = targets[0]
