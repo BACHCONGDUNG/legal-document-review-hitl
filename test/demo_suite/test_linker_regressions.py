@@ -221,6 +221,14 @@ class AddedUnitTests(unittest.TestCase):
         self.assertIn('ADD_POSITION_UNKNOWN', {warning['code'] for warning in report['warnings']})
         self.assertIn('chưa xác định được vị trí chèn', item['review_reason'])
 
+    def test_a_named_insertion_position_must_exist_in_v1(self):
+        for number in ('10a', '40'):
+            with self.subTest(number=number):
+                report = self.compare(base_docx(*self.V1), amendment_docx(
+                    f'Bổ sung Điều {number} sau Điều 99 như sau:', f'“Điều {number}. Nội dung mới.”'))
+                self.assert_blocked(report)
+                self.assertIn('ADD_POSITION_UNKNOWN', {warning['code'] for warning in report['warnings']})
+
     def test_a_new_article_quoted_under_another_label_is_never_accepted(self):
         report = self.compare(base_docx(*self.V1), amendment_docx(
             'Bổ sung Điều 10a sau Điều 10 như sau:', '“Điều 11. Phí cấp lại', '1. Nộp phí.”'))

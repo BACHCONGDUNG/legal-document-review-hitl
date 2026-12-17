@@ -9,7 +9,7 @@ import unicodedata
 
 from ..schemas.report_validation import validate_amendment
 from .document_number import normalize_document_number
-from .atomic_amendments import ARTICLE_HEADING as QUOTED_ARTICLE_HEADING, plan, link_plans
+from .atomic_amendments import ARTICLE_HEADING as QUOTED_ARTICLE_HEADING, article_heading_label, plan, link_plans
 
 NUMBER = re.compile(r'(?:^|[\n\t])\s*Số\s*:?\s*(\d+/\d{4}/[^\s;,]+)', re.I)
 DOC_CODE = re.compile(r'\b\d{1,6}\s*/\s*\d{4}\s*/\s*[A-ZĐ][A-ZĐ0-9]*(?:\s*[-–—‑−]\s*[A-ZĐ0-9]+)*', re.I)
@@ -351,7 +351,7 @@ def _new_unit_locator(key, anchor):
     return f'{address} ({place})'
 
 
-def _link_new_unit(item, key, locators, clauses, points, text, quote, v1_units):
+def _link_new_unit(item, key, clauses, points, text, quote, v1_units):
     """Compare an added unit against its absence in V1, or say why it cannot be read.
 
     An added Điều or khoản has no counterpart in V1 — that is the point of
@@ -363,25 +363,37 @@ def _link_new_unit(item, key, locators, clauses, points, text, quote, v1_units):
         return ('UNSUPPORTED_INSTRUCTION',
                 'Chỉ dẫn bổ sung đơn vị mới nhưng chưa có đoạn trích nguyên văn nội dung mới.')
     value, refs, _ = quote
-    prefix = (rf'^{re.escape(points[0])}\)' if points
-              else rf'^{re.escape(clauses[0])}\s*[.)]' if clauses
-              else rf'^Điều\s+{re.escape(locators[0])}\s*[.:]')
-    if not re.search(prefix, value.strip(), re.I):
+    prefix = rf'^{re.escape(points[0])}\)' if points else rf'^{re.escape(clauses[0])}\s*[.)]' if clauses else None
+    heading = QUOTED_ARTICLE_HEADING.match(value.strip())
+    label_matches = (re.match(prefix, value.strip(), re.I) if prefix
+                     else heading and article_heading_label(heading) == key[0])
+    if not label_matches:
         return ('QUOTED_TARGET_MISMATCH',
                 'Nhãn của nội dung trích dẫn không khớp đơn vị được bổ sung.')
     headings = list(QUOTED_ARTICLE_HEADING.finditer(value))
-    peers = (len(headings) != 1 or headings[0].group(1).casefold() != key[0]
+    peers = (len(headings) != 1 or article_heading_label(headings[0]) != key[0]
              if not clauses and not points else bool(headings))
     if peers:
         # One instruction adds one unit; a second Điều in the payload is out of its scope.
         return ('QUOTED_TARGET_MISMATCH',
                 'Đoạn trích chứa thêm đơn vị ngoài phạm vi chỉ dẫn bổ sung.')
-    anchor = ADD_ANCHOR.search(text)
+    instruction_prefix = re.split(r'\bnhư sau\s*:', QUOTED_TEXT.sub(' ', text), maxsplit=1, flags=re.I)[0]
+    anchors = list(ADD_ANCHOR.finditer(instruction_prefix))
+    anchor = anchors[0] if anchors else None
     parent = (key[0], key[1], None) if points else (key[0], None, None) if clauses else None
     base = re.fullmatch(r'(?P<number>\d+)[a-zđ]', key[0])
     held = (len(v1_units.get(parent, [])) == 1 if parent
             else bool(base) and len(v1_units.get((base['number'], None, None), [])) == 1)
-    if not held and not anchor:
+    if anchor:
+        label = anchor['label'].casefold()
+        anchor_key = {
+            'điều': (label, None, None),
+            'khoản': (key[0], label, None),
+            'điểm': (key[0], key[1], label),
+        }[anchor['kind'].casefold()]
+        same_level = anchor_key.count(None) == key.count(None)
+        held = len(anchors) == 1 and same_level and len(v1_units.get(anchor_key, [])) == 1
+    if not held:
         return ('ADD_POSITION_UNKNOWN',
                 'Chỉ dẫn bổ sung đơn vị mới, V1 chưa có đơn vị này là bình thường; demo chưa xác định '
                 'được vị trí chèn để so với V1, giữ chỉ dẫn để kiểm tra.')
@@ -472,7 +484,7 @@ def link_amendments(boundary, *, verified_base_number=None):
             key = (locators[0].casefold(), clauses[0].casefold() if clauses else None, points[0].casefold() if points else None)
             targets = units['v1'].get(key, [])
             if item['operation'] == 'ADD' and not targets and not phrase:
-                reason = _link_new_unit(item, key, locators, clauses, points, text, quote, units['v1'])
+                reason = _link_new_unit(item, key, clauses, points, text, quote, units['v1'])
             elif len(targets) != 1:
                 reason = _target_location_issue(targets)
             else:

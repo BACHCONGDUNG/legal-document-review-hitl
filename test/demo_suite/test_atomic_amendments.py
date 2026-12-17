@@ -118,6 +118,8 @@ class AtomicAmendmentTests(unittest.TestCase):
         for command, payload in [
                 ('Bổ sung các Điều 12a, 12b như sau:', ('“Điều 12a. Một', '1. A.”')),
                 ('Bổ sung các Điều 12a, 12b như sau:', ('“Điều 12b. Hai', '1. B.', 'Điều 12a. Một', '1. A.”')),
+                ('Bổ sung các Điều 12a, 12b như sau:',
+                 ('“Điều 12 a. Một', 'Điều 99. Ngoài phạm vi', 'Điều 12b. Hai.”')),
                 ('Bổ sung Điều 12a như sau:', ('“Điều 12a. Một', '1. A.', 'Điều 13. Khác', '1. C.”')),
                 ('Bổ sung Điều 25 như sau:', ('“Điều 25. Mới', '1. A.”')),
                 ('Bổ sung Điều 11a như sau:', ('“Điều 11a. Mới', '1. A.”'))]:

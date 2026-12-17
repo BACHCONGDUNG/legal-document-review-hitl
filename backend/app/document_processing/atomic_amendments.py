@@ -6,9 +6,12 @@ import re
 
 LABEL = r'\d+[a-zđ]?'
 LIST = rf'{LABEL}(?:\s*(?:,|và)\s*{LABEL})*'
-ARTICLE_HEADING = re.compile(r'^[ \t]*Điều\s+(\d+[a-zđ]*)\s*[.:]', re.I | re.M)
-# A new article heading; the corpus sometimes writes "Điều 12 a." for Điều 12a.
-NEW_ARTICLE_HEADING = re.compile(r'^[ \t]*Điều\s+(\d+)\s?([a-zđ])\s*[.:]', re.I | re.M)
+# The corpus also writes "Điều 12 a." for Điều 12a.
+ARTICLE_HEADING = re.compile(r'^[ \t]*Điều[ \t]+(\d+[ \t]*[a-zđ]*)[ \t]*[.:]', re.I | re.M)
+
+
+def article_heading_label(heading):
+    return ''.join(heading.group(1).split()).casefold()
 ACTION = re.compile(r'\b(sửa đổi|bổ sung|bãi bỏ)\s+',re.I)
 
 def plan(text, quote):
@@ -20,7 +23,7 @@ def plan(text, quote):
             return None
         headings = list(ARTICLE_HEADING.finditer(quote[0]))
         if (len(headings) != 1 or headings[0].start() != 0
-                or headings[0].group(1).casefold() != new):
+                or article_heading_label(headings[0]) != new):
             return None
         return [('ADD', (new, None, None), (anchor, None, None), quote[0])]
     added = re.fullmatch(rf'Bổ sung(?:\s+các)?\s+Điều\s+({LIST})\s+như sau\s*:', text, re.I)
@@ -113,13 +116,8 @@ def _new_articles(labels, quote):
         return None
     value = quote[0]
     headings = list(ARTICLE_HEADING.finditer(value))
-    news = list(NEW_ARTICLE_HEADING.finditer(value))
-    # Every article heading in the payload must be one of the new articles, in order.
-    if len(headings) > len(news):
-        return None
-    headings = news
     if (not headings or headings[0].start() != 0
-            or [''.join(heading.groups()).casefold() for heading in headings] != labels):
+            or [article_heading_label(heading) for heading in headings] != labels):
         return None
     plans = []
     for index, heading in enumerate(headings):
