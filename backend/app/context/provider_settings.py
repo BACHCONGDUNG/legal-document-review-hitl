@@ -4,6 +4,7 @@ from binascii import Error as Base64Error
 import json
 from math import isfinite
 from struct import iter_unpack
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -11,6 +12,31 @@ from .lightrag_client import RetrievalError
 
 GROQ_URL = 'https://api.groq.com/openai/v1'
 JINA_URL = 'https://api.jina.ai/v1/embeddings'
+
+
+def valid_base_url(value):
+    """Accept an operator-supplied provider address, or return None.
+
+    Any vendor speaking the same protocol can be used by naming its address in
+    the environment file, so no code change is needed per vendor. The address
+    must be HTTPS and carry no credentials, query or fragment, because it is
+    joined with a request path and sent with the API key.
+    """
+    url = urlsplit(value)
+    if (url.scheme != 'https' or not url.hostname or url.username or url.password
+            or url.query or url.fragment or url.path.endswith('/')):
+        return None
+    return value
+
+
+def _host(settings, name, default):
+    raw = settings.get(name, '').strip()
+    if not raw:
+        return default
+    address = valid_base_url(raw)
+    if address is None:
+        raise RetrievalError('REAL_SERVICE_CONFIGURATION_REQUIRED')
+    return address
 
 
 def provider_environment(settings):
@@ -26,6 +52,10 @@ def provider_environment(settings):
         llm_prefix = embed_prefix = profile.upper()
     else:
         raise RetrievalError('REAL_SERVICE_CONFIGURATION_REQUIRED')
+
+    # An operator can point either half at another vendor of the same protocol.
+    llm_host = _host(settings, 'LEGAL_AI_BASE_URL', llm_host)
+    embed_host = _host(settings, 'LEGAL_AI_EMBEDDING_BASE_URL', embed_host)
 
     model = settings.get(llm_prefix + '_MODEL', '').strip()
     llm_key = settings.get(llm_prefix + '_API_KEY', '').strip()

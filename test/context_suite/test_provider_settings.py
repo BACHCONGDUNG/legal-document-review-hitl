@@ -4,11 +4,13 @@ import json
 from pathlib import Path
 from struct import pack
 from tempfile import TemporaryDirectory
+from time import monotonic
 import unittest
 from unittest.mock import patch
 
 import httpx
 
+from backend.app.change_analysis.semantic_provider import SemanticModel
 from backend.app.context.chunk_builder import build_chunks, pack_adjacent_chunks
 from backend.app.context.source_registry import SourceRegistry
 from backend.app.context.owned_server import OwnedLightRAG, read_provider_env
@@ -128,3 +130,73 @@ class ProviderSettingsTests(unittest.TestCase):
         self.assertEqual(evidence['quote'], chr(10).join(('Điều 1.', '30 ngày.')))
         self.assertEqual(evidence['source_refs'], ['block:1', 'block:2'])
         self.assertEqual(pack_adjacent_chunks(blocks, 8), blocks)
+
+
+class ProviderBaseUrlTests(unittest.TestCase):
+    """An operator names another vendor's address instead of editing the code."""
+
+    OPENAI = {
+        'LEGAL_AI_PROVIDER': 'openai',
+        'OPENAI_API_KEY': 'openai-test-key',
+        'OPENAI_MODEL': 'test-model',
+        'OPENAI_EMBEDDING_MODEL': 'test-embedding',
+        'OPENAI_EMBEDDING_DIM': '1536',
+    }
+
+    def test_built_in_address_is_used_when_no_override_is_given(self):
+        config = provider_environment(dict(self.OPENAI))
+        self.assertEqual(config['LLM_BINDING_HOST'], 'https://api.openai.com/v1')
+        self.assertEqual(config['EMBEDDING_BINDING_HOST'], 'https://api.openai.com/v1')
+
+    def test_each_half_can_point_at_a_different_vendor(self):
+        config = provider_environment({**self.OPENAI,
+                                       'LEGAL_AI_BASE_URL': 'https://api.deepseek.com/v1',
+                                       'LEGAL_AI_EMBEDDING_BASE_URL': 'https://api.jina.ai/v1'})
+        self.assertEqual(config['LLM_BINDING_HOST'], 'https://api.deepseek.com/v1')
+        self.assertEqual(config['EMBEDDING_BINDING_HOST'], 'https://api.jina.ai/v1')
+        self.assertEqual(config['LLM_BINDING_API_KEY'], 'openai-test-key')
+
+    def test_an_address_that_could_leak_the_key_or_break_the_path_is_refused(self):
+        for address in ('http://api.deepseek.com/v1', 'https://user:pw@api.deepseek.com/v1',
+                        'https://api.deepseek.com/v1?key=x', 'https://api.deepseek.com/v1#f',
+                        'https://api.deepseek.com/v1/', 'https:///v1', 'not-a-url'):
+            with self.subTest(address=address):
+                with self.assertRaises(RetrievalError) as caught:
+                    provider_environment({**self.OPENAI, 'LEGAL_AI_BASE_URL': address})
+                self.assertEqual(caught.exception.code, 'REAL_SERVICE_CONFIGURATION_REQUIRED')
+
+
+class SemanticBaseUrlTests(unittest.TestCase):
+    LIVE = {
+        'HCI_SEMANTIC_MODE': 'live',
+        'HCI_SEMANTIC_PROVIDER': 'openai',
+        'HCI_SEMANTIC_MODEL': 'test-model',
+        'HCI_SEMANTIC_API_KEY': 'semantic-test-key',
+    }
+
+    def test_without_an_override_the_named_provider_address_is_kept(self):
+        model = SemanticModel.from_settings(dict(self.LIVE))
+        self.assertEqual((model.mode, model.endpoint), ('LLM_LIVE', 'https://api.openai.com/v1'))
+
+    def test_the_request_goes_to_the_address_the_operator_named(self):
+        model = SemanticModel.from_settings({**self.LIVE,
+                                             'HCI_SEMANTIC_BASE_URL': 'https://openrouter.ai/api/v1'})
+        self.assertEqual(model.endpoint, 'https://openrouter.ai/api/v1')
+        seen = []
+
+        def record(request):
+            seen.append(str(request.url))
+            return httpx.Response(200, json={'choices': [{'finish_reason': 'stop',
+                                                           'message': {'content': '{"ok":true}'}}]})
+
+        answer = model.request('instruction', {'a': 1}, monotonic() + 5,
+                               transport=httpx.MockTransport(record))
+        self.assertEqual(seen, ['https://openrouter.ai/api/v1/chat/completions'])
+        self.assertEqual(json.loads(answer), {'ok': True})
+
+    def test_an_unusable_address_leaves_the_model_unconfigured(self):
+        for address in ('http://openrouter.ai/api/v1', 'https://k@openrouter.ai/api/v1',
+                        'https://openrouter.ai/api/v1/', 'openrouter.ai'):
+            with self.subTest(address=address):
+                model = SemanticModel.from_settings({**self.LIVE, 'HCI_SEMANTIC_BASE_URL': address})
+                self.assertEqual(model.mode, 'LLM_CONFIG_MISSING')
