@@ -89,4 +89,53 @@ class AtomicAmendmentTests(unittest.TestCase):
         self.assertTrue(report['results'])
         self.assertTrue(all(result['text_diff'] is None for result in report['results']))
 
+    def test_new_article_without_anchor_phrase_sits_after_the_same_numbered_article(self):
+        """"Bổ sung Điều 10a như sau:" is how 08/2014/TT-BTP adds articles to 05/2011/TT-BTP."""
+        report = self.compare(base_docx('Điều 10. Cũ', 'Nội dung cũ.'),
+            'Bổ sung Điều 10a như sau:', '“Điều 10a. Mới', '1. Quy định mới.”')
+        result, = report['results']
+        self.assertIsNotNone(result['text_diff'])
+        self.assertEqual(result['amendment']['operation'], 'ADD')
+        self.assertEqual(result['amendment']['target_locator'], 'Điều 10a (sau Điều 10)')
+        self.assertIsNone(result['amendment']['before_text'])
+        self.assertEqual(result['amendment']['after_text'], 'Điều 10a. Mới\n1. Quy định mới.')
+
+    def test_a_list_of_new_articles_is_split_by_its_own_headings(self):
+        """The source writes "Điều 12 a." for Điều 12a; the payload stays verbatim."""
+        report = self.compare(base_docx('Điều 12. Cũ', 'Nội dung cũ.'),
+            'Bổ sung các Điều 12a, 12b và 12đ như sau:',
+            '“Điều 12 a. Thứ nhất', '1. Nội dung a.', 'Điều 12b. Thứ hai', '1. Nội dung b.',
+            'Điều 12đ. Thứ ba', '1. Nội dung đ.”')
+        values = [row['amendment'] for row in report['results']]
+        self.assertEqual([value['target_locator'] for value in values],
+                         ['Điều 12a (sau Điều 12)', 'Điều 12b (sau Điều 12)', 'Điều 12đ (sau Điều 12)'])
+        self.assertEqual([value['after_text'] for value in values],
+                         ['Điều 12 a. Thứ nhất\n1. Nội dung a.', 'Điều 12b. Thứ hai\n1. Nội dung b.',
+                          'Điều 12đ. Thứ ba\n1. Nội dung đ.'])
+        self.assertTrue(all(row['text_diff'] is not None for row in report['results']))
+
+    def test_new_article_lists_that_do_not_match_their_payload_stay_for_review(self):
+        for command, payload in [
+                ('Bổ sung các Điều 12a, 12b như sau:', ('“Điều 12a. Một', '1. A.”')),
+                ('Bổ sung các Điều 12a, 12b như sau:', ('“Điều 12b. Hai', '1. B.', 'Điều 12a. Một', '1. A.”')),
+                ('Bổ sung Điều 12a như sau:', ('“Điều 12a. Một', '1. A.', 'Điều 13. Khác', '1. C.”')),
+                ('Bổ sung Điều 25 như sau:', ('“Điều 25. Mới', '1. A.”')),
+                ('Bổ sung Điều 11a như sau:', ('“Điều 11a. Mới', '1. A.”'))]:
+            with self.subTest(command=command, payload=payload[0]):
+                report = self.compare(base_docx('Điều 12. Cũ', 'Nội dung cũ.'), command, *payload)
+                self.assertTrue(report['results'])
+                self.assertTrue(all(row['text_diff'] is None for row in report['results']))
+
+    def test_an_added_point_is_compared_with_its_absence_not_called_a_missing_target(self):
+        report = self.compare(base_docx('Điều 3. Cũ', '1. Nội dung cũ.'),
+            'Bổ sung điểm e khoản 1 Điều 3 như sau:', '“e) Nội dung mới.”')
+        codes = {warning['code'] for warning in report['warnings']}
+        self.assertNotIn('TARGET_NOT_UNIQUE', codes)
+        result, = report['results']
+        # The khoản it belongs to exists in V1, so the new điểm has a place to sit.
+        self.assertEqual(result['amendment']['target_locator'], 'Điều 3 / khoản 1 / điểm e (bổ sung)')
+        self.assertEqual(result['amendment']['before_text'], '')
+        self.assertEqual(result['amendment']['after_text'], 'e) Nội dung mới.')
+        self.assertIsNotNone(result['text_diff'])
+
 if __name__=='__main__':unittest.main()

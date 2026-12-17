@@ -195,7 +195,7 @@ class AddedUnitTests(unittest.TestCase):
         result, = report['results']
         item = result['amendment']
         self.assertEqual((item['operation'], item['applicability']), ('ADD', 'APPLIES'))
-        self.assertEqual(item['target_locator'], 'Điều 10a (sau điều 10)')
+        self.assertEqual(item['target_locator'], 'Điều 10a (sau Điều 10)')
         self.assertEqual(item['target_unit_ids'], [])
         self.assertEqual(item['before_text'], '')
         self.assertIn('Điều 10a. Phí cấp lại', item['after_text'])
@@ -209,15 +209,17 @@ class AddedUnitTests(unittest.TestCase):
         report = self.compare(base_docx(*self.V1), amendment_docx(
             'Bổ sung Điều 10a như sau:', '“Điều 10a. Phí cấp lại', '1. Nộp phí cấp lại.”'))
         item = report['results'][0]['amendment']
+        # The letter suffix says the new article sits right after Điều 10 of V1.
         self.assertEqual((item['applicability'], item['target_locator']),
-                         ('APPLIES', 'Điều 10a (bổ sung)'))
+                         ('APPLIES', 'Điều 10a (sau Điều 10)'))
+        self.assertEqual(item['before_text'], None)
 
     def test_a_new_article_with_no_place_and_no_article_to_extend_stays_for_review(self):
         report = self.compare(base_docx(*self.V1), amendment_docx(
             'Bổ sung Điều 40 như sau:', '“Điều 40. Phí cấp lại', '1. Nộp phí cấp lại.”'))
         item = self.assert_blocked(report)
         self.assertIn('ADD_POSITION_UNKNOWN', {warning['code'] for warning in report['warnings']})
-        self.assertIn('Chưa xác định được vị trí', item['review_reason'])
+        self.assertIn('chưa xác định được vị trí chèn', item['review_reason'])
 
     def test_a_new_article_quoted_under_another_label_is_never_accepted(self):
         report = self.compare(base_docx(*self.V1), amendment_docx(

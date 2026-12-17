@@ -347,7 +347,7 @@ def _new_unit_locator(key, anchor):
     """Spell the address of a unit S adds, with the place S names for it."""
     labels = [('Điều', key[0]), ('khoản', key[1]), ('điểm', key[2])]
     address = ' / '.join(f'{label} {value}' for label, value in labels if value)
-    place = f'sau {anchor["kind"].casefold()} {anchor["label"]}' if anchor else 'bổ sung'
+    place = f'sau {anchor["kind"]} {anchor["label"]}' if anchor else 'bổ sung'
     return f'{address} ({place})'
 
 
@@ -383,7 +383,8 @@ def _link_new_unit(item, key, locators, clauses, points, text, quote, v1_units):
             else bool(base) and len(v1_units.get((base['number'], None, None), [])) == 1)
     if not held and not anchor:
         return ('ADD_POSITION_UNKNOWN',
-                'Chưa xác định được vị trí của đơn vị bổ sung trong V1; giữ chỉ dẫn để kiểm tra.')
+                'Chỉ dẫn bổ sung đơn vị mới, V1 chưa có đơn vị này là bình thường; demo chưa xác định '
+                'được vị trí chèn để so với V1, giữ chỉ dẫn để kiểm tra.')
     item.update(applicability='APPLIES', target_locator=_new_unit_locator(key, anchor),
                 before_text='', after_text=value, after_basis='QUOTED')
     item['evidence'].append({'document_id': 's', 'source_refs': refs, 'quote': value})
