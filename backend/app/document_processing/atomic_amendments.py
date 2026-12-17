@@ -6,7 +6,12 @@ import re
 
 LABEL = r'\d+[a-zđ]?'
 LIST = rf'{LABEL}(?:\s*(?:,|và)\s*{LABEL})*'
-ARTICLE_HEADING = re.compile(r'^[ \t]*Điều\s+(\d+[a-zđ]*)\s*[.:]', re.I | re.M)
+# The corpus also writes "Điều 12 a." for Điều 12a.
+ARTICLE_HEADING = re.compile(r'^[ \t]*Điều[ \t]+(\d+[ \t]*[a-zđ]*)[ \t]*[.:]', re.I | re.M)
+
+
+def article_heading_label(heading):
+    return ''.join(heading.group(1).split()).casefold()
 ACTION = re.compile(r'\b(sửa đổi|bổ sung|bãi bỏ)\s+',re.I)
 
 def plan(text, quote):
@@ -18,9 +23,12 @@ def plan(text, quote):
             return None
         headings = list(ARTICLE_HEADING.finditer(quote[0]))
         if (len(headings) != 1 or headings[0].start() != 0
-                or headings[0].group(1).casefold() != new):
+                or article_heading_label(headings[0]) != new):
             return None
         return [('ADD', (new, None, None), (anchor, None, None), quote[0])]
+    added = re.fullmatch(rf'Bổ sung(?:\s+các)?\s+Điều\s+({LIST})\s+như sau\s*:', text, re.I)
+    if added:
+        return _new_articles(re.findall(LABEL, added.group(1), re.I), quote)
     # Limit to one explicit article and clause-level lists. Never split quoted
     # legal prose at commas or "và"; only parse the instruction itself.
     m=re.fullmatch(rf'(.+?)\s+Điều\s+({LABEL})\s*(?:như sau\s*:|\.)?',text,re.I)
@@ -90,3 +98,30 @@ def link_plans(plans, *, instruction, applicability, document, identity_reason, 
         else:reason=('CONTEXT_NOT_CONFIRMED',item['review_reason'])
         warnings.append(make_issue(*reason,aid));items.append(item)
     return items,warnings
+
+
+def _new_articles(labels, quote):
+    """Plan "Bổ sung Điều 10a như sau:" and its list form as new articles.
+
+    Each new article must carry a letter suffix, so it sits right after the article
+    with the same number in V1. The quoted payload must hold exactly these article
+    headings, in this order and starting at its first line; anything else stays
+    for review.
+    """
+    if not quote:
+        return None
+    labels = [label.casefold() for label in labels]
+    anchors = [re.fullmatch(r'(\d+)[a-zđ]', label) for label in labels]
+    if len(set(labels)) != len(labels) or not all(anchors):
+        return None
+    value = quote[0]
+    headings = list(ARTICLE_HEADING.finditer(value))
+    if (not headings or headings[0].start() != 0
+            or [article_heading_label(heading) for heading in headings] != labels):
+        return None
+    plans = []
+    for index, heading in enumerate(headings):
+        end = headings[index + 1].start() if index + 1 < len(headings) else len(value)
+        plans.append(('ADD', (labels[index], None, None), (anchors[index].group(1), None, None),
+                      value[heading.start():end].rstrip()))
+    return plans
