@@ -263,7 +263,7 @@ def rule_conclusion(impact):
     rà soát, còn kết luận của `verify_change` nằm ở `impact_status`. Các nhận định
     không có quy tắc đánh giá thì không có kết luận để kiểm chứng.
     """
-    if impact.get('impact_basis') in {'RULE_VERIFIED', 'CITATION_SECTION_MEANING_CHANGED'}:
+    if impact.get('impact_basis') == 'RULE_VERIFIED':
         return impact['impact_status']
     if impact.get('impact_basis'):
         return 'NEEDS_REVIEW'
@@ -292,6 +292,9 @@ def explain_verified_impacts(result, edges, model, transport, report, bindings, 
         try:
             sources = rule_source_windows(impact, amendment, source_blocks, bindings, edge)
             impact['evidence'] = [source.model_dump() for source in sources]
+            if impact.get('citation_scope') == 'SECTION' and impact.get('impact_basis') == 'NO_RULE_FOR_RELATION':
+                # A chapter citation identifies a source to review, not the part B uses.
+                continue
             if row and row['text_diff'] is not None and related:
                 assessment = ImpactAssessment(
                     instruction_id=impact['instruction_id'], text_diff=row['text_diff'], edge_id=impact['edge_id'],

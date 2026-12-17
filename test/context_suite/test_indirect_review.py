@@ -392,7 +392,7 @@ class IndirectReviewTests(unittest.TestCase):
 
 
 class SectionCitationConclusionTests(unittest.TestCase):
-    """A chương citation concludes only when the operation itself changed meaning."""
+    """A chapter citation names a review candidate, even with a direct change."""
 
     add_explicit_citations = IndirectReviewTests.__dict__['add_explicit_citations']
     amend_article_14 = IndirectReviewTests.__dict__['amend_article_14']
@@ -430,24 +430,19 @@ class SectionCitationConclusionTests(unittest.TestCase):
         return next(row for row in report['indirect_impacts']
                     if row['related_provision']['document_id'] == 'dataset:645')
 
-    def test_a_verified_meaning_change_lets_a_chapter_citation_conclude(self):
+    def test_direct_meaning_does_not_prove_which_part_of_the_chapter_b_uses(self):
         report = self.amend_article_14_with_model(self.meaningful_answer())
         item = self.section_item(report)
-        self.assertEqual((item['impact_status'], item['impact_basis']),
-                         ('POTENTIALLY_AFFECTED', 'CITATION_SECTION_MEANING_CHANGED'))
-        # The reviewer still owns the final call, and the weaker basis is stated.
-        self.assertEqual(item['review_status'], 'NEEDS_REVIEW')
+        self.assertEqual((item['impact_status'], item['impact_basis'], item['review_status']),
+                         ('NOT_ASSESSED', 'NO_RULE_FOR_RELATION', 'NEEDS_REVIEW'))
         self.assertEqual(item['limits'], ['CITATION_SECTION_SCOPE'])
-        self.assertIn('có đổi nghĩa', item['reason'])
-        self.assertIn('mức tin cậy thấp hơn', item['reason'])
-        self.assertIn('Mục 1 Chương 2', item['reason'])
-        self.assertEqual(item['verification']['status'], 'POTENTIALLY_AFFECTED')
-        purposes = {source['purpose'] for source in item['evidence']}
-        self.assertEqual(purposes, {'S_INSTRUCTION', 'V1_BEFORE', 'S_AFTER', 'B_USAGE'})
-        statement = next(row for row in report['indirect_conclusion']['statements']
-                         if row['amendment_id'] == item['amendment_id'])
-        self.assertEqual(statement['status'], 'POTENTIALLY_AFFECTED')
-        self.assertEqual(report['indirect_conclusion']['state'], 'SUMMARIZED')
+        self.assertEqual(item['meaning_change']['field_groups'], ['RIGHTS_DUTIES_ACTIONS'])
+        self.assertIn('Chưa xác minh quy định liên quan sử dụng phần đã đổi', item['reason'])
+        self.assertEqual(item['verification']['state'], 'NEEDS_REVIEW')
+        self.assertEqual({'S_INSTRUCTION', 'V1_BEFORE', 'S_AFTER', 'B_CITATION'}, {
+            source['purpose'] for source in item['evidence']
+        })
+        self.assertEqual(report['indirect_conclusion']['statements'], [])
 
     def test_an_unsettled_meaning_keeps_the_chapter_citation_for_review(self):
         report = self.amend_article_14_with_model('{"kind":"REVIEW","points":[]}')
@@ -467,7 +462,9 @@ class SectionCitationConclusionTests(unittest.TestCase):
 
 class MeaningChangeTests(unittest.TestCase):
     def row(self, **semantic):
-        return {'amendment': {'amendment_id': 's:amendment_1'},
+        return {'amendment': {'amendment_id': 's:amendment_1', 'operation': 'AMEND',
+                              'after_basis': 'QUOTED', 'target_document': 'v1',
+                              'instruction': {'document_id': 's'}},
                 'semantic_diff': {'amendment_id': 's:amendment_1', 'needs_review': False,
                                   'changes': [], **semantic}}
 
@@ -475,7 +472,11 @@ class MeaningChangeTests(unittest.TestCase):
         return {'change_id': 's:amendment_1:change_1', 'is_meaningful_change': True,
                 'needs_review': True,
                 'aspects': [{'field_group': 'TIME_QUANTITY',
-                             'evidence': [{'document_id': 'v1', 'source_refs': ['block:1']}]}],
+                             'old_quote': '30 ngày', 'new_quote': '15 ngày',
+                             'evidence': [
+                                 {'document_id': 'v1', 'source_refs': ['block:1'], 'quote': 'trong 30 ngày'},
+                                 {'document_id': 's', 'source_refs': ['block:2'], 'quote': 'trong 15 ngày'},
+                             ]}],
                 **fields}
 
     def test_a_settled_meaningful_change_is_reported_with_its_field_groups(self):
@@ -496,6 +497,20 @@ class MeaningChangeTests(unittest.TestCase):
     def test_the_standing_review_note_on_a_model_finding_is_not_a_doubt(self):
         found = meaning_change(self.row(needs_review=True, changes=[self.change()]))
         self.assertEqual(found['change_ids'], ['s:amendment_1:change_1'])
+
+    def test_a_single_sided_aspect_carries_no_conclusion(self):
+        change = self.change()
+        change['aspects'][0]['evidence'].pop()
+        self.assertIsNone(meaning_change(self.row(changes=[change])))
+
+    def test_a_quote_on_the_wrong_side_carries_no_conclusion(self):
+        change = self.change()
+        change['aspects'][0]['evidence'][1]['quote'] = 'trong 45 ngày'
+        self.assertIsNone(meaning_change(self.row(changes=[change])))
+
+    def test_incomplete_coverage_carries_no_conclusion(self):
+        self.assertIsNone(meaning_change(self.row(
+            changes=[self.change()], coverage={'points': [], 'unexplained_indices': [1]})))
 
     def test_a_missing_semantic_result_carries_no_conclusion(self):
         self.assertIsNone(meaning_change({'amendment': {}, 'semantic_diff': None}))

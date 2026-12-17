@@ -284,28 +284,29 @@ def _usable_change(result):
 
 
 def meaning_change(result):
-    """A settled 'có đổi nghĩa' finding for this operation, or nothing.
-
-    A citation that only names a Chương or Mục does not say which article the
-    related provision leans on, so the operation itself has to carry a verified
-    meaning change before the citation can support any conclusion. Verified
-    means every changed aspect is bound to source quotes already checked
-    against the two documents. The review flags are not read: a model finding
-    always asks a reviewer to confirm the classification, and the related
-    provision stays at NEEDS_REVIEW whatever this returns.
-    """
+    """Return a direct, source-bound change as context for reviewing a citation."""
     semantic = result.get('semantic_diff')
-    if not semantic:
+    amendment = result['amendment']
+    if (not semantic or amendment.get('operation') != 'AMEND' or amendment.get('after_basis') != 'QUOTED'
+            or (semantic.get('coverage') or {}).get('unexplained_indices')):
         return None
-    changed = [change for change in semantic['changes']
-               if change['is_meaningful_change'] is True and change['aspects']
-               and all(aspect['evidence'] for aspect in change['aspects'])]
-    if not changed:
+
+    def has_quote(aspect, field, document_id):
+        quote = aspect.get(field)
+        return bool(document_id and quote and quote.strip() and any(
+            evidence.get('document_id') == document_id and evidence.get('source_refs')
+            and quote in evidence.get('quote', '') for evidence in aspect['evidence']
+        ))
+
+    changed = [change for change in semantic['changes'] if change['is_meaningful_change'] is True]
+    if not changed or any(not change['aspects'] or any(
+            not has_quote(aspect, 'old_quote', amendment['target_document'])
+            or not has_quote(aspect, 'new_quote', amendment['instruction']['document_id'])
+            for aspect in change['aspects']) for change in changed):
         return None
     groups = [aspect['field_group'] for change in changed for aspect in change['aspects']]
     return dict(change_ids=[change['change_id'] for change in changed],
                 field_groups=list(dict.fromkeys(filter(None, groups))))
-
 
 def analyze_related_provisions(graph, root, number, report, bindings, instructions):
     """Verify which provisions use a changed V1 clause or a changed semantic premise."""
@@ -497,26 +498,17 @@ def analyze_related_provisions(graph, root, number, report, bindings, instructio
                               f'phần này gồm Điều {", ".join(section_articles)}, trong đó có đơn vị vừa thay đổi. '
                               'Dẫn chiếu dừng ở mức chương hoặc mục, chưa chỉ tới điều khoản, nên chưa kết '
                               'luận được tác động; cần người rà soát mở quy định liên quan.')
+                    assessment_fields = {'limits': ['CITATION_SECTION_SCOPE']}
                     if meaning := meaning_change(result):
-                        groups = ', '.join(meaning['field_groups'])
-                        impact_status = 'POTENTIALLY_AFFECTED'
-                        impact_basis = 'CITATION_SECTION_MEANING_CHANGED'
-                        reason = (f'Quy định liên quan dẫn chiếu {_section_label(section)} của văn bản đích, '
-                                  f'phần này gồm Điều {", ".join(section_articles)}, trong đó có đơn vị vừa '
-                                  'thay đổi. Phân tích ý nghĩa đã xác minh thay đổi này có đổi nghĩa'
-                                  + (f' ({groups})' if groups else '') + ', nên quy định liên quan có thể bị '
-                                  'ảnh hưởng. Dẫn chiếu chỉ dừng ở mức chương hoặc mục, chưa chỉ tới điều '
-                                  'khoản, nên mức tin cậy thấp hơn dẫn chiếu tới đúng điều khoản và người '
-                                  'rà soát vẫn phải mở quy định liên quan để kết luận.')
-                        assessment_fields = {'limits': ['CITATION_SECTION_SCOPE'],
-                                             'meaning_change': meaning}
+                        assessment_fields['meaning_change'] = meaning
+                        reason += (' Đối chiếu cho thấy thao tác sửa có đổi nghĩa. '
+                                   'Chưa xác minh quy định liên quan sử dụng phần đã đổi.')
             identity = (item['amendment_id'], edge['id'], tuple(related['source_refs']),
                         related['start'], section)
             if identity in seen:
                 continue
             seen.add(identity)
             impact_basis = ('REFERENCE_ONLY' if reference_only else
-                            impact_basis if impact_basis == 'CITATION_SECTION_MEANING_CHANGED' else
                             'RULE_VERIFIED' if impact_status != 'NOT_ASSESSED' else impact_basis)
             impact_id = f'{number}:{item["amendment_id"]}:{edge["id"]}:{related["start"]}'
             if section:

@@ -37,7 +37,8 @@ def conclude_indirect_impacts(impacts, model, deadline, *, transport=None):
             claim_id=claim_id, target_id=impact['target_id'], instruction_id=impact['instruction_id'],
             # One instruction can carry several operations on the same target, so the
             # statement must name the operation it came from, not only the instruction.
-            amendment_id=impact.get('amendment_id'),
+            amendment_id=impact.get('amendment_id'), impact_id=impact.get('id'),
+            impact_basis=impact.get('impact_basis'),
             status=verification['status'], simulated_s=impact.get('simulated_s', False),
             text=f"{related['number']} · {related['locator']}: {basis['text']}",
             evidence_ids=[entry['id'] for entry in evidence], evidence=evidence,

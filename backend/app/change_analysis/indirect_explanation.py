@@ -14,7 +14,7 @@ class ImpactSource(BaseModel):
     model_config = ConfigDict(extra='forbid', frozen=True)
 
     id: str = Field(min_length=1, max_length=80)
-    purpose: Literal['S_INSTRUCTION', 'S_AFTER', 'V1_BEFORE', 'B_USAGE', 'B_REFERENCE']
+    purpose: Literal['S_INSTRUCTION', 'S_AFTER', 'V1_BEFORE', 'B_USAGE', 'B_REFERENCE', 'B_CITATION']
     document_id: str
     version_sha256: str = Field(pattern=r'^[0-9a-f]{64}$')
     source_ref: str = Field(min_length=1)
@@ -199,9 +199,10 @@ def rule_source_windows(rule, amendment, source_blocks, bindings, edge):
             version_sha256=related['version_sha256'],
         ))
     elif related and related.get('source_text') and related['quote'] in related['source_text']:
-        # The citation span itself is the passage the related provision leans on.
+        section_citation = rule.get('citation_scope') == 'SECTION'
         sources.append(ImpactSource(
-            id='b-usage', purpose='B_USAGE',
+            id='b-citation' if section_citation else 'b-usage',
+            purpose='B_CITATION' if section_citation else 'B_USAGE',
             document_id=related['document_id'], source_ref=related['source_ref'],
             locator=provision_locator(related), quote=related['quote'],
             block_text=related['source_text'], version_sha256=related['version_sha256'],

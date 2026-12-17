@@ -39,13 +39,11 @@ Dẫn chiếu dừng ở mức Chương hoặc Mục cũng được nêu, nhưng
 những Điều nào, rồi chỉ nêu khi đơn vị vừa thay đổi nằm trong danh sách đó; lý do ghi rõ phần đó gồm những
 Điều nào. Dẫn chiếu mức Chương hoặc Mục mà phần đó không chứa đơn vị bị sửa thì không được nêu.
 
-Một dẫn chiếu mức Chương/Mục chỉ kết luận được khi chính thao tác sửa đổi đó đã có nhận định **có đổi nghĩa**
-gắn với nguồn: mọi khía cạnh thay đổi đều kèm đoạn trích đã đối chiếu với hai văn bản. Khi đó nhận định mang
-`impact_status: POTENTIALLY_AFFECTED` với `impact_basis: CITATION_SECTION_MEANING_CHANGED` và
-`limits: ['CITATION_SECTION_SCOPE']`, lý do nói rõ dẫn chiếu chỉ dừng ở mức chương hoặc mục nên mức tin cậy
-thấp hơn dẫn chiếu tới đúng điều khoản, và giao diện in thêm một dòng nói điều đó. `review_status` vẫn là
-`NEEDS_REVIEW`: người rà soát vẫn phải mở quy định liên quan để kết luận. Khi thao tác chưa có nhận định có
-đổi nghĩa, kết quả giữ nguyên `NOT_ASSESSED` với `impact_basis: NO_RULE_FOR_RELATION`.
+Dẫn chiếu cấp Chương/Mục giữ `impact_status: NOT_ASSESSED`, `impact_basis: NO_RULE_FOR_RELATION`
+và `review_status: NEEDS_REVIEW` khi chưa có căn cứ cho thấy B sử dụng đúng phần vừa đổi.
+Nếu thao tác sửa có trích đoạn khớp V1 và S cho từng khía cạnh và không còn vùng Text Diff
+chưa giải thích, `meaning_change` ghi phần thay đổi trực tiếp để hỗ trợ rà soát. Dẫn chiếu
+vẫn mở được cùng các nguồn sẵn có, và chưa được kiểm chứng qua C1 hay đưa vào kết luận cấp S.
 
 Vì ngân sách gọi mô hình cho mỗi đích chỉ đủ cho vài thao tác đầu, thứ tự gọi được xếp lại: thao tác nằm ở
 một Điều mà kho đã có quy định phụ thuộc (dẫn chiếu có địa chỉ, dẫn chiếu mức Chương/Mục đã phân giải, hoặc

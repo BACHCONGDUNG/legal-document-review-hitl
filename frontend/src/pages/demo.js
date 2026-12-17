@@ -953,16 +953,14 @@ function renderStep1SOverview(report) {
   container.append(card);
 }
 
-function claimedBasis(statement, report) {
-  // A statement names the operation it came from, so its basis is the one on that row.
-  const rows = (report?.indirect_impacts || []).filter(impact =>
-    impact.instruction_id === statement.instruction_id && impact.target_id === statement.target_id);
-  const row = statement.amendment_id
-    ? rows.find(impact => impact.amendment_id === statement.amendment_id)
-    : (rows.length === 1 ? rows[0] : null);
-  return row?.impact_basis || null;
+function claimedImpact(statement, report) {
+  const rows = report?.indirect_impacts || [];
+  if (statement.impact_id) return rows.find(impact => impact.id === statement.impact_id) || null;
+  const matches = rows.filter(impact =>
+    impact.instruction_id === statement.instruction_id && impact.target_id === statement.target_id
+    && (!statement.amendment_id || impact.amendment_id === statement.amendment_id));
+  return matches.length === 1 ? matches[0] : null;
 }
-
 
 function renderIndirectConclusion(summary, conclusion, report) {
   if (!conclusion) return;
@@ -983,18 +981,11 @@ function renderIndirectConclusion(summary, conclusion, report) {
     const stmtBox = node('div', undefined, 'conclusion-statement');
     stmtBox.append(node('p',statement.text));
     if (statement.simulated_s) stmtBox.append(node('span','S mô phỏng','badge warning'));
-    if (claimedBasis(statement, report) === 'CITATION_SECTION_MEANING_CHANGED') {
-      stmtBox.append(node('span','Dẫn chiếu mức chương · tin cậy thấp hơn','badge warning'));
+    const claimed = claimedImpact(statement, report);
+    if ((statement.impact_basis ?? claimed?.impact_basis) === 'CITATION_SECTION_MEANING_CHANGED') {
+      stmtBox.append(node('span','Dẫn chiếu mức Chương/Mục · tin cậy thấp hơn','badge warning'));
     }
     const firstEv = (statement.evidence || [])[0];
-    // A statement carries the operation it came from. On an older report that only names
-    // the instruction, fall back to the impact row — but one instruction can hold several
-    // operations on the same target, so accept the row only when it is the only match.
-    const sameInstruction = (report?.indirect_impacts || []).filter(impact =>
-      impact.instruction_id === statement.instruction_id && impact.target_id === statement.target_id);
-    const claimed = statement.amendment_id
-      ? sameInstruction.find(impact => impact.amendment_id === statement.amendment_id)
-      : (sameInstruction.length === 1 ? sameInstruction[0] : null);
     const targetMatch = (report?.targets || []).find(t =>
       (statement.target_id && t.target_id === statement.target_id)
       || (firstEv?.document_id && (t.target_id === firstEv.document_id || t.document_number === firstEv.document_id))
@@ -1151,14 +1142,9 @@ function renderIndirectReview(parent, report) {
     const card = node('article',undefined,'result-card');
     card.append(node('h5',`${related.document_number || related.document_id} · ${provisionLabel(related)}`),
       node('span','Cần rà soát','badge warning'),
-      node('p',item.relation_type === 'CITES' ? 'Dẫn chiếu trực tiếp' : 'Quan hệ ngữ nghĩa','meta'),
+      node('p',item.citation_scope === 'SECTION' ? 'Dẫn chiếu cấp Chương/Mục'
+        : item.relation_type === 'CITES' ? 'Dẫn chiếu trực tiếp' : 'Quan hệ ngữ nghĩa','meta'),
       node('p',item.reason),node('p',impactLines[item.impact_status] || impactLines.NOT_ASSESSED,'review-reason'));
-    if (item.impact_basis === 'CITATION_SECTION_MEANING_CHANGED') {
-      card.append(node('p','Mức tin cậy thấp hơn: dẫn chiếu chỉ nêu '
-        + (item.cited_section || 'chương hoặc mục')
-        + ', chưa chỉ tới điều khoản, nên kết luận dựa vào việc thay đổi đã được xác minh là có đổi nghĩa.',
-        'review-reason'));
-    }
 
     const targetMatch = (report?.targets || []).find(t =>
       t.document_number === item.changed_provision?.document_number
