@@ -2,7 +2,7 @@
 import asyncio
 import json
 from dataclasses import dataclass, field
-from time import monotonic
+from time import monotonic, sleep
 
 import httpx
 
@@ -10,6 +10,16 @@ from ..context.provider_settings import GROQ_URL, groq_demo_options
 
 
 ENDPOINTS = {'groq': GROQ_URL, 'openai': 'https://api.openai.com/v1'}
+
+
+# A provider that reports itself unavailable is worth one more try inside the same
+# deadline; Gemini answers 503 while a model is overloaded and then serves the retry.
+TRANSIENT_STATUS = frozenset({500, 502, 503, 504})
+RETRY_PAUSE = 0.4
+
+
+class _Unavailable(Exception):
+    """The provider answered a transient status; not a public code."""
 
 
 class ModelError(ValueError):
@@ -56,9 +66,6 @@ class SemanticModel:
         prompt = json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
         if len((instruction + prompt).encode('utf-8')) > self.input_bytes:
             raise ModelError('LLM_INPUT_LIMIT')
-        timeout = min(self.timeout, deadline - monotonic())
-        if timeout <= 0:
-            raise ModelError('LLM_BUDGET_EXHAUSTED')
         body = {'model': self.model, 'messages': [{'role': 'system', 'content': instruction},
                     {'role': 'user', 'content': prompt}], 'response_format': {'type': 'json_object'},
                 'max_completion_tokens': self.output_tokens}
@@ -67,12 +74,14 @@ class SemanticModel:
             if effort:
                 body['reasoning_effort'] = effort
 
-        async def send():
+        async def send(timeout):
             async with asyncio.timeout(timeout), httpx.AsyncClient(
                 timeout=timeout, follow_redirects=False, trust_env=False, transport=transport
             ) as client:
                 async with client.stream('POST', ENDPOINTS[self.provider] + '/chat/completions',
                         json=body, headers={'Authorization': 'Bearer ' + self.key}) as response:
+                    if response.status_code in TRANSIENT_STATUS:
+                        raise _Unavailable
                     if response.status_code != 200:
                         raise ModelError({401: 'LLM_ACCESS_DENIED', 403: 'LLM_ACCESS_DENIED',
                                           429: 'LLM_RATE_LIMITED'}.get(response.status_code, 'LLM_PROVIDER_ERROR'))
@@ -84,12 +93,21 @@ class SemanticModel:
                     return bytes(raw)
 
         # The comparison runs in FastAPI's synchronous worker thread.
-        try:
-            raw = asyncio.run(send())
-        except (TimeoutError, httpx.TimeoutException):
-            raise ModelError('LLM_TIMEOUT') from None
-        except httpx.RequestError:
-            raise ModelError('LLM_PROVIDER_ERROR') from None
+        for attempt in (1, 2):
+            timeout = min(self.timeout, deadline - monotonic())
+            if timeout <= 0:
+                raise ModelError('LLM_BUDGET_EXHAUSTED')
+            try:
+                raw = asyncio.run(send(timeout))
+                break
+            except _Unavailable:
+                if attempt == 2 or deadline - monotonic() <= RETRY_PAUSE:
+                    raise ModelError('LLM_PROVIDER_ERROR') from None
+                sleep(RETRY_PAUSE)
+            except (TimeoutError, httpx.TimeoutException):
+                raise ModelError('LLM_TIMEOUT') from None
+            except httpx.RequestError:
+                raise ModelError('LLM_PROVIDER_ERROR') from None
         try:
             choice = json.loads(raw)['choices'][0]
             if choice['finish_reason'] == 'length':

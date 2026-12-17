@@ -199,10 +199,12 @@ class SemanticTests(unittest.TestCase):
         self.assertIsNotNone(second['results'][-1]['text_diff'])
         self.assertNotIn(LIVE['HCI_SEMANTIC_API_KEY'], reply.text)
 
-    def test_transport_caps_and_errors_do_not_retry_or_emit_provider_body(self):
+    def test_transport_caps_and_errors_retry_only_once_and_emit_no_provider_body(self):
         model = SemanticModel.from_settings(LIVE)
         self.assertNotIn(LIVE['HCI_SEMANTIC_API_KEY'], repr(model))
-        for status, code in [(429, 'LLM_RATE_LIMITED'), (503, 'LLM_PROVIDER_ERROR'), (401, 'LLM_ACCESS_DENIED')]:
+        # A provider that reports itself unavailable gets one more try; a refusal gets none.
+        for status, code, attempts in [(429, 'LLM_RATE_LIMITED', 1), (503, 'LLM_PROVIDER_ERROR', 2),
+                                       (500, 'LLM_PROVIDER_ERROR', 2), (401, 'LLM_ACCESS_DENIED', 1)]:
             requests = []
 
             def handler(request):
@@ -211,8 +213,14 @@ class SemanticTests(unittest.TestCase):
                 return httpx.Response(status, text='provider-secret-body')
 
             with self.assertRaisesRegex(ModelError, '^' + code + '$'):
-                model.request('test', {}, monotonic() + 1, transport=httpx.MockTransport(handler))
-            self.assertEqual(len(requests), 1)
+                model.request('test', {}, monotonic() + 2, transport=httpx.MockTransport(handler))
+            self.assertEqual(len(requests), attempts)
+        answers = [httpx.Response(503, text='provider-secret-body'),
+                   httpx.Response(200, json={'choices': [{'finish_reason': 'stop',
+                                                          'message': {'content': '{"ok":true}'}}]})]
+        self.assertEqual(model.request('test', {}, monotonic() + 2, transport=httpx.MockTransport(
+            lambda _: answers.pop(0))), '{"ok":true}')
+        self.assertEqual(answers, [])
         with self.assertRaisesRegex(ModelError, 'LLM_INPUT_LIMIT'):
             model.request('test', {'text': 'đ' * 10000}, monotonic() + 1)
         with self.assertRaisesRegex(ModelError, 'LLM_OUTPUT_LIMIT'):
