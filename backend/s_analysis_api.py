@@ -290,7 +290,8 @@ def explain_verified_impacts(result, edges, model, transport, report, bindings, 
         if amendment is not None:
             impact['instruction_id'] = instruction_id(amendment['instruction'])
         try:
-            sources = rule_source_windows(impact, amendment, source_blocks, bindings, edge)
+            sources = rule_source_windows(impact, amendment, source_blocks, bindings, edge,
+                                          row['text_diff'] if row else None)
             impact['evidence'] = [source.model_dump() for source in sources]
             if impact.get('citation_scope') == 'SECTION' and impact.get('impact_basis') == 'NO_RULE_FOR_RELATION':
                 # A chapter citation identifies a source to review, not the part B uses.

@@ -11,6 +11,7 @@ import httpx
 from fastapi.testclient import TestClient
 
 from backend.app.change_analysis.indirect_conclusion import conclude_indirect_impacts
+from backend.app.change_analysis.indirect_explanation import changed_window, rule_source_windows
 from backend.app.change_analysis.semantic_provider import SemanticModel
 from backend.shared_demo import create_app
 from test.context_suite.indirect_fixture import RG04
@@ -177,7 +178,9 @@ class IndirectExplanationTests(unittest.TestCase):
                     evidence = {source['id']: source for source in impact['evidence']}
                     self.assertNotIn('block_text', impact['evidence'][0])
                     self.assertEqual(len(evidence), 3 if missing_b else 4)
-                    self.assertEqual(len(requests), 2 if expected is None else (0 if missing_b else 1))
+                    # The explanation call is retried once when the provider answers 503.
+                    attempts = 2 if expected is None else (0 if missing_b else 1)
+                    self.assertEqual(len(requests), 2 if case == 'provider_error' else attempts)
                     if requests:
                         self.assertNotIn('block_text', requests[0]['evidence'][0])
                     explanation = impact['explanation']
@@ -203,3 +206,51 @@ class IndirectExplanationTests(unittest.TestCase):
                         self.assertNotIn('đã hết hiệu lực', statement['text'])
                         self.assertEqual(statement['evidence_ids'], [item['id'] for item in statement['evidence']])
                     self.assertEqual(client.get(url).json(), report)
+
+
+class CitationWindowTests(unittest.TestCase):
+    """A citation edge names no role, so the window is cut back to the changed sentences."""
+
+    UNIT = ('1. Người yêu cầu đăng ký nộp hồ sơ bằng bản giấy. '
+            '2. Cơ quan đăng ký tiếp nhận hồ sơ trong thời hạn 30 ngày. '
+            '3. Phí đăng ký nộp theo quy định của Bộ Tài chính.')
+
+    def test_only_the_sentences_the_diff_touches_become_the_window(self):
+        start = self.UNIT.index('30 ngày')
+        window = changed_window(self.UNIT, [dict(old_start=start, old_end=start + len('30 ngày'))], 'old')
+        self.assertEqual(window, '2. Cơ quan đăng ký tiếp nhận hồ sơ trong thời hạn 30 ngày.')
+
+    def test_a_passage_that_reads_twice_is_never_cut(self):
+        text = 'Hồ sơ nộp trong 30 ngày. Hồ sơ nộp trong 30 ngày.'
+        self.assertEqual(changed_window(text, [dict(old_start=16, old_end=23)], 'old'), text)
+
+    def test_the_whole_unit_stands_when_there_is_nothing_to_cut_by(self):
+        self.assertEqual(changed_window(self.UNIT, [], 'old'), self.UNIT)
+        self.assertEqual(changed_window(self.UNIT, [dict(old_start=0, old_end=9999)], 'old'), self.UNIT)
+
+    def source_windows(self, after_unit):
+        refs = ['block:7']
+        amendment = dict(
+            instruction=dict(source_refs=['block:3'], quote='Sửa đổi khoản 2 Điều 5 như sau:'),
+            target_locator='Điều 5 / khoản 2', before_text=self.UNIT, after_text=after_unit,
+            evidence=[dict(document_id='v1', source_refs=refs, quote=self.UNIT),
+                      dict(document_id='s', source_refs=refs, quote=after_unit)])
+        blocks = {'s': {'block:3': 'Sửa đổi khoản 2 Điều 5 như sau:', 'block:7': after_unit},
+                  'v1': {'block:7': self.UNIT}}
+        bindings = {key: dict(content_sha256='0' * 64) for key in ('s', 'v1')}
+        changed = self.UNIT.index('30 ngày')
+        diff = dict(changes=[dict(old_start=changed, old_end=changed + len('30 ngày'),
+                                 new_start=changed, new_end=changed + len('15 ngày'))])
+        return {source.purpose: source for source in rule_source_windows(
+            dict(related_provision=None), amendment, blocks, bindings, {}, diff)}
+
+    def test_both_sides_of_a_citation_change_carry_the_changed_sentence_only(self):
+        after = self.UNIT.replace('30 ngày', '15 ngày')
+        windows = self.source_windows(after)
+        self.assertEqual(windows['V1_BEFORE'].quote,
+                         '2. Cơ quan đăng ký tiếp nhận hồ sơ trong thời hạn 30 ngày.')
+        self.assertEqual(windows['S_AFTER'].quote,
+                         '2. Cơ quan đăng ký tiếp nhận hồ sơ trong thời hạn 15 ngày.')
+        # The window still reads inside the block it came from, so evidence stays checkable.
+        for window in windows.values():
+            self.assertIn(window.quote, window.block_text)
