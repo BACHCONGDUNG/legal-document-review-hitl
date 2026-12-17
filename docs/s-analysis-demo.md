@@ -37,9 +37,18 @@ Mỗi nhận định trong `indirect_impacts` và `indirect_references` luôn gi
 Dẫn chiếu dừng ở mức Chương hoặc Mục cũng được nêu, nhưng tách riêng bằng `citation_scope: SECTION` và
 `cited_section`. Hệ thống đọc các tiêu đề Chương và Mục trong bản chụp V1 để biết phần được dẫn chiếu gồm
 những Điều nào, rồi chỉ nêu khi đơn vị vừa thay đổi nằm trong danh sách đó; lý do ghi rõ phần đó gồm những
-Điều nào và nói thẳng rằng dẫn chiếu chưa chỉ tới điều khoản nên chưa kết luận được tác động. Kết quả vẫn là
-`NOT_ASSESSED` với `impact_basis: NO_RULE_FOR_RELATION`, không bao giờ là một kết luận tác động. Dẫn chiếu
-mức Chương hoặc Mục mà phần đó không chứa đơn vị bị sửa thì không được nêu.
+Điều nào. Dẫn chiếu mức Chương hoặc Mục mà phần đó không chứa đơn vị bị sửa thì không được nêu.
+
+Dẫn chiếu cấp Chương/Mục giữ `impact_status: NOT_ASSESSED`, `impact_basis: NO_RULE_FOR_RELATION`
+và `review_status: NEEDS_REVIEW` khi chưa có căn cứ cho thấy B sử dụng đúng phần vừa đổi.
+Nếu thao tác sửa có trích đoạn khớp V1 và S cho từng khía cạnh và không còn vùng Text Diff
+chưa giải thích, `meaning_change` ghi phần thay đổi trực tiếp để hỗ trợ rà soát. Dẫn chiếu
+vẫn mở được cùng các nguồn sẵn có, và chưa được kiểm chứng qua C1 hay đưa vào kết luận cấp S.
+
+Vì ngân sách gọi mô hình cho mỗi đích chỉ đủ cho vài thao tác đầu, thứ tự gọi được xếp lại: thao tác nằm ở
+một Điều mà kho đã có quy định phụ thuộc (dẫn chiếu có địa chỉ, dẫn chiếu mức Chương/Mục đã phân giải, hoặc
+cạnh ngữ nghĩa) được phân tích trước. Thứ tự trong báo cáo vẫn giữ nguyên theo S; chỉ ngân sách đổi chỗ, và
+nếu không đọc được đồ thị thì thứ tự cũ được dùng.
 
 Ba giới hạn của bước đọc dẫn chiếu mức Chương/Mục được xử lý theo hướng nêu ra thay vì đoán:
 

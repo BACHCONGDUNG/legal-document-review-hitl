@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory, mkdtemp
 import unittest
+from unittest.mock import patch
 from urllib.parse import quote
 from zipfile import ZipFile, ZipInfo
 
@@ -15,7 +16,10 @@ from fastapi.testclient import TestClient
 from backend.app.change_analysis.semantic_provider import SemanticModel
 from backend.app.context.corpus_document_graph import build_corpus_graph
 from backend.app.context.document_graph import CATALOG_PATH, CORPUS_DIR
-from backend.app.context.related_provisions import _section_articles, _section_index
+from backend.app.context.related_provisions import (
+    _section_articles, _section_index, dependent_articles, meaning_change)
+from backend.app.context.document_graph_view import DocumentGraphView
+from backend.app.demo_runner import analysis_order
 from backend.app.document_processing.parser.legal_structure_parser import parse_docx
 from backend.civil_semantic_cli import run
 from backend.shared_demo import ROOT, create_app
@@ -385,6 +389,148 @@ class IndirectReviewTests(unittest.TestCase):
         self.assertIn('Không tìm thấy', missing['detail'])
         self.assertIn('999', missing['target_locator'])
         self.assertIn('điểm a và b', unresolved['UNSUPPORTED_LOCATOR']['target_locator'])
+
+
+class SectionCitationConclusionTests(unittest.TestCase):
+    """A chapter citation names a review candidate, even with a direct change."""
+
+    add_explicit_citations = IndirectReviewTests.__dict__['add_explicit_citations']
+    amend_article_14 = IndirectReviewTests.__dict__['amend_article_14']
+
+    @classmethod
+    def setUpClass(cls):
+        IndirectReviewTests.__dict__['setUpClass'].__func__(cls)
+
+    def setUp(self):
+        self.answers = []
+        app = create_app(settings={'HCI_SEMANTIC_MODE': 'live', 'HCI_SEMANTIC_PROVIDER': 'openai',
+                                   'HCI_SEMANTIC_MODEL': 'test-model', 'HCI_SEMANTIC_API_KEY': 'test-key'},
+                         runtime=self.output / 'runtime-live', document_graph_path=self.graph_file,
+                         snapshot_root=self.root, knowledge_results=self.knowledge,
+                         impact_model=SemanticModel(mode='LLM_MOCK'))
+        self.client = TestClient(app)
+        self.addCleanup(self.client.close)
+
+    def amend_article_14_with_model(self, answer):
+        """Run the Điều 14 amendment with one scripted provider answer."""
+        def request(model, prompt, payload, deadline, *, transport=None):
+            self.answers.append(payload)
+            return answer
+
+        with patch.object(SemanticModel, 'request', request):
+            return self.amend_article_14()
+
+    def meaningful_answer(self):
+        return json.dumps({'kind': 'CONTENT', 'points': [
+            {'group': 'RIGHTS_DUTIES_ACTIONS', 'old': 'bằng bản giấy',
+             'new': 'bằng bản giấy hoặc bản điện tử', 'context_indices': [],
+             'explanation': 'Hồ sơ nộp bằng bản điện tử cũng được tiếp nhận.'}]}, ensure_ascii=False)
+
+    def section_item(self, report):
+        return next(row for row in report['indirect_impacts']
+                    if row['related_provision']['document_id'] == 'dataset:645')
+
+    def test_direct_meaning_does_not_prove_which_part_of_the_chapter_b_uses(self):
+        report = self.amend_article_14_with_model(self.meaningful_answer())
+        item = self.section_item(report)
+        self.assertEqual((item['impact_status'], item['impact_basis'], item['review_status']),
+                         ('NOT_ASSESSED', 'NO_RULE_FOR_RELATION', 'NEEDS_REVIEW'))
+        self.assertEqual(item['limits'], ['CITATION_SECTION_SCOPE'])
+        self.assertEqual(item['meaning_change']['field_groups'], ['RIGHTS_DUTIES_ACTIONS'])
+        self.assertIn('Chưa xác minh quy định liên quan sử dụng phần đã đổi', item['reason'])
+        self.assertEqual(item['verification']['state'], 'NEEDS_REVIEW')
+        self.assertEqual({'S_INSTRUCTION', 'V1_BEFORE', 'S_AFTER', 'B_CITATION'}, {
+            source['purpose'] for source in item['evidence']
+        })
+        self.assertEqual(report['indirect_conclusion']['statements'], [])
+
+    def test_an_unsettled_meaning_keeps_the_chapter_citation_for_review(self):
+        report = self.amend_article_14_with_model('{"kind":"REVIEW","points":[]}')
+        item = self.section_item(report)
+        self.assertEqual((item['impact_status'], item['impact_basis']),
+                         ('NOT_ASSESSED', 'NO_RULE_FOR_RELATION'))
+        self.assertIn('chưa chỉ tới điều khoản', item['reason'])
+        self.assertEqual([row for row in report['indirect_conclusion']['statements']
+                          if row['amendment_id'] == item['amendment_id']], [])
+
+    def test_the_budget_goes_first_to_an_article_the_corpus_depends_on(self):
+        graph = DocumentGraphView(self.graph_file, root=self.root, knowledge_results=self.knowledge)
+        articles = dependent_articles(graph, self.root, V1_NUMBER, sha256(V1.read_bytes()).hexdigest())
+        self.assertIn('14', articles)
+        self.assertIn('6', articles)
+
+
+class MeaningChangeTests(unittest.TestCase):
+    def row(self, **semantic):
+        return {'amendment': {'amendment_id': 's:amendment_1', 'operation': 'AMEND',
+                              'after_basis': 'QUOTED', 'target_document': 'v1',
+                              'instruction': {'document_id': 's'}},
+                'semantic_diff': {'amendment_id': 's:amendment_1', 'needs_review': False,
+                                  'changes': [], **semantic}}
+
+    def change(self, **fields):
+        return {'change_id': 's:amendment_1:change_1', 'is_meaningful_change': True,
+                'needs_review': True,
+                'aspects': [{'field_group': 'TIME_QUANTITY',
+                             'old_quote': '30 ngày', 'new_quote': '15 ngày',
+                             'evidence': [
+                                 {'document_id': 'v1', 'source_refs': ['block:1'], 'quote': 'trong 30 ngày'},
+                                 {'document_id': 's', 'source_refs': ['block:2'], 'quote': 'trong 15 ngày'},
+                             ]}],
+                **fields}
+
+    def test_a_settled_meaningful_change_is_reported_with_its_field_groups(self):
+        found = meaning_change(self.row(changes=[self.change()]))
+        self.assertEqual(found, {'change_ids': ['s:amendment_1:change_1'],
+                                 'field_groups': ['TIME_QUANTITY']})
+
+    def test_an_unknown_or_wording_only_change_carries_no_conclusion(self):
+        for changes in ([], [self.change(is_meaningful_change=None, aspects=[])],
+                        [self.change(is_meaningful_change=False, aspects=[])]):
+            with self.subTest(changes=changes):
+                self.assertIsNone(meaning_change(self.row(changes=changes)))
+
+    def test_an_aspect_without_source_evidence_carries_no_conclusion(self):
+        changes = [self.change(aspects=[{'field_group': 'TIME_QUANTITY', 'evidence': []}])]
+        self.assertIsNone(meaning_change(self.row(changes=changes)))
+
+    def test_the_standing_review_note_on_a_model_finding_is_not_a_doubt(self):
+        found = meaning_change(self.row(needs_review=True, changes=[self.change()]))
+        self.assertEqual(found['change_ids'], ['s:amendment_1:change_1'])
+
+    def test_a_single_sided_aspect_carries_no_conclusion(self):
+        change = self.change()
+        change['aspects'][0]['evidence'].pop()
+        self.assertIsNone(meaning_change(self.row(changes=[change])))
+
+    def test_a_quote_on_the_wrong_side_carries_no_conclusion(self):
+        change = self.change()
+        change['aspects'][0]['evidence'][1]['quote'] = 'trong 45 ngày'
+        self.assertIsNone(meaning_change(self.row(changes=[change])))
+
+    def test_incomplete_coverage_carries_no_conclusion(self):
+        self.assertIsNone(meaning_change(self.row(
+            changes=[self.change()], coverage={'points': [], 'unexplained_indices': [1]})))
+
+    def test_a_missing_semantic_result_carries_no_conclusion(self):
+        self.assertIsNone(meaning_change({'amendment': {}, 'semantic_diff': None}))
+
+
+class AnalysisOrderTests(unittest.TestCase):
+    ITEMS = [{'target_locator': 'Điều 6 / khoản 1 / điểm a'},
+             {'target_locator': 'Điều 18 / khoản 2'},
+             {'target_locator': 'Điều 55 / khoản 8'}]
+
+    def test_operations_on_a_depended_article_are_analysed_first(self):
+        self.assertEqual(analysis_order(self.ITEMS, frozenset({'18'})), [1, 0, 2])
+
+    def test_report_order_is_kept_when_nothing_depends_on_the_target(self):
+        for articles in (None, frozenset(), frozenset({'99'})):
+            with self.subTest(articles=articles):
+                self.assertEqual(analysis_order(self.ITEMS, articles), [0, 1, 2])
+
+    def test_several_depended_articles_keep_their_relative_order(self):
+        self.assertEqual(analysis_order(self.ITEMS, frozenset({'18', '55'})), [1, 2, 0])
 
 
 if __name__ == '__main__':

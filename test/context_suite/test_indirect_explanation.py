@@ -59,6 +59,22 @@ class IndirectExplanationTests(unittest.TestCase):
         self.assertEqual([row['amendment_id'] for row in result['statements']],
                          ['s:amendment_2', 's:amendment_1'])
 
+    def test_two_impacts_on_one_operation_keep_their_own_basis(self):
+        impacts = [
+            dict(id=f'impact-{index}', target_id='A1', instruction_id='s:block:4',
+                 amendment_id='s:amendment_1', impact_basis=basis,
+                 related_provision=dict(number=f'B{index}', locator='Điều 2'),
+                 verification=dict(state='VERIFIED', status='POTENTIALLY_AFFECTED'),
+                 explanation=dict(points=[dict(kind='RULE_BASIS', text=basis, evidence_ids=['b-usage'])]),
+                 evidence=[dict(id='b-usage', quote=f'Nguồn {index}')])
+            for index, basis in enumerate(('RULE_VERIFIED', 'CITATION_SECTION_MEANING_CHANGED'), 1)
+        ]
+        result = conclude_indirect_impacts(
+            impacts, HTTP_MODEL, monotonic() + 5, transport=httpx.MockTransport(
+                lambda _: model_response({'claim_ids': ['claim-2', 'claim-1']})))
+        self.assertEqual([(row['impact_id'], row['impact_basis']) for row in result['statements']],
+                         [('impact-2', 'CITATION_SECTION_MEANING_CHANGED'), ('impact-1', 'RULE_VERIFIED')])
+
     def test_configured_rule_edges_flow_into_explanation_without_replacing_rule_fields(self):
         fixture = RG04()
         graph = SimpleNamespace(corpus_binding=None, summary={}, rule_edges=[fixture.edge])

@@ -1,5 +1,6 @@
 """Executable comparison with local rules and optional source-checked LLM analysis."""
 import os
+import re
 from copy import deepcopy
 from .document_processing.effect_extractor import extract_effect_info
 from .document_processing.target_lookup import verify_comparison_base
@@ -49,8 +50,40 @@ def classify_demo_results(results):
     return 'SUCCESS'
 
 
+_ARTICLE_OF_LOCATOR = re.compile(r'^Điều\s+(?P<article>\d+[a-zđ]?)\b', re.I)
+
+
+def analysis_order(items, priority_articles):
+    """Indices of the operations in the order the model budget should be spent.
+
+    The budget for one target covers only the first few operations, so an
+    operation whose article already has a related provision in the corpus comes
+    first. Report order is restored afterwards, so only the budget moves.
+    """
+    if not priority_articles:
+        return list(range(len(items)))
+
+    def first(index):
+        match = _ARTICLE_OF_LOCATOR.match(items[index].get('target_locator') or '')
+        return 0 if match and match['article'].casefold() in priority_articles else 1
+
+    return sorted(range(len(items)), key=lambda index: (first(index), index))
+
+
+class _Slot:
+    """Keeps one comparison row at its report position while the loop reorders work."""
+
+    def __init__(self, collected, position):
+        self.collected = collected
+        self.position = position
+
+    def append(self, row):
+        self.collected[self.position] = row
+
+
 def run_demo_analysis(parsed, comparison_id, deadline, *, context_client=None, context_sink=None, pack_context_blocks=False,
-                      verified_base_number=None, base_catalog=None, expected_base_number=None, semantic_model=None, context_provider=None):
+                      verified_base_number=None, base_catalog=None, expected_base_number=None, semantic_model=None,
+                      context_provider=None, priority_articles=None):
     base = next(document for document in parsed if document.document.role == 'BASE')
     amendment = next(document for document in parsed if document.document.role == 'AMENDMENT')
     base_number = verify_comparison_base(base, amendment, base_catalog,
@@ -107,7 +140,11 @@ def run_demo_analysis(parsed, comparison_id, deadline, *, context_client=None, c
     max_chars = int(os.getenv('HCI_DEMO_MAX_UNIT_CHARS', '12000'))
     if max_chars < 1:
         raise ValueError('HCI_DEMO_MAX_UNIT_CHARS must be positive')
-    for item in items:
+    order = analysis_order(items, priority_articles)
+    collected = {}
+    for position in order:
+        item = items[position]
+        results = _Slot(collected, position)
         check_deadline(deadline)
         if item['applicability'] != 'APPLIES' or not _known_sides(item):
             model_run.analyze(item, None, boundary.documents, None, warnings)
@@ -147,6 +184,7 @@ def run_demo_analysis(parsed, comparison_id, deadline, *, context_client=None, c
             context_sink(context, text, registry)
         warnings.extend(context.issues)
         results.append(result)
+    results = [collected[index] for index in range(len(items))]
     status = classify_demo_results(results)
     if status == 'FAILED':
         warnings.append(issue('analysis', 'NO_USABLE_ANALYSIS',

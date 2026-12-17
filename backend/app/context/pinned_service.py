@@ -22,7 +22,8 @@ class PinnedContextService:
     def context(self, comparison_id):
         return deepcopy(self.comparisons.get(comparison_id))
 
-    def compare(self, parsed, comparison_id, deadline, *, catalog=None, expected_base_number=None):
+    def compare(self, parsed, comparison_id, deadline, *, catalog=None, expected_base_number=None,
+                priority_articles=None):
         if not self.gate.acquire(blocking=False):
             raise RetrievalError('DEMO_BUSY')
 
@@ -49,7 +50,7 @@ class PinnedContextService:
             try:
                 result=run_demo_analysis(parsed,comparison_id,deadline,context_provider=provider,
                     context_sink=capture,base_catalog=catalog, expected_base_number=expected_base_number,
-                    semantic_model=self.semantic_model)
+                    semantic_model=self.semantic_model,priority_articles=priority_articles)
                 artifact['retrieval_attempted']=provider.attempted
                 if not provider.attempted:artifact['state']='NOT_RUN'
                 return result
