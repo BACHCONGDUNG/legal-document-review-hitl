@@ -417,7 +417,10 @@ def link_amendments(boundary, *, verified_base_number=None):
         else:
             key = (locators[0].casefold(), clauses[0].casefold() if clauses else None, points[0].casefold() if points else None)
             targets = units['v1'].get(key, [])
-            if len(targets) != 1:
+            if not targets and item['operation'] == 'ADD':
+                reason = ('ADD_TARGET_NEW', 'Chỉ dẫn bổ sung đơn vị mới, V1 chưa có đơn vị này là bình thường; '
+                          'demo chưa xác định được vị trí chèn để so với V1, giữ chỉ dẫn để kiểm tra.')
+            elif len(targets) != 1:
                 reason = _target_location_issue(targets)
             else:
                 target = targets[0]
