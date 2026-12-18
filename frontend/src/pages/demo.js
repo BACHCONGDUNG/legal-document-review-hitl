@@ -1,6 +1,7 @@
 // Small same-origin demo UI. All document text is rendered as text nodes, never HTML.
 const $ = selector => document.querySelector(selector);
 const STEPS = ['documents', 'diff', 'conclusion'];
+const ANALYSIS_RESUME_KEY = 'hci.analysis.resume.v1';
 const state = {
   v1: [],
   s: [],
@@ -193,6 +194,24 @@ function updateStepUI() {
   }
 }
 
+function rememberAnalysis() {
+  if (!state.lookup?.analysis_id) return;
+  try {
+    sessionStorage.setItem(ANALYSIS_RESUME_KEY, JSON.stringify({
+      analysisId: state.lookup.analysis_id,
+      step: state.activeStep,
+      targetId: state.activeDiffTargetId,
+      scroll: {...state.stepScroll, [state.activeStep]: window.scrollY}
+    }));
+  } catch { /* Browser storage may be unavailable; normal analysis remains usable. */ }
+}
+
+function forgetAnalysis() {
+  try { sessionStorage.removeItem(ANALYSIS_RESUME_KEY); } catch { /* Storage may be blocked. */ }
+}
+
+window.addEventListener('pagehide', rememberAnalysis);
+
 function setActiveStep(nextStep, {focusTab = false, preserveScroll = true, restoreY = null} = {}) {
   if (!STEPS.includes(nextStep)) return;
   const states = getStepStates();
@@ -218,6 +237,7 @@ function setActiveStep(nextStep, {focusTab = false, preserveScroll = true, resto
   } else if (preserveScroll) {
     window.scrollTo({top: state.stepScroll[nextStep] || 0, behavior: 'auto'});
   }
+  rememberAnalysis();
 }
 
 function bindStepBarEvents() {
@@ -292,6 +312,17 @@ function renderFiles() {
       });
       row.append(remove); list.append(row);
     });
+    if (role === 's' && !state.s.length && state.lookup?.analysis_id) {
+      const row = node('li');
+      row.append(node('span', state.lookup.amendment_document?.filename || 'Văn bản S của phiên đã lưu', 'file-name'),
+        node('span', 'Đã khôi phục báo cáo · Chọn lại S để đối chiếu thêm', 'source'));
+      const remove = node('button', '×', 'remove');
+      remove.type = 'button';
+      remove.disabled = state.busy;
+      remove.setAttribute('aria-label', 'Bỏ phiên phân tích đã khôi phục');
+      remove.addEventListener('click', () => {resetLookup(); renderFiles(); message();});
+      row.append(remove); list.append(row);
+    }
   }
   setBusy(state.busy);
 }
@@ -308,7 +339,7 @@ function validateFiles(selection) {
   }
   if (state.config && total > state.config.max_total_bytes) throw new Error('Tổng dung lượng các file vượt giới hạn cho phép.');
 }
-function choose(role, files) {
+async function choose(role, files) {
   if (state.busy) return;
   const incoming = Array.from(files);
   if (!incoming.length) return;
@@ -319,6 +350,22 @@ function choose(role, files) {
   }
   try {
     validateFiles(next);
+    // A restored report has the hash of S but no browser File. Reattaching
+    // the exact same file lets the user continue without losing completed V1s.
+    if (role === 's' && !state.s.length && state.lookup?.analysis_id
+        && state.lookup.amendment_document?.content_sha256 && globalThis.crypto?.subtle) {
+      setBusy(true);
+      try {
+        const hash = await crypto.subtle.digest('SHA-256', await incoming[0].arrayBuffer());
+        const digest = Array.from(new Uint8Array(hash), value => value.toString(16).padStart(2, '0')).join('');
+        if (digest === state.lookup.amendment_document.content_sha256) {
+          state.s = incoming;
+          renderFiles();
+          message('Đã nạp lại đúng S của phiên trước. Có thể tiếp tục chọn hoặc bổ sung V1.');
+          return;
+        }
+      } finally { setBusy(false); }
+    }
     state[role] = next[role];
     if (role !== 'references') resetLookup();
     message(state.report ? 'Đầu vào đã đổi; báo cáo bên dưới thuộc lượt trước.' : '');
@@ -367,9 +414,6 @@ function renderReview(container, needsReview, reason) {
   if (!needsReview) return;
   container.append(node('span','Cần kiểm tra','badge warning'),node('p',reviewReason(reason),'review-reason'));
 }
-function valueLabel(value) {
-  return value === null ? 'Chưa biết: thiếu căn cứ' : value;
-}
 function pane(title, text, changes, side) {
   const box = node('div',undefined,'text-pane'); box.append(node('div',title,'pane-title'));
   const content = node('pre',undefined,'text-content');
@@ -387,118 +431,118 @@ function pane(title, text, changes, side) {
 }
 function renderItem(result, warnings, identities, index) {
   const item = result.amendment;
-  const card = node('article',undefined,'result-card');
+  const semantic = result.semantic_diff;
+  const changes = semantic?.changes || [];
+  const coverage = semantic?.coverage;
+  const scores = new Map((result.scoring || []).map(entry => [entry.change_id, entry]));
+  const modelResult = warnings.find(w => w.amendment_id === item.amendment_id
+    && ['LLM_LIVE_RESULT', 'LLM_MOCK_RESULT'].includes(w.code));
+  const card = node('article', undefined, 'result-card');
   if (item.amendment_id) card.dataset.amendmentId = item.amendment_id;
   if (item.target_locator) card.dataset.targetLocator = item.target_locator;
-  const header = node('div',undefined,'item-header');
-  header.append(node('h3',`${String(index+1).padStart(2,'0')} · ${item.target_locator || 'Chưa xác định đích'}`));
-  const badges = node('div'); badges.append(node('span',operations[item.operation] || item.operation,'badge'));
-  if (item.applicability === 'OTHER_DOCUMENT') badges.append(node('span','Văn bản khác','badge warning'));
-  else if (item.applicability === 'UNRESOLVED') badges.append(node('span','Đích chưa rõ','badge error'));
-  else badges.append(node('span','Áp dụng cho V1','badge'));
-  if (item.needs_review) badges.append(node('span','Cần kiểm tra','badge warning'));
-  header.append(badges); card.append(header);
-  card.append(node('blockquote',item.instruction.quote,'instruction'), node('p',sourceLabel(item.instruction,identities),'source'));
-  if (item.needs_review) card.append(node('p',reviewReason(item.review_reason),'review-reason'));
-  const local = warnings.filter(w=>w.amendment_id === item.amendment_id);
-  const modelResult = local.find(w=>['LLM_LIVE_RESULT','LLM_MOCK_RESULT'].includes(w.code));
-  if (result.text_diff === null) {
-    if (local.length) for (const warning of local) addIssue(card,warning);
-    else addIssue(card,{message:item.review_reason || 'Chưa xử lý được chỉ dẫn này.',code:'NOT_ANALYZED'});
-  } else {
-    for (const warning of local) addIssue(card,warning);
-    const diff = node('div',undefined,'diff-grid');
-    diff.append(pane('V1 · Nội dung trước sửa đổi',item.before_text,result.text_diff.changes,'old'),
-      pane(item.after_basis === 'DERIVED' ? 'Sau sửa đổi · Suy ra từ chỉ dẫn (DERIVED)' : 'S · Nội dung thay thế trích nguyên văn',item.after_text,result.text_diff.changes,'new'));
+
+  const header = node('div', undefined, 'item-header');
+  header.append(node('h3', `${String(index+1).padStart(2,'0')} · ${item.target_locator || 'Chưa xác định đích'}`));
+  const badges = node('div');
+  badges.append(node('span', operations[item.operation] || item.operation, 'badge'));
+  if (item.applicability === 'OTHER_DOCUMENT') badges.append(node('span', 'Văn bản khác', 'badge warning'));
+  else if (item.applicability === 'UNRESOLVED') badges.append(node('span', 'Đích chưa rõ', 'badge error'));
+  const needsReview = item.needs_review || semantic?.needs_review
+    || [...scores.values()].some(score => score.needs_review)
+    || Boolean(coverage?.unexplained_indices?.length);
+  if (needsReview) badges.append(node('span', 'Cần kiểm tra', 'badge warning'));
+  header.append(badges);
+  card.append(header);
+
+  if (result.text_diff !== null) {
+    const diff = node('div', undefined, 'diff-grid');
+    diff.append(
+      pane('V1 · Nội dung trước sửa đổi',
+        item.before_text ?? 'Chưa có quy định này trong V1.', item.before_text === null ? [] : result.text_diff.changes, 'old'),
+      pane(item.after_basis === 'DERIVED' ? 'Sau sửa đổi · Suy ra từ chỉ dẫn'
+        : 'S · Nội dung thay thế trích nguyên văn',
+        item.after_text ?? 'Nội dung bị bãi bỏ.', item.after_text === null ? [] : result.text_diff.changes, 'new')
+    );
     card.append(diff);
-    const analysis = node('div',undefined,'analysis-grid');
-    const semantic = node('div'); semantic.append(node('h4','Phân tích ý nghĩa'));
-    if (modelResult) semantic.append(node('span', modelResult.code === 'LLM_MOCK_RESULT' ? 'LLM mock' : 'LLM thật', 'badge warning'));
-    const coverage = result.semantic_diff?.coverage;
+  }
+
+  const conclusion = node('section', undefined, 'item-conclusion');
+  conclusion.append(node('h4', 'Kết luận và mức tác động'));
+  if (result.text_diff === null) {
+    const reason = item.applicability === 'OTHER_DOCUMENT' ? 'Chỉ dẫn thuộc văn bản đích khác.'
+      : (item.review_reason || 'Chưa đủ căn cứ để đối chiếu nội dung trước và sau.');
+    conclusion.append(node('p', reason, 'review-reason'));
+  } else {
+    if (modelResult) conclusion.append(node('span', modelResult.code === 'LLM_MOCK_RESULT' ? 'LLM mô phỏng' : 'Đề xuất từ LLM', 'badge warning'));
     if (coverage) {
       const total = result.text_diff.changes.length;
-      semantic.append(node('p', `LLM giải thích ${total - coverage.unexplained_indices.length}/${total} vùng thay đổi.`));
-      if (coverage.regions) {
-        const selected = new Set(coverage.points.flatMap(point => point.region_ids || []));
-        semantic.append(node('p', `Đã liên kết bằng chứng ${selected.size}/${coverage.regions.length} phần của vùng thay đổi.`, 'source'));
-        for (const region of coverage.regions.filter(r => !selected.has(r.region_id))) {
-          semantic.append(node('p', `Phần ${region.region_id} (vùng ${region.text_diff_index + 1}) cần review · Trước: ${region.old_text || '—'} · Sau: ${region.new_text || '—'}`, 'review-reason'));
-        }
-        for (const rejected of coverage.rejected_points || []) semantic.append(node('p', rejected, 'review-reason'));
-      } else {
-        for (const index of coverage.unexplained_indices) {
-          const region = result.text_diff.changes[index];
-          semantic.append(node('p', `Vùng ${index + 1} cần review · Trước: ${region.old_text || '—'} · Sau: ${region.new_text || '—'}`, 'review-reason'));
-        }
-      }
+      const remaining = coverage.unexplained_indices.length;
+      if (remaining) conclusion.append(node('p', `Đã bao phủ đầy đủ ${total - remaining}/${total} vùng thay đổi. Còn nội dung cần rà soát.`, 'review-reason'));
     }
-    const changes = result.semantic_diff?.changes || [];
-    const scores = new Map((result.scoring || []).filter(entry => entry.change_id).map(entry => [entry.change_id,entry]));
-    if (!changes.length) semantic.append(node('p','Chưa có kết luận ngữ nghĩa để hiển thị.'));
+    if (!changes.length) conclusion.append(node('p', 'Chưa đủ căn cứ kết luận thay đổi ý nghĩa.', 'review-reason'));
     for (const change of changes) {
-      const changeBox = node('div',undefined,'semantic-change');
-      const meaningLabel = change.is_meaningful_change === null
-        ? 'Chưa biết: thiếu căn cứ'
-        : (modelResult ? 'Đề xuất: ' : '') + (change.is_meaningful_change ? 'Có đổi nghĩa' : 'Không đổi nghĩa');
-      changeBox.append(node('div',`${change.change_id || 'Thay đổi chưa định danh'} · ${meaningLabel}`,
-        `badge ${change.is_meaningful_change === false ? '' : 'warning'}`));
-      changeBox.append(node('p',change.diff_details || 'Chưa có diễn giải tổng thể.'));
-      renderReview(changeBox,change.needs_review,change.review_reason);
-      renderEvidenceDetails(changeBox,'Bằng chứng nhận định',change.evidence,identities);
-      for (const [index, aspect] of (change.aspects || []).entries()) {
-        const aspectBox = node('div',undefined,'semantic-aspect');
-        aspectBox.append(node('strong',aspect.aspect_id || 'Khía cạnh chưa định danh'));
-        aspectBox.append(node('p',aspect.field_group ? groups[aspect.field_group] || aspect.field_group : 'Chưa xác định nhóm tác động'));
-        aspectBox.append(node('p',`Trước: ${valueLabel(aspect.old_value)} · Sau: ${valueLabel(aspect.new_value)}`));
-        aspectBox.append(node('p',aspect.interpretation || 'Chưa có diễn giải.'));
-        const mapped = coverage?.points[index];
-        if (mapped?.region_ids?.length) aspectBox.append(node('p', `Phần của vùng Text Diff: ${mapped.region_ids.join(', ')}`, 'source'));
-        else if (mapped?.text_diff_indices?.length) aspectBox.append(node('p', `Vùng Text Diff ${mapped.text_diff_indices.map(i=>i+1).join(', ')}`, 'source'));
-        renderReview(aspectBox,aspect.needs_review,aspect.review_reason);
-        renderEvidenceDetails(aspectBox,'Bằng chứng khía cạnh',aspect.evidence,identities);
-        aspectBox.append(node('p',`Trích cũ: ${valueLabel(aspect.old_quote)} · Trích mới: ${valueLabel(aspect.new_quote)}`,'source'));
-        changeBox.append(aspectBox);
+      const block = node('div', undefined, 'semantic-change');
+      const meaning = change.is_meaningful_change === null ? 'Chưa xác định thay đổi ý nghĩa'
+        : change.is_meaningful_change ? 'Có thay đổi ý nghĩa' : 'Không thay đổi ý nghĩa';
+      block.append(node('strong', meaning));
+      if (change.aspects?.length) {
+        for (const aspect of change.aspects) {
+          const group = groups[aspect.field_group] || aspect.field_group;
+          const interpretation = aspect.interpretation || '';
+          // The backend includes the before/after quotations in its interpretation.
+          // The source panes already show that text; present the actual explanation here.
+          const marker = 'Giải thích đề xuất:';
+          const markerIndex = interpretation.indexOf(marker);
+          const explanation = markerIndex >= 0 ? interpretation.slice(markerIndex + marker.length).trim() : interpretation;
+          const aspectBox = node('div', undefined, 'semantic-aspect');
+          if (group) aspectBox.append(node('strong', group));
+          if (explanation) aspectBox.append(node('p', explanation));
+          block.append(aspectBox);
+        }
+      } else if (change.diff_details) {
+        block.append(node('p', change.diff_details));
       }
-      const scoreEntry = scores.get(change.change_id);
-      if (scoreEntry) {
-        const scoreBox = node('div',undefined,'score-entry');
-        scoreBox.append(node('strong','Phân loại & mức tác động'));
-        scoreBox.append(node('span',scoreEntry.significance === null ? 'Chưa xác định' : scoreEntry.significance,'badge warning'));
-        scoreBox.append(node('p',scoreEntry.category ? groups[scoreEntry.category] || scoreEntry.category : 'Chưa xác định nhóm tác động.'));
-        scoreBox.append(node('p',scoreEntry.reason || 'Chưa có lý do chấm điểm.'));
-        renderReview(scoreBox,scoreEntry.needs_review,scoreEntry.review_reason);
-        changeBox.append(scoreBox);
+      const score = scores.get(change.change_id);
+      if (score) {
+        const scoreBox = node('div', undefined, 'score-entry');
+        scoreBox.append(node('strong', 'Mức tác động '), node('span', score.significance || 'Chưa xác định', 'badge warning'));
+        if (score.reason && score.significance !== null) scoreBox.append(node('p', score.reason));
+        block.append(scoreBox);
         scores.delete(change.change_id);
       }
-      semantic.append(changeBox);
+      conclusion.append(block);
     }
-    const score = node('div'); score.append(node('h4','Phân loại & mức tác động'));
-    for (const entry of scores.values()) {
-      score.append(node('span',entry.significance === null ? 'Chưa xác định' : entry.significance || 'Chưa chấm mức tác động','badge warning'));
-      score.append(node('p',entry.category ? groups[entry.category] || entry.category : 'Chưa xác định nhóm tác động.'));
-      score.append(node('p',entry.reason || 'Chưa có lý do chấm điểm.'));
-      renderReview(score,entry.needs_review,entry.review_reason);
+    for (const score of scores.values()) {
+      const scoreBox = node('div', undefined, 'score-entry');
+      scoreBox.append(node('strong', 'Mức tác động '), node('span', score.significance || 'Chưa xác định', 'badge warning'));
+      if (score.reason && score.significance !== null) scoreBox.append(node('p', score.reason));
+      conclusion.append(scoreBox);
     }
-    if (!scores.size && !changes.length) score.append(node('p','Chưa có mức tác động để hiển thị.'));
-    analysis.append(semantic,score); card.append(analysis);
+    if (!(result.scoring || []).length) conclusion.append(node('p', 'Mức tác động: Chưa xác định.', 'source'));
   }
-  if (item.effect_info?.length) {
-    const effects = node('details');
-    effects.append(node('summary','Hiệu lực và chuyển tiếp trích từ S · cần kiểm tra'));
-    effects.append(node('p','Thông tin của văn bản S; chưa xác nhận phiên bản lịch sử của V1 hoặc việc áp dụng cho từng thao tác.','review-reason'));
-    for (const effect of item.effect_info) {
-      effects.append(node('p',effect.applies_to,'source'),node('blockquote',effect.text));
-      renderReview(effects,effect.needs_review,effect.review_reason);
-      for (const evidence of effect.evidence || []) renderEvidence(effects,evidence,identities);
+  card.append(conclusion);
+
+  // The report retains the full source, diagnostic codes and review reasons.
+  // Show one expandable evidence area, with each exact source quoted once.
+  const all = [item.instruction, ...(item.evidence || []), ...(item.context?.evidence || []),
+    ...changes.flatMap(change => [...(change.evidence || []), ...(change.aspects || []).flatMap(aspect => aspect.evidence || [])]),
+    ...(item.effect_info || []).flatMap(effect => effect.evidence || [])].filter(Boolean);
+  const unique = [...new Map(all.map(e => [JSON.stringify([e.document_id, e.source_refs, e.quote]), e])).values()];
+  const details = node('details', undefined, 'item-evidence');
+  details.append(node('summary', `Bằng chứng · ${unique.length} nguồn`));
+  if (needsReview) {
+    const reasons = new Set([item.review_reason, semantic?.review_reason,
+      ...(result.scoring || []).map(score => score.review_reason)].filter(Boolean));
+    if (reasons.size) {
+      const review = node('details');
+      review.append(node('summary', 'Lưu ý khi rà soát'));
+      for (const reason of reasons) review.append(node('p', reason, 'review-reason'));
+      details.append(review);
     }
-    card.append(effects);
   }
-  const all = [...(item.evidence || []),...(item.effect_info || []).flatMap(effect => effect.evidence || []),
-    ...(item.context?.evidence || [])];
-  const unique = [...new Map(all.map(e=>[JSON.stringify(e),e])).values()];
-  const details = node('details'); details.append(node('summary',`${unique.length} bằng chứng nguồn · xem nguyên văn`));
-  unique.forEach(evidence => renderEvidence(details,evidence,identities));
-  card.append(details); return card;
+  unique.forEach(evidence => renderEvidence(details, evidence, identities));
+  card.append(details);
+  return card;
 }
 
 function renderDiffReturnBar() {
@@ -562,6 +606,8 @@ function renderDiffTargetSwitcher() {
 }
 
 function renderEmptyTargetDiff(target) {
+  state.activeDiffTargetId = target.target_id;
+  state.report = null;
   renderDiffReturnBar();
   renderDiffTargetSwitcher();
   const meta = $('#report-meta'); meta.replaceChildren();
@@ -581,6 +627,7 @@ function renderEmptyTargetDiff(target) {
   const items = $('#report-items'); items.replaceChildren();
   sourceInstructions(items, target.instructions || []);
   updateStepUI();
+  rememberAnalysis();
 }
 
 function renderReport(report, {autoSwitch = false, targetId = null} = {}) {
@@ -696,6 +743,7 @@ function renderReport(report, {autoSwitch = false, targetId = null} = {}) {
     stepNotice('Đã có kết quả đối chiếu đầu tiên — tự động chuyển sang bước Trước – sau. Bạn có thể quay lại Tài liệu để đối chiếu thêm các đích khác.');
     setActiveStep('diff', {preserveScroll: true, restoreY: 0});
   }
+  rememberAnalysis();
 }
 
 function isOtherDocument(result) {
@@ -852,7 +900,7 @@ async function comparisonRequest(path, options) {
       if (response.ok && !stopped) {
         const status = await response.json();
         if (status.phase === 'SEMANTIC' && !stopped) {
-          processing.lastChild.textContent = ` LLM: ${status.finished}/${status.scheduled} mục đã xử lý · ${status.verified} có giải thích kèm trích dẫn khớp nguồn · ${status.eligible} mục đủ điều kiện.`
+          processing.lastChild.textContent = ` LLM: ${status.finished}/${status.scheduled} mục đã xử lý · ${status.eligible} mục đủ điều kiện · ${status.verified} có giải thích kèm trích dẫn khớp nguồn · `
             + (status.retry_total ? ` Đang thử lại ${status.retried}/${status.retry_total} mục.` : '');
         }
       }
@@ -894,6 +942,7 @@ async function runRequest(work) {
 }
 
 function resetLookup() {
+  forgetAnalysis();
   state.lookup = null;
   state.hasAutoAdvancedToDiff = false;
   state.activeDiffTargetId = null;
@@ -1600,9 +1649,14 @@ function renderTargets() {
   renderDiffTargetSwitcher();
   updateStepUI();
   setBusy(state.busy);
+  rememberAnalysis();
 }
 
 async function compareTarget(target, candidate, file, signal) {
+  if (!state.s.length) {
+    message('Hãy chọn lại đúng file S của phiên đã khôi phục trước khi đối chiếu thêm V1.', true);
+    return;
+  }
   target.error = '';
   try {
     let base = file;
@@ -1722,6 +1776,55 @@ $('#download-json').addEventListener('click',()=>{
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 
+async function restoreAnalysis() {
+  if (!state.config?.s_analysis_enabled) return;
+  let saved;
+  try { saved = JSON.parse(sessionStorage.getItem(ANALYSIS_RESUME_KEY) || 'null'); }
+  catch { return; }
+  if (!saved || !/^[0-9a-f]{32}$/.test(saved.analysisId || '')) return;
+  setBusy(true);
+  try {
+    const path = '/api/demo/analyses/' + encodeURIComponent(saved.analysisId);
+    const deadline = Date.now() + (state.config.deadline_seconds + 30) * 1000;
+    let response = await fetch(path, {cache: 'no-store'});
+    while (response.status === 409 && Date.now() < deadline) {
+      message('Phiên trước đang xử lý. Đang chờ kết quả từ máy chủ…');
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      response = await fetch(path, {cache: 'no-store'});
+    }
+    if (response.status === 404) {
+      forgetAnalysis();
+      message('Phiên phân tích trước đã hết hạn hoặc máy chủ vừa khởi động lại. Hãy nộp lại S.');
+      return;
+    }
+    if (!response.ok) throw new Error('Chưa tải được phiên phân tích trước. Hãy tải lại trang để thử lại.');
+    const report = await response.json();
+    if (report.analysis_id !== saved.analysisId || !Array.isArray(report.targets)) {
+      throw new Error('Báo cáo trả về không khớp phiên đã lưu.');
+    }
+    state.lookup = report;
+    state.hasAutoAdvancedToDiff = hasAnyTextDiff();
+    const target = report.targets.find(t => t.target_id === saved.targetId)
+      || report.targets.find(t => reportHasTextDiff(t.report))
+      || report.targets.find(t => t.report);
+    for (const step of STEPS) {
+      const offset = saved.scroll?.[step];
+      state.stepScroll[step] = Number.isFinite(offset) && offset >= 0 ? offset : 0;
+    }
+    renderTargets();
+    if (target?.report) renderReport(target.report, {targetId: target.target_id});
+    else if (target) renderEmptyTargetDiff(target);
+    const step = STEPS.includes(saved.step) && getStepStates()[saved.step].unlocked ? saved.step : 'documents';
+    setActiveStep(step, {preserveScroll: false, restoreY: state.stepScroll[step]});
+    message('Đã khôi phục kết quả phiên trước. Chọn lại file S nếu cần tiếp tục đối chiếu.');
+  } catch (error) {
+    message(error.message || 'Chưa khôi phục được phiên trước.', true);
+  } finally {
+    setBusy(false);
+    renderFiles();
+  }
+}
+
 bindStepBarEvents();
 updateStepUI();
 
@@ -1762,4 +1865,5 @@ try {
   }
   $('#limits').textContent = `Tối đa ${Math.round(state.config.max_file_bytes/1048576)} MB/file · ${state.config.max_reference_files} file tham chiếu`;
   renderFiles();
+  await restoreAnalysis();
 } catch(error) {state.configFailed = true; message('Không kết nối được API demo. Hãy chạy backend.demo:app rồi tải lại trang.',true);}

@@ -560,3 +560,14 @@ button.graph-filter-option[aria-checked="true"] {
 @media(max-width:760px) {
   .step-bar { grid-template-columns: 1fr; }
 }
+
+/* Compact per-operation report: comparison, conclusion, evidence. */
+.item-conclusion{margin-top:20px;font-size:13px;line-height:1.6}
+.item-conclusion h4{font-size:14px;margin:0 0 8px}
+.item-conclusion .semantic-change{font-size:13px;margin-top:10px;padding-top:10px}
+.item-conclusion .semantic-aspect{margin:8px 0 8px 0;padding:8px 12px}
+.item-conclusion .semantic-aspect strong{font-size:12px}
+.item-conclusion .semantic-aspect p{margin:4px 0}
+.item-conclusion .score-entry{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.item-conclusion .score-entry p{width:100%;margin:0}
+.item-evidence>summary{font-size:13px}

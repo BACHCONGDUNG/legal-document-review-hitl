@@ -88,12 +88,46 @@ def main():
       candidate=card.locator('.report-issue').filter(has_text='05_2011_TT-BTP-26170.docx')
       expect(candidate).to_have_count(1,timeout=120000)
       if enabled:expect(candidate).to_have_attribute('data-index-snapshot-match','true')
+      # Step 1 is resumable even before the first V1 has been compared.
+      page.reload()
+      expect(candidate).to_have_count(1,timeout=120000)
+      expect(page.locator('#step-tab-diff')).to_have_attribute('aria-disabled','true')
+      expect(page.locator('#s-list')).to_contain_text('Đã khôi phục báo cáo')
+      page.locator('#s-file').set_input_files(source)
+      expect(page.locator('#form-message')).to_contain_text('Đã nạp lại đúng S của phiên trước')
+      expect(candidate).to_have_count(1)
       candidate.get_by_role('button',name='Dùng phiên bản này',exact=True).click()
       expect(page.get_by_role('heading',name='Báo cáo đối chiếu',exact=True)).to_be_visible(timeout=180000)
       if args.semantic_mode=='mock':
        coverage=page.get_by_role('region',name='Độ bao phủ phân tích LLM')
        expect(coverage).to_contain_text('Phân tích LLM (mô phỏng)')
        expect(coverage).to_contain_text('Phủ đủ vùng thay đổi:')
+      # Reload the actual page, verify that the server restores the same report
+      # and active step without another comparison POST or semantic invocation.
+      original_comparison=page.locator('#report-meta').inner_text()
+      reload_posts=[]
+      def track_post(request):
+       if request.method=='POST' and ('/api/demo/analyses' in request.url or '/api/compare' in request.url):
+        reload_posts.append(request.url)
+      page.on('request',track_post)
+      page.reload()
+      expect(page.locator('#step-tab-diff')).to_have_attribute('aria-selected','true',timeout=120000)
+      expect(page.locator('#report-meta')).to_have_text(original_comparison,use_inner_text=True)
+      expect(page.locator('#diff-target-bar .target-chip.active')).to_contain_text('05/2011/TT-BTP')
+      page.locator('#step-tab-documents').click()
+      page.reload()
+      expect(page.locator('#target-lookup')).to_be_visible(timeout=120000)
+      expect(page.locator('#step-tab-documents')).to_have_attribute('aria-selected','true')
+      expect(card).to_contain_text('Đã có báo cáo')
+      expect(page.locator('#s-list')).to_contain_text('Đã khôi phục báo cáo')
+      expect(page.locator('#submit-button')).to_be_disabled()
+      page.locator('#s-file').set_input_files(source)
+      expect(page.locator('#form-message')).to_contain_text('Đã nạp lại đúng S của phiên trước')
+      expect(card).to_contain_text('Đã có báo cáo')
+      page.locator('#step-tab-diff').click()
+      expect(page.locator('#report-meta')).to_have_text(original_comparison,use_inner_text=True)
+      assert not reload_posts,reload_posts
+      page.remove_listener('request',track_post)
       page.locator('#step-tab-documents').click()
       context=card.locator('details.target-context');context.locator('summary').first.click()
       if enabled:
@@ -124,7 +158,15 @@ def main():
        assert any(w['code'].startswith('LLM_') for w in target['report']['warnings'])
       if enabled:assert target['retrieval']['relevance_status']=='NOT_ASSESSED'
       assert not errors,errors
-      outcomes.append(dict(retrieval_enabled=enabled,text_diff=True,browser_errors=errors))
+      # A stale ID must not leave the old report visible or keep retrying an expired session.
+      # The init script runs after pagehide has saved the prior active ID.
+      page.add_init_script("sessionStorage.setItem('hci.analysis.resume.v1', JSON.stringify({analysisId:'00000000000000000000000000000000',step:'diff'}))")
+      page.reload()
+      expect(page.locator('#form-message')).to_contain_text('Phiên phân tích trước đã hết hạn',timeout=120000)
+      expect(page.locator('#target-lookup')).to_be_hidden()
+      expect(page.locator('#step-tab-diff')).to_have_attribute('aria-disabled','true')
+      assert page.evaluate("sessionStorage.getItem('hci.analysis.resume.v1')") is None
+      outcomes.append(dict(retrieval_enabled=enabled,text_diff=True,reload_resume=True,browser_errors=errors))
      except Exception:
       page.screenshot(path=OUT/'failure.png',full_page=True)
       raise

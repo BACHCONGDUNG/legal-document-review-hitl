@@ -264,9 +264,9 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     page.locator('#step-tab-diff').click()
     expect(page.locator('#report-items')).to_contain_text('Khoản 5 Điều 16')
     expect(page.locator('#report-items')).to_contain_text('V1 · Nội dung trước sửa đổi')
-    expect(page.locator('#report-items')).to_contain_text('Phân tích ý nghĩa')
-    expect(page.locator('#report-items')).to_contain_text('Phân loại & mức tác động')
-    expect(page.locator('#report-items')).to_contain_text('Bằng chứng nhận định')
+    expect(page.locator('#report-items')).to_contain_text('Kết luận và mức tác động')
+    expect(page.locator('#report-items')).to_contain_text('Mức tác động')
+    expect(page.locator('#report-items')).to_contain_text('Bằng chứng ·')
     expect(page.locator('#report-issues')).to_contain_text('LOCAL_BASELINE_ONLY')
     page.locator('#step-tab-documents').click()
     sample_target = page.locator('#target-lookup .result-card').filter(
@@ -274,9 +274,8 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     expect(sample_target.locator('label.file-button')).to_have_text('Nộp V1 khác cho 22/2019/TT-NHNN')
     expect(sample_target.get_by_label('Bổ sung V1 cho 22/2019/TT-NHNN')).to_be_enabled()
     page.locator('#step-tab-diff').click()
-    page.locator('#report-items .semantic-change details').first.click()
-    page.locator('#report-items article.result-card > details > summary').filter(
-        has_text='bằng chứng nguồn').click()
+    page.locator('#report-items article.result-card > details.item-evidence > summary').first.click()
+    expect(page.locator('#report-items .item-evidence[open] .evidence').first).to_be_visible()
     page.locator('#results').screenshot(path=evidence_dir / 'tuananh-s-case02-report.png')
 
     page.locator('#step-tab-documents').click()
