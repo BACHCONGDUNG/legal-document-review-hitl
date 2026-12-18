@@ -19,16 +19,6 @@ def score_changes(semantic):
         if change['is_meaningful_change'] is False and not aspects:
             category, level = 'WORDING_ONLY', 'LOW'
             reason = 'Chỉ đổi cách diễn đạt, giữ nguyên nghĩa.'
-        elif change['is_meaningful_change'] is True and aspects and not incomplete and all(
-            aspect.get('impact_rule') == 'SUBSTANTIAL_CHANGE'
-            or (aspect.get('impact_rule') == 'LIMITED_PROCEDURE' and aspect['field_group'] == 'PROCEDURE_AUTHORITY')
-            for aspect in aspects
-        ):
-            significant = any(aspect['impact_rule'] == 'SUBSTANTIAL_CHANGE' for aspect in aspects)
-            level = 'HIGH' if significant else 'MEDIUM'
-            rule = ('Thay đổi đáng kể phạm vi hoặc nội dung quy định.' if significant else
-                    'Thay đổi cách thực hiện trong phạm vi hẹp.')
-            reason = ' '.join(dict.fromkeys([rule, *(aspect['impact_reason'] for aspect in aspects)]))
         elif change['is_meaningful_change'] is True and aspects and not incomplete and not warnings and all(
             aspect['field_group'] == 'TIME_QUANTITY'
             and aspect['old_quote'] and aspect['new_quote']
@@ -44,7 +34,10 @@ def score_changes(semantic):
             reason = ('Cần đối chiếu các vùng còn thiếu trước khi chấm mức tác động.' if incomplete else
                       'Chưa đủ căn cứ chấm mức tác động theo tiêu chí.')
             warnings.append(reason)
-        scores.append({'change_id': change['change_id'], 'category': category, 'significance': level,
-                       'is_critical': False if level is not None else None, 'reason': reason,
-                       'needs_review': bool(warnings), 'review_reason': ' '.join(dict.fromkeys(warnings))})
+        score = {'change_id': change['change_id'], 'category': category, 'significance': level,
+                 'is_critical': False if level is not None else None, 'reason': reason,
+                 'needs_review': bool(warnings), 'review_reason': ' '.join(dict.fromkeys(warnings))}
+        if level is not None:
+            score['basis'] = 'RUBRIC_RULE'
+        scores.append(score)
     return scores

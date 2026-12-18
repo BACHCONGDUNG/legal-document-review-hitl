@@ -110,6 +110,7 @@ class SemanticCoveragePoint(TypedDict):
     point_index: int
     text_diff_indices: list[int]
     region_ids: NotRequired[list[str]]
+    wording_details: NotRequired[str]
 
 
 class SemanticRegion(TypedDict):
@@ -155,6 +156,7 @@ class AlignedPair(TypedDict):
 
 
 class ScoringResult(TypedDict):
+    basis: NotRequired[Literal['RUBRIC_RULE']]
     change_id: str
     category: Optional[str]
     significance: Optional[Literal['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']]
