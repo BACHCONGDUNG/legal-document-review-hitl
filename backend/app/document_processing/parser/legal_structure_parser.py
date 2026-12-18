@@ -32,6 +32,7 @@ SUFFIX = f"[{LETTERS}]"
 ARTICLE = re.compile(rf"^Điều\s+([0-9]+{SUFFIX}*)\.\s*(.*)$", re.IGNORECASE)
 CLAUSE = re.compile(rf"^([0-9]+{SUFFIX}*)\.\s+(.*)$", re.IGNORECASE)
 POINT = re.compile(rf"^([{LETTERS}][0-9]*)\)\s*(.*)$", re.IGNORECASE)
+NUMERIC_POINT = re.compile(r"^(\d+\.\d+)\.\s+(.*)$")
 SECTION = re.compile(r"^(?:Phần|Chương|Mục|Tiểu mục)\s+(?:[IVXLCDM]+|[0-9]+|thứ\s+\S+)(?:\s|[.:]|$)", re.IGNORECASE)
 ANNEX = re.compile(r"^\s*PHỤ LỤC(?:\s+[IVXLCDM0-9]+)?\s*[.:]?\s*$", re.IGNORECASE)
 SIGNATURE = re.compile(r"^(?:Nơi nhận\s*:|(?:TM\.|KT\.|TL\.|TUQ\.)\s+)", re.IGNORECASE)
@@ -319,6 +320,11 @@ class _Parser:
                     self.warn("INFERRED_QUOTATION", "Nhãn tiếp diễn sau đoạn trích thiếu ngoặc mở; tách thành nội dung trích theo chỉ dẫn trước đó, cần kiểm tra ranh giới.", gathered)
                     i = j
                     continue
+            # Older documents label points as 1.1., 1.2. under khoản 1.
+            # Require the explicit prefix to match the current parent clause.
+            numeric = NUMERIC_POINT.match(t)
+            if not found and clause is not None and numeric and numeric[1].split('.')[0] == clause['label']:
+                found = ('POINT', numeric[1], numeric[2])
             if found:
                 kind, label, heading = found
                 if kind == "ARTICLE":

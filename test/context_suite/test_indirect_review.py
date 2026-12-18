@@ -388,7 +388,11 @@ class IndirectReviewTests(unittest.TestCase):
         missing = unresolved['TARGET_NOT_UNIQUE']
         self.assertIn('Không tìm thấy', missing['detail'])
         self.assertIn('999', missing['target_locator'])
-        self.assertIn('điểm a và b', unresolved['UNSUPPORTED_LOCATOR']['target_locator'])
+        self.assertEqual(unresolved['ATOMIC_PAYLOAD_MISSING']['target_locator'], 'Điều 6 / khoản 1 / điểm b')
+        rows = report['targets'][0]['report']['results']
+        matched = [row for row in rows if row['amendment']['target_locator'] == 'Điều 6 / khoản 1 / điểm a']
+        self.assertEqual(len(matched), 1)
+        self.assertIsNotNone(matched[0]['text_diff'])
 
 
 class SectionCitationConclusionTests(unittest.TestCase):
