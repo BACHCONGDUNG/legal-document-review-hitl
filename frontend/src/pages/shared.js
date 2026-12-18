@@ -171,7 +171,7 @@ function createModeBar() {
 const config = await request('/api/demo/config');
 
 if (config.mode === 'SHARED_CONTEXT') {
-  document.querySelector('.version').textContent = 'Demo máy chủ chung · 2 chế độ';
+  document.querySelector('.version').textContent = 'Hệ thống phân tích luật dân sự';
 
   const {bar, setActive} = createModeBar();
 
