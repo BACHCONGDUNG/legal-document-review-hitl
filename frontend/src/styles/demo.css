@@ -573,3 +573,12 @@ button.graph-filter-option[aria-checked="true"] {
 .item-evidence>summary{font-size:13px}
 .conclusion-review { padding: 10px 13px; border: 1px solid #eadab8; background: #fcf5e8; border-radius: 6px; }
 .conclusion-region + .conclusion-region { border-top: 1px solid #eadab8; margin-top: 10px; padding-top: 6px; }
+
+/* Present the direct S conclusion as the main result of step 3. */
+.direct-s-conclusion { margin: 22px 0; padding: 18px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.direct-s-conclusion h3 { margin-top: 0; }
+.direct-s-conclusion h4 { font-size: 15px; margin: 20px 0 8px; }
+.direct-s-conclusion .semantic-aspect { margin: 10px 0; padding: 12px 14px; font-size: 14px; }
+.direct-s-conclusion .semantic-aspect strong { font-size: 13px; }
+.direct-s-conclusion .semantic-aspect p { margin: 6px 0; }
+.direct-s-conclusion details { font-size: 14px; }

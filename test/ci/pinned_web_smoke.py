@@ -147,9 +147,19 @@ def main():
        expect(context.get_by_text('Chưa truy xuất được ngữ cảnh. Báo cáo trước–sau vẫn có thể xem.',exact=True)).to_be_visible()
       context.screenshot(path=OUT/('enabled.png' if enabled else 'disabled.png'))
       page.locator('#step-tab-conclusion').click()
+      direct=page.locator('.direct-s-conclusion')
+      expect(direct.get_by_role('heading',name='Kết luận chung về S')).to_be_visible()
+      expect(direct.get_by_text('1/2 văn bản đích',exact=False)).to_be_visible()
+      if args.semantic_mode=='mock':
+       jump=direct.locator('.jump-diff-btn').first
+       expect(jump).to_be_visible()
+       jump.click()
+       expect(page.locator('#report-items article.jump-highlight')).to_have_count(1)
+       page.locator('#step-tab-conclusion').click()
       with page.expect_download() as download:
        page.get_by_role('button',name='Tải báo cáo cấp S (JSON)',exact=True).click()
       report=json.loads(download.value.path().read_text(encoding='utf-8'))
+      assert report['direct_conclusion']['statistics']['targets_with_diff']==1
       target=next(t for t in report['targets'] if t['document_number']=='05/2011/TT-BTP')
       assert any(r['text_diff'] is not None for r in target['report']['results'])
       assert bool(target['retrieval']['retrieval_attempted'])==enabled

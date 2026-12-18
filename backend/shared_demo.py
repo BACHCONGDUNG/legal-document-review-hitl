@@ -306,7 +306,7 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
                         require_graph=require_document_graph, snapshot_root=snapshot_root,
                         version_history=document_version_history,
                         impact_evaluator=impact_evaluator, impact_model=impact_model or service.semantic_model,
-                        impact_transport=impact_transport)
+                        impact_transport=impact_transport, direct_model=service.semantic_model)
 
     def integration_status():
         graph = require_document_graph()

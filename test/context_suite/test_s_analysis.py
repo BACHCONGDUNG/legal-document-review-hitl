@@ -209,6 +209,16 @@ class SAnalysisTests(unittest.TestCase):
                 self.assertIsNotNone(final['targets'][1]['report'])
                 self.assertEqual(final['targets'][1]['source_bindings']['v1']['content_sha256'],
                                  entries[1].digest)
+                direct = final['direct_conclusion']
+                self.assertEqual(direct['statistics']['targets_with_diff'], 2)
+                self.assertEqual(direct['statistics']['compared'], 75)
+                self.assertEqual(direct['statistics']['operations'], {'AMEND': 32, 'ADD': 29, 'REPEAL': 14})
+                self.assertEqual(direct['pending_targets'], [])
+                self.assertEqual(first['direct_conclusion']['pending_targets'][0]['target_id'], entries[1].number)
+                for claim in direct['conclusion']['statements']:
+                    target = next(t for t in final['targets'] if t['target_id'] == claim['target_id'])
+                    self.assertTrue(any(row['amendment']['amendment_id'] == claim['amendment_id']
+                                        for row in target['report']['results']))
                 self.assertEqual(final['status'], 'PARTIAL')
                 self.assertEqual(client.get(url).json(), final)
                 self.assertFalse(any(entry['target_id'] == entries[1].number for entry in final['errors']))

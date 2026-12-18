@@ -10,6 +10,7 @@ from uuid import uuid4
 from fastapi import File, Form, HTTPException, Response, UploadFile
 
 from .app.change_analysis.indirect_conclusion import conclude_indirect_impacts
+from .app.change_analysis.direct_conclusion import conclude_target, conclude_s
 from .app.context.related_provisions import analyze_related_provisions, dependent_articles
 from .app.change_analysis.indirect_explanation import (
     ImpactAssessment, IndirectExplanationRun, provision_locator, rule_source_windows,
@@ -30,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read_context, decorate_lookup=None,
                         *, require_graph=None, snapshot_root=None, version_history=None,
                         impact_evaluator=None,
-                        impact_model=None, impact_transport=None):
+                        impact_model=None, impact_transport=None, direct_model=None):
     store = AnalysisStore()
 
     @app.post('/api/demo/analyses')
@@ -94,6 +95,11 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
                     else:
                         previous = analysis.comparisons.get(target_id, {}).get('indirect_review')
                         analysis.save_comparison(target_id, report, bindings, selection, context, indirect)
+                        analysis.comparisons[target_id]['direct_conclusion'] = conclude_target(
+                            target_id, report, target['instructions'], direct_model)
+                        analysis.direct_conclusion = conclude_s(
+                            [comparison['direct_conclusion'] for comparison in analysis.comparisons.values()
+                             if 'direct_conclusion' in comparison], direct_model)
                         if indirect is not None or previous is not None:
                             impacts = analysis.indirect_items()
                             analysis.indirect_conclusion = conclude_indirect_impacts(

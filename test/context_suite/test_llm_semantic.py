@@ -531,6 +531,8 @@ class SemanticTests(unittest.TestCase):
         seen = []
 
         def fake_request(_model, _instruction, payload, _deadline, **_kwargs):
+            if 'claims' in payload:
+                return json.dumps({'claim_ids': [claim['claim_id'] for claim in payload['claims'][:payload['limit']]]})
             seen.append(payload)
             current = NUMBERS[0] in payload['instruction']['quote'] or BEFORE[0] == payload['before']['quote']
             if current:
@@ -553,6 +555,11 @@ class SemanticTests(unittest.TestCase):
         self.assertIn('LLM_LIVE_RESULT', [w['code'] for w in first['warnings']])
         self.assertIn('LLM_RATE_LIMITED', [w['code'] for w in second['warnings']])
         self.assertIsNotNone(second['results'][-1]['text_diff'])
+        direct = reply.json()['direct_conclusion']
+        self.assertEqual(direct['statistics']['targets_with_diff'], 2)
+        self.assertEqual(direct['statistics']['semantic_full'], 1)
+        self.assertEqual(direct['conclusion']['state'], 'SUMMARIZED')
+        self.assertEqual({claim['target_id'] for claim in direct['conclusion']['statements']}, {NUMBERS[0]})
         self.assertNotIn(LIVE['HCI_SEMANTIC_API_KEY'], reply.text)
 
     def test_transport_caps_and_errors_retry_only_once_and_emit_no_provider_body(self):
