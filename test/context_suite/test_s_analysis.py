@@ -185,6 +185,12 @@ class SAnalysisTests(unittest.TestCase):
                     self.assertEqual(response.status_code, 200, response.text[:500])
                     return response.json()
 
+                preview = client.get('/api/demo/targets/candidates/' + entries[0].id + '/preview')
+                self.assertEqual(preview.status_code, 200, preview.text[:300])
+                self.assertEqual(preview.json()['number'], entries[0].number)
+                self.assertTrue(preview.json()['blocks'])
+                self.assertEqual(client.get('/api/demo/targets/candidates/unknown/preview').status_code, 404)
+
                 first = submit(entries[0], paths[0])
                 self.assertEqual(first['coverage']['targets_with_diff'], 1)
                 self.assertEqual(first['targets'][0]['source_bindings']['v1']['content_sha256'],

@@ -12,6 +12,7 @@ from threading import Thread
 from time import monotonic,sleep
 
 import httpx
+from docx import Document
 from playwright.sync_api import expect,sync_playwright
 import uvicorn
 from backend.pinned_demo import prepare_sample,make_app
@@ -96,7 +97,17 @@ def main():
       page.locator('#s-file').set_input_files(source)
       expect(page.locator('#form-message')).to_contain_text('Đã nạp lại đúng S của phiên trước')
       expect(candidate).to_have_count(1)
-      candidate.get_by_role('button',name='Dùng phiên bản này',exact=True).click()
+      candidate.get_by_role('button',name='Kiểm tra văn bản',exact=True).click()
+      preview=page.get_by_role('dialog')
+      expect(preview.get_by_role('button',name='Dùng phiên bản này',exact=True)).to_be_enabled(timeout=120000)
+      expect(preview.get_by_role('heading', name='05/2011/TT-BTP', exact=False)).to_be_visible()
+      expect(preview.locator('.candidate-preview-content')).to_contain_text('Điều 24. Trách nhiệm thi hành')
+      preview.get_by_role('button',name='Đóng xem văn bản').click()
+      expect(preview).to_have_count(0)
+      expect(page.locator('#step-tab-diff')).to_have_attribute('aria-disabled','true')
+      candidate.get_by_role('button',name='Kiểm tra văn bản',exact=True).click()
+      expect(preview.get_by_role('button',name='Dùng phiên bản này',exact=True)).to_be_enabled(timeout=120000)
+      preview.get_by_role('button',name='Dùng phiên bản này',exact=True).click()
       expect(page.get_by_role('heading',name='Báo cáo đối chiếu',exact=True)).to_be_visible(timeout=180000)
       if args.semantic_mode=='mock':
        coverage=page.get_by_role('region',name='Độ bao phủ phân tích LLM')
@@ -156,6 +167,25 @@ def main():
        jump.click()
        expect(page.locator('#report-items article.jump-highlight')).to_have_count(1)
        page.locator('#step-tab-conclusion').click()
+       decision=direct.locator('.claim-review-toggle').first
+       expect(decision).to_have_attribute('data-review-state','PENDING')
+       decision.click()
+       expect(decision).to_have_attribute('data-review-state','AGREE')
+       decision.click()
+       expect(decision).to_have_attribute('data-review-state','REJECT')
+       decision.click()
+       expect(decision).to_have_attribute('data-review-state','PENDING')
+       decision.click()
+       expect(decision).to_have_attribute('data-review-state','AGREE')
+       page.reload()
+       expect(page.locator('#step-tab-conclusion')).to_have_attribute('aria-selected','true',timeout=120000)
+       expect(decision).to_have_attribute('data-review-state','AGREE')
+       with page.expect_download() as docx_download:
+        page.get_by_role('button',name='Tải báo cáo cấp S (DOCX)',exact=True).click()
+       exported=Document(docx_download.value.path())
+       assert len(exported.tables)==2
+       assert any('Đồng ý' in cell.text for table in exported.tables for row in table.rows for cell in row.cells)
+       assert all(any('Ý kiến người dùng' in cell.text for row in table.rows for cell in row.cells) for table in exported.tables)
       with page.expect_download() as download:
        page.get_by_role('button',name='Tải báo cáo cấp S (JSON)',exact=True).click()
       report=json.loads(download.value.path().read_text(encoding='utf-8'))

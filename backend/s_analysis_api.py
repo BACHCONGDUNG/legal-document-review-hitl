@@ -4,10 +4,12 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import File, Form, HTTPException, Response, UploadFile
+from pydantic import BaseModel, Field
+from .app.direct_report_docx import build_direct_report_docx
 
 from .app.change_analysis.indirect_conclusion import conclude_indirect_impacts
 from .app.change_analysis.direct_conclusion import conclude_target, conclude_s
@@ -26,6 +28,12 @@ from .app.s_scope import check_scope, civil_metadata
 from .main import DEADLINE_SECONDS, MAX_REFERENCE_FILES, _comparison_lock, _save_upload
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class ReviewDecision(BaseModel):
+    claim_id: str = Field(min_length=1, max_length=512)
+    comparison_id: str = Field(min_length=1, max_length=128)
+    status: Literal['PENDING', 'AGREE', 'REJECT']
 
 
 def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read_context, decorate_lookup=None,
@@ -61,6 +69,22 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
         response.headers['Cache-Control'] = 'no-store'
         with store.access(analysis_id) as analysis:
             return analysis.report()
+
+    @app.patch('/api/demo/analyses/{analysis_id}/review-decisions')
+    def update_review_decision(analysis_id: str, decision: ReviewDecision, response: Response):
+        response.headers['Cache-Control'] = 'no-store'
+        with store.access(analysis_id) as analysis:
+            analysis.set_review_decision(decision.claim_id, decision.comparison_id, decision.status)
+            return {'review_decisions': dict(analysis.review_decisions)}
+
+    @app.get('/api/demo/analyses/{analysis_id}/report.docx')
+    def download_direct_report(analysis_id: str):
+        with store.access(analysis_id) as analysis:
+            report = analysis.report()
+        return Response(build_direct_report_docx(report),
+                        media_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                        headers={'Content-Disposition': f'attachment; filename="bao-cao-s-{analysis_id}.docx"',
+                                 'Cache-Control': 'no-store'})
 
     @app.post('/api/demo/analyses/{analysis_id}/targets/{target_id:path}')
     def compare_analysis_target(

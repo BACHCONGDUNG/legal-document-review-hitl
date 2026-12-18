@@ -62,7 +62,7 @@ def _text(element: ET.Element) -> str:
     return "".join(out)
 
 
-def _read_docx(path: Path):
+def read_docx_blocks(path):
     blocks, warnings = [], []
     with zipfile.ZipFile(path) as archive:
         body = ET.fromstring(archive.read("word/document.xml")).find("w:body", NS)
@@ -382,7 +382,7 @@ def parse_docx(input_path: str | Path, document_id: str | None = None) -> dict:
     if path.suffix.lower() != ".docx":
         raise ValueError("Chỉ nhận .docx; PDF cần được chuyển đổi trước.")
     document_id = document_id or "doc_" + hashlib.sha256(path.read_bytes()).hexdigest()[:16]
-    blocks, warnings = _read_docx(path)
+    blocks, warnings = read_docx_blocks(path)
     body, tail = _cut_at_annex(blocks)
     parser = _Parser(blocks, document_id)
     root, outside = parser.parse(_lines(body))

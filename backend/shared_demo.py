@@ -4,6 +4,7 @@ import json
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from hashlib import sha256
+from io import BytesIO
 import logging
 import os
 import re
@@ -25,6 +26,7 @@ from .main import DEADLINE_SECONDS, _save_upload
 from .app.pipeline import PipelineInputError, parse_documents
 from .app.document_processing.document_number import normalize_document_number
 from .app.document_processing.target_lookup import CIVIL_CATALOG_REL, base_identity, discover_targets, load_catalog
+from .app.document_processing.parser.legal_structure_parser import read_docx_blocks
 from .app.config import LightRAGConfig
 from .app.context.corpus_ingest import query_indexed_corpus, discover_docx, catalog_document_ids
 from .app.context.corpus_snapshot import BindingVerifier, capture_binding, require_binding, verify_manifest_binding
@@ -215,8 +217,7 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
 
         return _inspect_upload(doc_s, 's', 'AMENDMENT', inspect)
 
-    @app.get('/api/demo/targets/candidates/{candidate_id}')
-    def candidate_file(candidate_id: str):
+    def verified_candidate(candidate_id):
         nonlocal catalog_revision
         entries = catalog()
         entry = entries.get(candidate_id)
@@ -227,17 +228,41 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
             except OSError:
                 payload = None
             if payload is not None and sha256(payload).hexdigest() == entry.digest:
-                media_type = ('application/pdf' if path.suffix.lower() == '.pdf'
-                              else 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
-                return Response(payload, media_type=media_type, headers={
-                    'Content-Disposition': "attachment; filename*=UTF-8''" + quote(entry.path.name, safe=''),
-                    'Cache-Control': 'no-store',
-                })
+                return entry, path, payload
             with catalog_lock:
                 if catalog_entries is entries:
                     catalog_revision = None
         raise HTTPException(404, detail=dict(code='V1_CANDIDATE_UNAVAILABLE',
                             message='Phiên bản đã chọn đã đổi hoặc không còn trong kho. Hãy tìm lại V1.'))
+
+    @app.get('/api/demo/targets/candidates/{candidate_id}')
+    def candidate_file(candidate_id: str):
+        entry, path, payload = verified_candidate(candidate_id)
+        media_type = ('application/pdf' if path.suffix.lower() == '.pdf'
+                      else 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+        return Response(payload, media_type=media_type, headers={
+            'Content-Disposition': "attachment; filename*=UTF-8''" + quote(entry.path.name, safe=''),
+            'Cache-Control': 'no-store',
+        })
+
+    @app.get('/api/demo/targets/candidates/{candidate_id}/preview')
+    def candidate_preview(candidate_id: str, response: Response):
+        response.headers['Cache-Control'] = 'no-store'
+        entry, path, payload = verified_candidate(candidate_id)
+        try:
+            if path.suffix.lower() == '.pdf':
+                import fitz
+                with fitz.open(stream=payload, filetype='pdf') as document:
+                    blocks = [{'kind': 'PARAGRAPH', 'text': page.get_text()} for page in document]
+                warnings = []
+            else:
+                blocks, warnings = read_docx_blocks(BytesIO(payload))
+            if not any(block['text'].strip() for block in blocks):
+                raise ValueError('Empty text')
+        except Exception as exc:
+            raise HTTPException(422, detail=dict(code='V1_PREVIEW_UNAVAILABLE',
+                                message='Không đọc được nội dung văn bản để xem trước.')) from exc
+        return dict(filename=entry.path.name, number=entry.number, blocks=blocks, warnings=warnings)
 
     @app.post('/api/demo/targets/verify-v1')
     def verify_v1(doc_v1: Annotated[UploadFile, File()], document_number: Annotated[str, Form()]):

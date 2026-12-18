@@ -76,6 +76,20 @@ class Analysis:
     latest_attempts: dict = field(default_factory=dict)
     indirect_conclusion: dict | None = None
     direct_conclusion: dict | None = None
+    review_decisions: dict = field(default_factory=dict)
+
+    def set_review_decision(self, claim_id, comparison_id, status):
+        for comparison in self.comparisons.values():
+            summary = comparison.get('direct_conclusion') or {}
+            if (comparison['report']['comparison_id'] == comparison_id
+                    and any(claim['claim_id'] == claim_id for claim in summary.get('statements', []))):
+                if status == 'PENDING':
+                    self.review_decisions.pop(claim_id, None)
+                else:
+                    self.review_decisions[claim_id] = status
+                return
+        raise HTTPException(409, detail={'code': 'REVIEW_CLAIM_CHANGED',
+                                        'message': 'Nhận định đã đổi. Hãy tải lại báo cáo.'})
 
     def indirect_items(self):
         """Nhận định gián tiếp của mọi đích, theo đúng phạm vi đã rà soát trong báo cáo."""
@@ -219,6 +233,7 @@ class Analysis:
             'indirect_summary': indirect_summary(impacts) if impacts else None,
             'indirect_conclusion': self.indirect_conclusion,
             'direct_conclusion': direct_report(targets, self.direct_conclusion, unresolved),
+            'review_decisions': dict(self.review_decisions),
             'status': 'PARTIAL' if useful else 'FAILED',
             'warnings': [{'code': code, 'message': message} for code, message in [
                 *scope_warnings(self.scope),
@@ -240,6 +255,9 @@ class Analysis:
                 or any(any(bindings[doc['document_id']][key] != value for key, value in doc.items())
                        for doc in identities)):
             raise ValueError('Comparison sources do not match the S report')
+        previous = self.comparisons.get(target_id, {}).get('direct_conclusion') or {}
+        for claim in previous.get('statements', []):
+            self.review_decisions.pop(claim['claim_id'], None)
         self.comparisons[target_id] = {
             'report': report, 'source_bindings': bindings,
             'selection': selection, 'version_id': bindings['v1']['version_id'],

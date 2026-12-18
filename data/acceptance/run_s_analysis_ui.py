@@ -67,11 +67,14 @@ def main():
                     expect(first).to_contain_text('Đã có báo cáo')
                     page.get_by_label('Bổ sung V1 cho 22/2010/TT-BTP', exact=True).set_input_files(from_catalog)
                     expect(second).to_contain_text('Đã có báo cáo', timeout=60000)
-                    catalog_button = second.get_by_role('button', name='Dùng phiên bản này')
+                    catalog_button = second.get_by_role('button', name='Kiểm tra văn bản')
                     expect(catalog_button).to_be_enabled()
+                    catalog_button.click()
+                    preview = page.get_by_role('dialog')
+                    expect(preview.get_by_role('button', name='Dùng phiên bản này')).to_be_enabled()
                     with page.expect_response(lambda response: response.request.method == 'POST'
                                               and '/targets/' in response.url) as compared:
-                        catalog_button.click()
+                        preview.get_by_role('button', name='Dùng phiên bản này').click()
                     assert compared.value.ok
                     expect(catalog_button).to_be_enabled()
                     expect(first).to_contain_text('Đã có báo cáo')
