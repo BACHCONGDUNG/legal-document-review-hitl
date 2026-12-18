@@ -231,6 +231,14 @@ def _context_excerpt(text, start, end):
     return text[left:right].strip()
 
 
+def _region_excerpts(sides, regions):
+    return tuple(
+        _context_excerpt(source['quote'], min(r[f'{side}_start'] for r in regions),
+                         max(r[f'{side}_end'] for r in regions)) if source is not None else None
+        for side, source in zip(('old', 'new'), sides)
+    )
+
+
 def _equivalent_scope(before, after):
     if not before or not after:
         return False
@@ -274,9 +282,7 @@ def _project_point(point, item, regions, sides, context, documents, source_label
             raise ModelError('LLM_SOURCE_REJECTED', 'QUOTE_REGION_MISMATCH')
         # Supply readable context on both sides of an insertion or deletion.
         # Coverage stays tied to the selected IDs and their original offsets.
-        excerpts = tuple(_context_excerpt(source['quote'], min(r[f'{side}_start'] for r in selected),
-                                          max(r[f'{side}_end'] for r in selected))
-                         if source is not None else None for side, source in zip(('old', 'new'), sides))
+        excerpts = _region_excerpts(sides, selected)
     else:
         # Legacy response: exact and unique source quotes, mapped to complete subregions.
         excerpts = (point.old, point.new)
@@ -304,11 +310,8 @@ def _project_point(point, item, regions, sides, context, documents, source_label
         if excerpt is not None:
             refs.append({**source, 'quote': excerpt})
     refs.extend(context[i] for i in dict.fromkeys(point.context_indices))
-    cited_text = ' '.join([*(ref['quote'] for ref in refs), *source_labels]).casefold()
-    if not set(_CITATION.findall(point.explanation.casefold())) <= set(_CITATION.findall(cited_text)):
-        raise ModelError('LLM_SOURCE_REJECTED', 'CITATION_OUTSIDE_SELECTED_EVIDENCE')
-    if _missing_amount(point.explanation, refs[1:]):
-        raise ModelError('LLM_SOURCE_REJECTED', 'MONETARY_AMOUNT_OUTSIDE_SELECTED_EVIDENCE')
+    if error := _source_error(point.explanation, refs, source_labels):
+        raise ModelError('LLM_SOURCE_REJECTED', error)
     validate_sources(refs, documents)
     return excerpts, refs, [region['region_id'] for region in selected]
 
@@ -320,7 +323,16 @@ def _missing_amount(claim, refs):
     return bool(amounts(claim) - known)
 
 
-def _valid_region_reviews(raw, indices):
+def _source_error(claim, refs, source_labels):
+    cited_text = ' '.join([*(ref['quote'] for ref in refs), *source_labels]).casefold()
+    if not set(_CITATION.findall(claim.casefold())) <= set(_CITATION.findall(cited_text)):
+        return 'CITATION_OUTSIDE_SELECTED_EVIDENCE'
+    if _missing_amount(claim, refs[1:]):
+        return 'MONETARY_AMOUNT_OUTSIDE_SELECTED_EVIDENCE'
+    return None
+
+
+def _valid_region_reviews(raw, candidates, instruction, sides, source_labels):
     if not isinstance(raw, list):
         return []
     reviews = []
@@ -329,7 +341,12 @@ def _valid_region_reviews(raw, indices):
             review = RegionReview.model_validate(value)
         except ValidationError:
             continue
-        if review.index in indices:
+        regions = [region for region in candidates if region['text_diff_index'] == review.index]
+        if not regions:
+            continue
+        excerpts = _region_excerpts(sides, regions)
+        refs = [instruction, *({'quote': excerpt} for excerpt in excerpts if excerpt)]
+        if not _source_error(review.question, refs, source_labels):
             reviews.append(review)
     return reviews
 
@@ -378,8 +395,7 @@ def project_answer(answer, item, diff, sides, documents, context=(), *, allowed_
     regions = semantic_regions(diff)
     candidates = regions if allowed_ids is None else [r for r in regions if r['region_id'] in allowed_ids]
     labels = scoped_payload.get('scope', []) if scoped_payload else []
-    candidate_indices = {r['text_diff_index'] for r in candidates}
-    reviews = _valid_region_reviews(decision.region_reviews, candidate_indices)
+    reviews = _valid_region_reviews(decision.region_reviews, candidates, item['instruction'], sides, labels)
     if decision.kind == 'REVIEW':
         if decision.points:
             raise ModelError('LLM_INVALID_RESPONSE', 'REVIEW_WITH_POINTS')
@@ -422,12 +438,11 @@ def project_answer(answer, item, diff, sides, documents, context=(), *, allowed_
             party = None
         impact_reason = point.impact_reason
         question = point.review_question.strip() if isinstance(point.review_question, str) else ''
-        point_review = question if 0 < len(question) <= 320 else None
-        if point.review_question is not None and point_review is None:
-            point_review = 'Xác định câu hỏi rà soát cụ thể cho nhận định này.'
-        cited_text = ' '.join([*(ref['quote'] for ref in refs), *labels]).casefold()
-        if impact_reason and (_missing_amount(impact_reason, refs[1:]) or not
-                              set(_CITATION.findall(impact_reason.casefold())) <= set(_CITATION.findall(cited_text))):
+        point_review = None
+        if point.review_question is not None:
+            point_review = (question if 0 < len(question) <= 320 and not _source_error(question, refs, labels)
+                            else DEFAULT_REGION_QUESTION)
+        if impact_reason and _source_error(impact_reason, refs, labels):
             impact_reason = None
             point_review = point_review or 'Đối chiếu số tiền hoặc điều khoản được viện dẫn để đánh giá tác động.'
         if point_review is None and not party:

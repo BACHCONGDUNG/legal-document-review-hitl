@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 import httpx
 
 from backend.app.change_analysis.semantic_provider import ModelError, SemanticModel
-from backend.app.change_analysis.llm_semantic import project_answer
+from backend.app.change_analysis.llm_semantic import DEFAULT_REGION_QUESTION, project_answer
 from backend.app.demo_runner import run_demo_analysis
 from backend.app.pipeline import DocumentInput, run_comparison
 from backend.app.schemas.report_validation import validate_report
@@ -395,6 +395,32 @@ class SemanticTests(unittest.TestCase):
         self.assertEqual(semantic['coverage']['region_reviews'], [
             dict(index=0, question='Rà soát thay đổi chính tả trong cụm thời hạn.')])
         self.assertIn('LLM_LIVE_RESULT', [w['code'] for w in report['warnings']])
+
+    def test_review_questions_require_source_citations_and_amounts(self):
+        before = '1. Cơ quan phải nộp 100 triệu đồng trong thời hạn 30 ngày.'
+        after = '1. Cơ quan phải nộp 100 triệu đồng trong thời hạn 15 ngày.'
+        model = SemanticModel.from_settings({**LIVE, 'HCI_SEMANTIC_MAX_RETRIES': '0'})
+        cases = [
+            ('Kiểm tra Điều 999 về thời hạn nộp.', DEFAULT_REGION_QUESTION),
+            ('Đối chiếu mức phí 200 triệu đồng.', DEFAULT_REGION_QUESTION),
+            ('Kiểm tra thời hạn nộp 100 triệu đồng tại khoản 1 Điều 2.',
+             'Kiểm tra thời hạn nộp 100 triệu đồng tại khoản 1 Điều 2.'),
+        ]
+        for question, expected in cases:
+            with self.subTest(question=question):
+                reply = json.dumps(dict(kind='REVIEW', points=[], region_reviews=[dict(index=0, question=question)]))
+                with patch.object(SemanticModel, 'request', return_value=reply):
+                    report = self.compare([before], 'Sửa đổi khoản 1 Điều 2 như sau:', f'“{after}”', mode=model)
+                semantic = report['results'][0]['semantic_diff']
+                self.assertEqual(semantic['coverage']['region_reviews'], [dict(index=0, question=expected)])
+
+                reply = answer('TIME_QUANTITY', before, after, review_question=question)
+                with patch.object(SemanticModel, 'request', return_value=reply):
+                    report = self.compare([before], 'Sửa đổi khoản 1 Điều 2 như sau:', f'“{after}”', mode=model)
+                semantic = report['results'][0]['semantic_diff']
+                self.assertEqual(semantic['coverage']['unexplained_indices'], [])
+                aspect, = semantic['changes'][0]['aspects']
+                self.assertEqual(aspect['review_reason'], expected)
 
     def test_mock_add_repeal_wording_and_insufficient_source(self):
         mock = SemanticModel.from_settings({'HCI_SEMANTIC_MODE': 'mock'})

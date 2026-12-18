@@ -81,21 +81,29 @@ def check_fee_conclusion(page):
                 page.locator('#s-file').set_input_files(upload('s.docx', amendment))
                 page.locator('#v1-file').set_input_files(upload('v1.docx', v1))
                 page.get_by_role('button', name='Bắt đầu đối chiếu', exact=True).click()
-                conclusion = page.locator('#report-items .item-conclusion')
+                card = page.locator('#report-items article.result-card')
+                conclusion = card.locator('.item-conclusion')
                 expect(conclusion.get_by_role('heading', name='Kết luận và mức tác động')).to_be_visible()
+                expect(card.locator('.diff-grid .text-content')).to_have_text([FEE_BEFORE, FEE_AFTER])
+                expect(conclusion).not_to_contain_text(FEE_BEFORE)
+                expect(conclusion).not_to_contain_text(FEE_AFTER)
                 if assessed:
                     expect(conclusion).to_contain_text('1/1 vùng thay đổi')
                     expect(conclusion).to_contain_text('Ai chịu tác động · bên được ủy quyền')
                     expect(conclusion).to_contain_text('Mức tác động LLM đề xuất · Cao')
                     expect(conclusion.locator('.score-entry')).to_contain_text('Mức tác động · Chưa xác định')
-                    expect(conclusion.locator('.conclusion-pair dd')).to_have_text([FEE_BEFORE, FEE_AFTER])
                 else:
                     expect(conclusion).to_contain_text('0/1 vùng thay đổi')
                     expect(conclusion).to_contain_text('Điểm cần rà soát')
                     expect(conclusion).to_contain_text(FEE_REVIEW)
                     expect(conclusion).to_contain_text('Mức tác động · Chưa xác định')
-                    expect(conclusion.locator('.conclusion-pair')).to_contain_text('bên được ủy quyền')
+                    expect(conclusion).to_contain_text('Vùng thay đổi 1')
+                    expect(conclusion.locator('.conclusion-review')).not_to_contain_text('và bên được ủy quyền')
                     expect(conclusion.locator('.semantic-aspect, .score-entry')).to_have_count(0)
+                evidence = card.locator('details.item-evidence')
+                evidence.locator('summary').first.click()
+                expect(evidence.get_by_text(FEE_BEFORE, exact=True).first).to_be_visible()
+                expect(evidence.get_by_text(FEE_AFTER, exact=True).first).to_be_visible()
 
 
 def check_semantic_statuses(page, base):
