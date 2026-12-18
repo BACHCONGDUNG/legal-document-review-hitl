@@ -19,7 +19,10 @@ from test.context_suite.indirect_fixture import RG04, ROOT, TwoOperations
 
 def submit_report(page, url, source, v1, target):
     page.goto(url)
-    page.locator('#target-lookup').wait_for(state='attached')
+    # A prior analysis may be restored on navigation. Playwright can set files
+    # on a disabled input, but choose() deliberately ignores input while busy.
+    expect(page.locator('#compare-form')).to_have_attribute('aria-busy', 'false', timeout=15000)
+    expect(page.locator('#s-file')).to_be_enabled()
     page.locator('#s-file').set_input_files(source)
     expect(page.locator('#s-list')).to_contain_text(source.name)
     page.get_by_role('button', name='Tìm văn bản gốc', exact=True).click()
