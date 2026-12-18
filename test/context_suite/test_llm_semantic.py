@@ -548,6 +548,24 @@ class SemanticTests(unittest.TestCase):
                 reply = client.post(url + quote(number, safe=''), files={'doc_s': ('s.docx', s),
                                     'doc_v1': (f'v1-{index}.docx', bases[index])})
                 self.assertEqual(reply.status_code, 200, reply.text)
+            direct = reply.json()['direct_conclusion']
+            claim = direct['conclusion']['statements'][0]
+            comparison = next(t['report']['comparison_id'] for t in reply.json()['targets'] if t['target_id'] == claim['target_id'])
+            review_url = '/api/demo/analyses/' + data['analysis_id'] + '/review-decisions'
+            decision = dict(claim_id=claim['claim_id'], comparison_id=comparison, status='AGREE')
+            agreed = client.patch(review_url, json=decision)
+            self.assertEqual(agreed.status_code, 200)
+            self.assertEqual(agreed.json()['review_decisions'][claim['claim_id']], 'AGREE')
+            self.assertEqual(client.patch(review_url, json={**decision, 'comparison_id': 'stale'}).status_code, 409)
+            report_url = '/api/demo/analyses/' + data['analysis_id']
+            self.assertEqual(client.get(report_url).json()['review_decisions'][claim['claim_id']], 'AGREE')
+            exported = client.get(report_url + '/report.docx')
+            self.assertEqual(exported.status_code, 200)
+            self.assertTrue(exported.content.startswith(b'PK'))
+            rejected = client.patch(review_url, json={**decision, 'status': 'REJECT'})
+            self.assertEqual(rejected.json()['review_decisions'][claim['claim_id']], 'REJECT')
+            cleared = client.patch(review_url, json={**decision, 'status': 'PENDING'})
+            self.assertNotIn(claim['claim_id'], cleared.json()['review_decisions'])
             first, second = (row['report'] for row in reply.json()['targets'])
         self.assertEqual([p['before']['quote'] for p in seen], list(BEFORE))
         self.assertNotIn(AFTER[1], json.dumps(seen[0], ensure_ascii=False))

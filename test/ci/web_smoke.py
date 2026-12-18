@@ -343,7 +343,7 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
         has=page.get_by_role('heading', name='62/2015/NĐ-CP', exact=True))
     expect(card_62.locator('.selection-reason')).to_contain_text('đã được sửa đổi, bổ sung', timeout=REQUEST_TIMEOUT_MS)
     expect(card_62.locator('.selection-reason')).to_contain_text('chưa hợp nhất')
-    expect(card_62.get_by_role('button', name='Dùng phiên bản này').first).to_be_visible()
+    expect(card_62.get_by_role('button', name='Kiểm tra văn bản').first).to_be_visible()
     expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_hidden()
     card_62.screenshot(path=evidence_dir / 'v1-152-2024.png')
 
@@ -361,7 +361,7 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     expect(candidate.locator('.selection-reason')).to_contain_text('43/2014/NĐ-CP')
     expect(missing.locator('.selection-reason')).to_contain_text('44/2014/NĐ-CP')
     expect(missing.locator('.selection-reason')).not_to_contain_text('43/2014/NĐ-CP')
-    expect(candidate.get_by_role('button', name='Dùng phiên bản này').first).to_be_visible(timeout=REQUEST_TIMEOUT_MS)
+    expect(candidate.get_by_role('button', name='Kiểm tra văn bản').first).to_be_visible(timeout=REQUEST_TIMEOUT_MS)
     expect(candidate.locator('label.file-button')).to_contain_text(
         'Nộp V1 khác cho 43/2014/NĐ-CP', timeout=REQUEST_TIMEOUT_MS)
     expect(missing).to_contain_text('Kho chưa có V1 cho đích này. Hãy bổ sung file nếu có.',
@@ -372,7 +372,10 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
         'Kho chưa có V1 cho đích này. Hãy bổ sung file nếu có.')
     page.locator('#target-lookup').screenshot(path=evidence_dir / 'tuananh-s-multi-target-missing-v1.png')
 
-    candidate.get_by_role('button', name='Dùng phiên bản này').first.click()
+    candidate.get_by_role('button', name='Kiểm tra văn bản').first.click()
+    preview = page.get_by_role('dialog')
+    expect(preview.get_by_role('button', name='Dùng phiên bản này')).to_be_enabled(timeout=REQUEST_TIMEOUT_MS)
+    preview.get_by_role('button', name='Dùng phiên bản này').click()
     expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible(timeout=REQUEST_TIMEOUT_MS)
     expect(page.locator('#report-items')).not_to_be_empty(timeout=REQUEST_TIMEOUT_MS)
     check_target_scoped_report(page)

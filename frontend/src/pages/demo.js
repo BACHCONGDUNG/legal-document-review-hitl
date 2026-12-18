@@ -7,6 +7,8 @@ const state = {
   s: [],
   references: [],
   busy: false,
+  reviewSaving: false,
+  reportExporting: false,
   config: null,
   configFailed: false,
   report: null,
@@ -289,6 +291,7 @@ function setBusy(busy) {
   document.querySelectorAll('#target-lookup [data-lookup-action]').forEach(el => {el.disabled = busy;});
   $('#processing').hidden = !busy;
   $('#compare-form').setAttribute('aria-busy', String(busy));
+  syncReviewActions();
 }
 function clearReport() {
   state.report = null;
@@ -1477,7 +1480,74 @@ function renderSinglePairConclusion(report) {
   panel.append(card);
 }
 
-function renderDirectSummary(container, direct) {
+const reviewStates = ['PENDING', 'AGREE', 'REJECT'];
+const reviewLabels = {PENDING: 'Chưa có kết luận', AGREE: 'Đồng ý', REJECT: 'Từ chối'};
+const reviewMarks = {PENDING: '', AGREE: '✓', REJECT: '×'};
+
+function paintReviewDecision(button, status) {
+  button.dataset.reviewState = status;
+  button.textContent = reviewMarks[status];
+  button.title = reviewLabels[status];
+  button.setAttribute('aria-label', `Ý kiến người dùng: ${reviewLabels[status]}. Bấm để đổi.`);
+}
+
+function reviewActionsBlocked() {
+  return state.busy || state.reviewSaving || state.reportExporting;
+}
+
+function syncReviewActions() {
+  document.querySelectorAll('.claim-review-toggle, .review-report-download').forEach(button => {
+    button.disabled = reviewActionsBlocked();
+  });
+}
+
+function reviewControl(claim, report) {
+  const button = node('button', '', 'claim-review-toggle');
+  button.type = 'button';
+  button.dataset.claimId = claim.claim_id;
+  button.disabled = reviewActionsBlocked();
+  paintReviewDecision(button, report.review_decisions?.[claim.claim_id] || 'PENDING');
+  const error = node('p', '', 'review-reason');
+  error.setAttribute('role', 'status');
+  error.hidden = true;
+  button.addEventListener('click', async () => {
+    if (reviewActionsBlocked() || state.lookup?.analysis_id !== report.analysis_id) return;
+    const target = report.targets.find(t => t.target_id === claim.target_id);
+    const comparisonId = target?.report?.comparison_id;
+    if (!comparisonId) return;
+    const matching = () => Array.from(document.querySelectorAll('.claim-review-toggle'))
+      .filter(el => el.dataset.claimId === claim.claim_id);
+    const status = reviewStates[(reviewStates.indexOf(button.dataset.reviewState) + 1) % reviewStates.length];
+    state.reviewSaving = true;
+    syncReviewActions();
+    error.hidden = true;
+    try {
+      const response = await requestJson(`/api/demo/analyses/${encodeURIComponent(report.analysis_id)}/review-decisions`, {
+        method: 'PATCH', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({claim_id: claim.claim_id, comparison_id: comparisonId, status})
+      });
+      const current = state.lookup?.targets?.find(t => t.target_id === claim.target_id);
+      if (state.lookup?.analysis_id === report.analysis_id && current?.report?.comparison_id === comparisonId) {
+        const decisions = {...state.lookup.review_decisions};
+        const savedStatus = response.review_decisions[claim.claim_id] || 'PENDING';
+        if (savedStatus === 'PENDING') delete decisions[claim.claim_id];
+        else decisions[claim.claim_id] = savedStatus;
+        state.lookup.review_decisions = decisions;
+        report.review_decisions = decisions;
+        matching().forEach(el => paintReviewDecision(el, savedStatus));
+      }
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+    } finally {
+      state.reviewSaving = false;
+      syncReviewActions();
+    }
+  });
+  return {button, error};
+}
+
+function renderDirectSummary(container, direct, report) {
   if (!direct) return;
   const block = node('section', null, 'direct-s-conclusion');
   block.append(node('h3', 'Kết luận thay đổi trực tiếp của S'));
@@ -1502,8 +1572,10 @@ function renderDirectSummary(container, direct) {
     parent.append(node('p', `${source} · ${result.statements.length}/${result.claim_count} nhận định đủ điều kiện${candidateNote}`, 'source'));
     for (const claim of result.statements) {
       const entry = node('div', null, 'semantic-aspect');
-      entry.append(node('strong', [claim.target_id, claim.locator, groups[claim.group] || claim.group].filter(Boolean).join(' · ')),
-        node('p', claim.text));
+      const heading = node('div', null, 'claim-review-heading');
+      const review = reviewControl(claim, report);
+      heading.append(node('strong', [claim.target_id, claim.locator, groups[claim.group] || claim.group].filter(Boolean).join(' · ')), review.button);
+      entry.append(heading, node('p', claim.text), review.error);
       if (claim.affected_party) entry.append(node('p', `Chủ thể: ${claim.affected_party}`));
       if (claim.significance) entry.append(node('p', `Mức tác động theo rubric: ${impactLevels[claim.significance]}`));
       else if (proposedImpact[claim.proposed_impact]) entry.append(node('p', `Mức tác động LLM đề xuất: ${proposedImpact[claim.proposed_impact]}`));
@@ -1560,7 +1632,7 @@ function renderAnalysisSummary(panel, report) {
   if (isPartialCoverage) {
     summary.append(node('p','Lưu ý phạm vi: kết quả hiện tại mới phản ánh các đích và phạm vi đã đối chiếu được; không diễn đạt kết quả một phần thành đã phân tích hết toàn bộ S.','review-reason'));
   }
-  if (report.direct_conclusion) renderDirectSummary(summary, report.direct_conclusion);
+  if (report.direct_conclusion) renderDirectSummary(summary, report.direct_conclusion, report);
   else summary.append(node('p', `${comparedPositions} vị trí đã đối chiếu chữ.`,'meta'));
   const modeText = state.config?.semantic_mode
     ? ({LLM_LIVE: 'LLM thật', LLM_MOCK: 'LLM mô phỏng (mock)', LLM_CONFIG_MISSING: 'Thiếu cấu hình LLM', LOCAL_BASELINE: 'Quy tắc cục bộ'}[state.config.semantic_mode] || state.config.semantic_mode)
@@ -1603,14 +1675,41 @@ function renderAnalysisSummary(panel, report) {
     }
     summary.append(effects);
   }
-  summary.append(selectTargetAction('Tải báo cáo cấp S (JSON)',()=>{
+  const docxDownload = selectTargetAction('Tải báo cáo cấp S (DOCX)', async () => {
+    if (reviewActionsBlocked()) return;
+    state.reportExporting = true;
+    syncReviewActions();
+    try {
+      const response = await fetch(`/api/demo/analyses/${encodeURIComponent(report.analysis_id)}/report.docx`);
+      if (!response.ok) throw new Error(`Không tải được báo cáo DOCX (HTTP ${response.status}).`);
+      const url = URL.createObjectURL(await response.blob());
+      const link = node('a');
+      link.href = url;
+      link.download = `bao-cao-s-${report.analysis_id}.docx`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      summary.append(node('p', err.message, 'review-reason'));
+    } finally {
+      state.reportExporting = false;
+      syncReviewActions();
+    }
+  });
+  docxDownload.classList.add('review-report-download');
+  docxDownload.disabled = reviewActionsBlocked();
+  summary.append(docxDownload);
+  const jsonDownload = selectTargetAction('Tải báo cáo cấp S (JSON)',()=>{
+    if (reviewActionsBlocked()) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
     const link = node('a');
     link.href = url;
     link.download = 'bao-cao-s-' + report.analysis_id + '.json';
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
-  }));
+  });
+  jsonDownload.classList.add('review-report-download');
+  jsonDownload.disabled = reviewActionsBlocked();
+  summary.append(jsonDownload);
   panel.append(summary);
 }
 
@@ -1656,6 +1755,62 @@ function renderTargetContext(target) {
   return panel;
 }
 
+async function openCandidatePreview(target, candidate, trigger) {
+  if (state.busy) return;
+  const dialog = node('dialog', null, 'candidate-preview');
+  const header = node('header', null, 'candidate-preview-header');
+  const title = node('h2', `${target.document_number} · ${candidate.filename}`);
+  title.id = 'candidate-preview-title';
+  dialog.setAttribute('aria-labelledby', title.id);
+  const actions = node('div', null, 'candidate-preview-actions');
+  const use = node('button', 'Dùng phiên bản này', 'primary');
+  use.type = 'button'; use.disabled = true;
+  const close = node('button', '×', 'candidate-preview-close');
+  close.type = 'button'; close.setAttribute('aria-label', 'Đóng xem văn bản');
+  actions.append(use, close); header.append(title, actions);
+  const content = node('div', null, 'candidate-preview-content');
+  content.setAttribute('aria-label', 'Nội dung văn bản trong kho');
+  content.tabIndex = 0;
+  content.append(node('p', 'Đang tải văn bản…', 'source'));
+  dialog.append(header, content); document.body.append(dialog);
+  const controller = new AbortController();
+  let confirming = false;
+  dialog.addEventListener('close', () => {
+    controller.abort(); dialog.remove();
+    if (!confirming && trigger?.isConnected) trigger.focus();
+  }, {once: true});
+  close.addEventListener('click', () => dialog.close());
+  use.addEventListener('click', () => {
+    confirming = true; dialog.close();
+    runRequest(signal => compareTarget(target, candidate, null, signal));
+  });
+  dialog.showModal();
+  close.focus();
+  try {
+    const preview = await requestJson(`/api/demo/targets/candidates/${encodeURIComponent(candidate.id)}/preview`, {signal: controller.signal});
+    if (!dialog.open) return;
+    if (preview.preview_available === false) {
+      content.replaceChildren(node('p', preview.message || 'Không đọc được nội dung xem trước.', 'review-reason'));
+      // The preview endpoint verified the candidate bytes; comparison verifies them again.
+      use.disabled = false;
+      return;
+    }
+    content.replaceChildren(node('p', 'Nội dung trích từ bản gốc trong kho, bao gồm đoạn văn và bảng chữ.', 'source'));
+    for (const block of preview.blocks) {
+      if (block.kind === 'TABLE') content.append(node('pre', block.text, 'candidate-preview-table'));
+      else content.append(node('p', block.text, 'candidate-preview-paragraph'));
+    }
+    if (preview.warnings?.length) {
+      const warnings = node('details');
+      warnings.append(node('summary', 'Lưu ý khi đọc văn bản'));
+      for (const warning of preview.warnings) warnings.append(node('p', warning.message));
+      content.append(warnings);
+    }
+    content.scrollTop = 0; use.disabled = false;
+  } catch (err) {
+    if (dialog.open) content.replaceChildren(node('p', err.message, 'review-reason'));
+  }
+}
 function renderTargets() {
   const rootPanel = $('#target-lookup');
   const docsPanel = $('#target-lookup-docs');
@@ -1739,7 +1894,7 @@ function renderTargets() {
       }
       row.append(node('strong',candidate.filename),
         node('p',[candidate.issuing_body,candidate.document_date,candidate.version_note,candidate.source].filter(Boolean).join(' · '),'source'),
-        selectTargetAction('Dùng phiên bản này',()=>runRequest(signal=>compareTarget(target,candidate,null,signal))));
+        selectTargetAction('Kiểm tra văn bản', event=>openCandidatePreview(target,candidate,event.currentTarget)));
       card.append(row);
     }
     if (scoped || lookupStatus !== 'AUTO_MATCH') {

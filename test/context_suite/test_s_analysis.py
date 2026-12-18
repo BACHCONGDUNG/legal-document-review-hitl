@@ -185,6 +185,20 @@ class SAnalysisTests(unittest.TestCase):
                     self.assertEqual(response.status_code, 200, response.text[:500])
                     return response.json()
 
+                preview = client.get('/api/demo/targets/candidates/' + entries[0].id + '/preview')
+                self.assertEqual(preview.status_code, 200, preview.text[:300])
+                self.assertEqual(preview.json()['number'], entries[0].number)
+                self.assertTrue(preview.json()['blocks'])
+                self.assertTrue(preview.json()['preview_available'])
+                with patch('backend.shared_demo.read_docx_blocks', side_effect=ValueError('unreadable preview')):
+                    unavailable = client.get('/api/demo/targets/candidates/' + entries[0].id + '/preview')
+                self.assertEqual(unavailable.status_code, 200)
+                self.assertFalse(unavailable.json()['preview_available'])
+                self.assertEqual(unavailable.json()['code'], 'V1_PREVIEW_UNAVAILABLE')
+                self.assertEqual(client.get('/api/demo/targets/candidates/' + entries[0].id).content,
+                                 paths[0].read_bytes())
+                self.assertEqual(client.get('/api/demo/targets/candidates/unknown/preview').status_code, 404)
+
                 first = submit(entries[0], paths[0])
                 self.assertEqual(first['coverage']['targets_with_diff'], 1)
                 self.assertEqual(first['targets'][0]['source_bindings']['v1']['content_sha256'],
@@ -224,6 +238,27 @@ class SAnalysisTests(unittest.TestCase):
                 self.assertFalse(any(entry['target_id'] == entries[1].number for entry in final['errors']))
                 self.assertEqual(client.get('/api/demo/analyses/unknown').status_code, 404)
 
+
+    def test_pdf_preview_without_optional_reader_keeps_verified_candidate_available(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = root / 'data'
+            data.mkdir()
+            path = data / 'candidate.pdf'
+            payload = b'%PDF-1.4\n% test candidate'
+            path.write_bytes(payload)
+            candidate = Candidate('99/2022/NĐ-CP', path, sha256(payload).hexdigest(), '', '',
+                                  'test catalog', 'Test version')
+            with patch('backend.shared_demo.load_catalog', return_value=[candidate]), patch.dict(
+                    'sys.modules', {'fitz': None}), TestClient(create_app(settings={}, snapshot_root=root,
+                                                                        runtime=root / 'runtime')) as client:
+                endpoint = '/api/demo/targets/candidates/' + candidate.id
+                preview = client.get(endpoint + '/preview')
+                self.assertEqual(preview.status_code, 200)
+                self.assertFalse(preview.json()['preview_available'])
+                self.assertEqual(client.get(endpoint).content, payload)
+                path.write_bytes(payload + b'changed')
+                self.assertEqual(client.get(endpoint + '/preview').status_code, 404)
 
     def test_same_number_targets_use_cited_authority_and_date_before_comparison(self):
         folder = ROOT / 'data/legal-dataset-study/data/lightrag'
