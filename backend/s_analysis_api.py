@@ -72,6 +72,7 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
     ):
         response.headers['Cache-Control'] = 'no-store'
         references = reference_files or []
+        deadline = monotonic() + DEADLINE_SECONDS
         try:
             with store.access(analysis_id) as analysis:
                 target = analysis.target(target_id)
@@ -83,7 +84,7 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
                         require_graph=require_graph, snapshot_root=snapshot_root,
                         version_history=version_history,
                         impact_evaluator=impact_evaluator, impact_model=impact_model,
-                        impact_transport=impact_transport)
+                        impact_transport=impact_transport, deadline=deadline)
                     if report['errors']:
                         problem = report['errors'][0]
                         attempt['error'] = {'code': problem['code'], 'message': problem['message']}
@@ -95,15 +96,17 @@ def add_analysis_routes(app, catalog, inspect_upload, compare_with_context, read
                     else:
                         previous = analysis.comparisons.get(target_id, {}).get('indirect_review')
                         analysis.save_comparison(target_id, report, bindings, selection, context, indirect)
+                        # All post-comparison summaries share one capped budget within the request deadline.
+                        summary_deadline = min(deadline, monotonic() + 20)
                         analysis.comparisons[target_id]['direct_conclusion'] = conclude_target(
-                            target_id, report, target['instructions'], direct_model)
+                            target_id, report, target['instructions'], direct_model, deadline=summary_deadline)
                         analysis.direct_conclusion = conclude_s(
                             [comparison['direct_conclusion'] for comparison in analysis.comparisons.values()
-                             if 'direct_conclusion' in comparison], direct_model)
+                             if 'direct_conclusion' in comparison], direct_model, deadline=summary_deadline)
                         if indirect is not None or previous is not None:
                             impacts = analysis.indirect_items()
                             analysis.indirect_conclusion = conclude_indirect_impacts(
-                                impacts, impact_model, monotonic() + 10, transport=impact_transport,
+                                impacts, impact_model, summary_deadline, transport=impact_transport,
                             ) if impacts else None
                 except PipelineInputError as exc:
                     attempt['error'] = {'code': exc.code, 'message': str(exc)}
@@ -120,13 +123,12 @@ def compare_target(analysis, target, base, amendment, references, candidate_id,
                    catalog, compare_with_context, read_context, attempt, *,
                    require_graph=None, snapshot_root=None, version_history=None,
                    impact_evaluator=None,
-                   impact_model=None, impact_transport=None):
+                   impact_model=None, impact_transport=None, deadline):
     if len(references) > MAX_REFERENCE_FILES:
         raise PipelineInputError('TOO_MANY_REFERENCES', 'Quá số file tham chiếu cho phép.')
     if not _comparison_lock.acquire(blocking=False):
         raise PipelineInputError('COMPARISON_BUSY', 'Máy chủ đang đối chiếu. Hãy thử lại.')
     try:
-        deadline = monotonic() + DEADLINE_SECONDS
         with TemporaryDirectory(prefix='hci_s_target_') as temporary:
             directory = Path(temporary)
             sources = [base, amendment, *references]

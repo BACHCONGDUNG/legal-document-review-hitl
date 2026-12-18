@@ -41,6 +41,19 @@ class IndirectExplanationTests(unittest.TestCase):
                          [['claim-2:b-usage'], ['claim-1:b-usage']])
         self.assertEqual([row['evidence'][0]['quote'] for row in result['statements']], ['Nguồn 2', 'Nguồn 1'])
 
+    def test_expired_summary_deadline_keeps_verified_indirect_claim(self):
+        impact = dict(target_id='A1', instruction_id='s:block:4',
+                      related_provision=dict(number='B1', locator='Điều 2'),
+                      verification=dict(state='VERIFIED', status='POTENTIALLY_AFFECTED'),
+                      explanation=dict(points=[dict(kind='RULE_BASIS', text='Căn cứ', evidence_ids=['b-usage'])]),
+                      evidence=[dict(id='b-usage', quote='Nguồn')])
+        with patch.object(SemanticModel, 'request') as request:
+            result = conclude_indirect_impacts([impact], HTTP_MODEL, monotonic() - 1)
+        request.assert_not_called()
+        self.assertEqual(result['state'], 'FALLBACK')
+        self.assertEqual(result['issue'], 'LLM_BUDGET_EXHAUSTED')
+        self.assertEqual(result['statements'][0]['target_id'], 'A1')
+
     def test_two_operations_of_one_instruction_keep_separate_statements(self):
         """One instruction can hold several operations on a target, so each claim names its own."""
         impacts = [

@@ -107,10 +107,12 @@ def _select(claims, model, limit, deadline, transport):
     fallback = ordered[:limit]
     result = dict(state='NOT_RUN' if not claims else 'LOCAL_SUMMARY',
                   mode=model.mode if model else 'LOCAL_BASELINE', issue=None,
-                  claim_count=len(claims), statements=fallback)
+                  claim_count=len(claims), candidate_count=len(claims), statements=fallback)
     if not claims or not model or model.mode != 'LLM_LIVE':
         return result
     try:
+        if monotonic() >= deadline:
+            raise ModelError('LLM_BUDGET_EXHAUSTED')
         # Short request-local IDs keep long document and amendment identifiers out
         # of the prompt. The response can only select existing, scoped claims.
         by_id = {str(index): claim for index, claim in enumerate(ordered, 1)}
@@ -126,6 +128,8 @@ def _select(claims, model, limit, deadline, transport):
             return len((PROMPT + encoded).encode('utf-8')) <= model.input_bytes
 
         def ask(items):
+            if monotonic() >= deadline:
+                raise ModelError('LLM_BUDGET_EXHAUSTED')
             answer = model.request(PROMPT, payload(items), deadline, transport=transport, retry_transient=False)
             ids = Selection.model_validate_json(answer).claim_ids
             valid = {item['claim_id']: item for item in items}
@@ -161,18 +165,20 @@ def _select(claims, model, limit, deadline, transport):
     return result
 
 
-def conclude_target(target_id, report, instructions, model=None, *, transport=None):
+def conclude_target(target_id, report, instructions, model=None, *, deadline, transport=None):
     rows = list(_rows(report, {tuple(instruction['source_refs']) for instruction in instructions}))
     claims = _claims(target_id, rows)
     return dict(target_id=target_id, statistics=_summary(rows),
-                **_select(claims, model, 4, monotonic() + 30, transport))
+                **_select(claims, model, 4, deadline, transport))
 
 
-def conclude_s(summaries, model=None, *, transport=None):
+def conclude_s(summaries, model=None, *, deadline, transport=None):
     if len(summaries) == 1:
-        return {key: summaries[0][key] for key in ('state', 'mode', 'issue', 'claim_count', 'statements')}
+        return {key: summaries[0][key] for key in ('state', 'mode', 'issue', 'claim_count', 'candidate_count', 'statements')}
     claims = list(chain.from_iterable(summary['statements'] for summary in summaries))
-    return _select(claims, model, 8, monotonic() + 30, transport)
+    result = _select(claims, model, 8, deadline, transport)
+    result['claim_count'] = sum(summary['claim_count'] for summary in summaries)
+    return result
 
 
 def direct_report(targets, conclusion, unresolved):

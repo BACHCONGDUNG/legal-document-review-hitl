@@ -562,6 +562,44 @@ class SemanticTests(unittest.TestCase):
         self.assertEqual({claim['target_id'] for claim in direct['conclusion']['statements']}, {NUMBERS[0]})
         self.assertNotIn(LIVE['HCI_SEMANTIC_API_KEY'], reply.text)
 
+    def test_post_comparison_summaries_share_deadline_and_keep_saved_results(self):
+        bases, source = source_docx()
+        clock = [monotonic()]
+        deadlines = []
+
+        def fake_request(_model, _instruction, payload, deadline, **_kwargs):
+            if 'claims' in payload:
+                deadlines.append(deadline)
+                # The per-target selection consumes the entire shared summary budget.
+                clock[0] = deadline
+                return json.dumps({'claim_ids': [payload['claims'][0]['claim_id']]})
+            if NUMBERS[0] in payload['instruction']['quote'] or BEFORE[0] == payload['before']['quote']:
+                return answer('TIME_QUANTITY', '30 ngày', '15 ngày')
+            return answer('CONDITIONS_EXCEPTIONS', BEFORE[1], AFTER[1])
+
+        with TemporaryDirectory() as runtime, patch('backend.shared_demo.load_catalog', return_value=[]), patch(
+                'backend.s_analysis_api.monotonic', side_effect=lambda: clock[0]), patch(
+                'backend.app.change_analysis.direct_conclusion.monotonic', side_effect=lambda: clock[0]), patch.object(
+                SemanticModel, 'request', autospec=True, side_effect=fake_request), TestClient(
+                create_app(settings=LIVE, runtime=Path(runtime))) as client:
+            data = client.post('/api/demo/analyses', files={'doc_s': ('s.docx', source)}).json()
+            url = '/api/demo/analyses/' + data['analysis_id']
+            for index, number in enumerate(NUMBERS):
+                started = clock[0]
+                reply = client.post(url + '/targets/' + quote(number, safe=''), files={
+                    'doc_s': ('s.docx', source), 'doc_v1': (f'v1-{index}.docx', bases[index])})
+                self.assertEqual(reply.status_code, 200, reply.text)
+                self.assertLessEqual(deadlines[-1], started + 20)
+            final = reply.json()
+            self.assertEqual(client.get(url).json(), final)
+        self.assertEqual(len(deadlines), 2)
+        self.assertEqual(final['coverage']['targets_with_diff'], 2)
+        direct = final['direct_conclusion']
+        self.assertEqual(direct['conclusion']['state'], 'FALLBACK')
+        self.assertEqual(direct['conclusion']['issue'], 'LLM_BUDGET_EXHAUSTED')
+        self.assertEqual(direct['conclusion']['claim_count'], 2)
+        self.assertEqual({claim['target_id'] for claim in direct['conclusion']['statements']}, set(NUMBERS))
+
     def test_transport_caps_and_errors_retry_only_once_and_emit_no_provider_body(self):
         model = SemanticModel.from_settings(LIVE)
         self.assertNotIn(LIVE['HCI_SEMANTIC_API_KEY'], repr(model))

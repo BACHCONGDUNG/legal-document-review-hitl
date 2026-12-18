@@ -1497,7 +1497,9 @@ function renderDirectSummary(container, direct) {
     }
     const source = result.state === 'SUMMARIZED' ? 'LLM lựa chọn từ các nhận định bước 2'
       : result.state === 'FALLBACK' ? 'Tổng hợp cục bộ do không thể dùng LLM' : 'Tổng hợp cục bộ';
-    parent.append(node('p', `${source} · ${result.statements.length}/${result.claim_count} nhận định tiêu biểu`, 'source'));
+    const candidateNote = result.candidate_count != null && result.candidate_count < result.claim_count
+      ? ` · ${result.candidate_count} ứng viên từ kết luận từng đích` : '';
+    parent.append(node('p', `${source} · ${result.statements.length}/${result.claim_count} nhận định đủ điều kiện${candidateNote}`, 'source'));
     for (const claim of result.statements) {
       const entry = node('div', null, 'semantic-aspect');
       entry.append(node('strong', [claim.target_id, claim.locator, groups[claim.group] || claim.group].filter(Boolean).join(' · ')),
