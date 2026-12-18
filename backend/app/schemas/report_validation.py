@@ -1,7 +1,7 @@
 """Runtime checks at module boundaries; no legal inference lives here."""
 from pydantic import TypeAdapter
 
-from backend.app.change_analysis.text_diff import validate_text_diff
+from backend.app.change_analysis.text_diff import semantic_regions, validate_text_diff
 from backend.app.schemas.contracts import AmendmentItem, ComparisonReport
 
 GROUPS = {'SUBJECT_OBJECT', 'RIGHTS_DUTIES_ACTIONS', 'CONDITIONS_EXCEPTIONS',
@@ -107,8 +107,22 @@ def validate_report(report: ComparisonReport):
             points = coverage['points']
             mapped = {index for point in points for index in point['text_diff_indices']}
             missing = coverage['unexplained_indices']
+            regions = coverage.get('regions')
+            if regions is not None:
+                if diff is None or regions != semantic_regions(diff):
+                    raise ValueError('Semantic regions must match the original Text Diff')
+                region_indices = {r['region_id']: r['text_diff_index'] for r in regions}
+                selected = {ident for point in points for ident in point.get('region_ids', [])}
+                if (not selected <= region_indices.keys()
+                        or any(not p.get('region_ids') or len(p['region_ids']) != len(set(p['region_ids'])) for p in points)):
+                    raise ValueError('Invalid semantic region selection')
+                complete = expected - {index for ident, index in region_indices.items() if ident not in selected}
+                if mapped != complete or any(set(p['text_diff_indices']) != {
+                        region_indices[ident] for ident in p['region_ids'] if region_indices[ident] in complete}
+                        for p in points):
+                    raise ValueError('Semantic coverage must reflect the union of verified regions')
             if (diff is None or [p['point_index'] for p in points] != list(range(len(points)))
-                    or any(not p['text_diff_indices'] for p in points)
+                    or (regions is None and any(not p['text_diff_indices'] for p in points))
                     or not mapped <= expected or missing != sorted(expected - mapped)
                     or (missing and (not semantic['needs_review']
                                       or (points and any(c['is_meaningful_change'] is False for c in changes))))):

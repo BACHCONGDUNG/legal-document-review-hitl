@@ -418,9 +418,18 @@ function renderItem(result, warnings, identities, index) {
     if (coverage) {
       const total = result.text_diff.changes.length;
       semantic.append(node('p', `LLM giải thích ${total - coverage.unexplained_indices.length}/${total} vùng thay đổi.`));
-      for (const index of coverage.unexplained_indices) {
-        const region = result.text_diff.changes[index];
-        semantic.append(node('p', `Vùng ${index + 1} cần review · Trước: ${region.old_text || '—'} · Sau: ${region.new_text || '—'}`, 'review-reason'));
+      if (coverage.regions) {
+        const selected = new Set(coverage.points.flatMap(point => point.region_ids || []));
+        semantic.append(node('p', `Đã liên kết bằng chứng ${selected.size}/${coverage.regions.length} phần của vùng thay đổi.`, 'source'));
+        for (const region of coverage.regions.filter(r => !selected.has(r.region_id))) {
+          semantic.append(node('p', `Phần ${region.region_id} (vùng ${region.text_diff_index + 1}) cần review · Trước: ${region.old_text || '—'} · Sau: ${region.new_text || '—'}`, 'review-reason'));
+        }
+        for (const rejected of coverage.rejected_points || []) semantic.append(node('p', rejected, 'review-reason'));
+      } else {
+        for (const index of coverage.unexplained_indices) {
+          const region = result.text_diff.changes[index];
+          semantic.append(node('p', `Vùng ${index + 1} cần review · Trước: ${region.old_text || '—'} · Sau: ${region.new_text || '—'}`, 'review-reason'));
+        }
       }
     }
     const changes = result.semantic_diff?.changes || [];
@@ -442,8 +451,9 @@ function renderItem(result, warnings, identities, index) {
         aspectBox.append(node('p',aspect.field_group ? groups[aspect.field_group] || aspect.field_group : 'Chưa xác định nhóm tác động'));
         aspectBox.append(node('p',`Trước: ${valueLabel(aspect.old_value)} · Sau: ${valueLabel(aspect.new_value)}`));
         aspectBox.append(node('p',aspect.interpretation || 'Chưa có diễn giải.'));
-        const mapped = coverage?.points[index]?.text_diff_indices;
-        if (mapped?.length) aspectBox.append(node('p', `Vùng Text Diff ${mapped.map(i=>i+1).join(', ')}`, 'source'));
+        const mapped = coverage?.points[index];
+        if (mapped?.region_ids?.length) aspectBox.append(node('p', `Phần của vùng Text Diff: ${mapped.region_ids.join(', ')}`, 'source'));
+        else if (mapped?.text_diff_indices?.length) aspectBox.append(node('p', `Vùng Text Diff ${mapped.text_diff_indices.map(i=>i+1).join(', ')}`, 'source'));
         renderReview(aspectBox,aspect.needs_review,aspect.review_reason);
         renderEvidenceDetails(aspectBox,'Bằng chứng khía cạnh',aspect.evidence,identities);
         aspectBox.append(node('p',`Trích cũ: ${valueLabel(aspect.old_quote)} · Trích mới: ${valueLabel(aspect.new_quote)}`,'source'));
@@ -609,7 +619,7 @@ function renderReport(report, {autoSwitch = false, targetId = null} = {}) {
   if (semanticWarnings.size) {
     const changed = inScope.filter(({result}) => result.text_diff?.changes?.length);
     const completed = changed.filter(({result}) => ['LLM_LIVE_RESULT','LLM_MOCK_RESULT']
-      .includes(semanticWarnings.get(result.amendment.amendment_id)));
+      .includes(semanticWarnings.get(result.amendment.amendment_id)) && result.semantic_diff?.coverage?.points?.length > 0);
     const full = completed.filter(({result}) => result.semantic_diff?.coverage?.unexplained_indices?.length === 0);
     const skipped = new Set(['LLM_BUDGET_EXHAUSTED','LLM_CONFIG_MISSING','LLM_NEEDS_SOURCE',
       'LLM_DERIVED_UNSUPPORTED','LLM_INPUT_LIMIT']);
@@ -842,7 +852,8 @@ async function comparisonRequest(path, options) {
       if (response.ok && !stopped) {
         const status = await response.json();
         if (status.phase === 'SEMANTIC' && !stopped) {
-          processing.lastChild.textContent = ` LLM: ${status.finished}/${status.scheduled} mục đã xử lý · ${status.verified} có giải thích kèm trích dẫn khớp nguồn · ${status.eligible} mục đủ điều kiện.`;
+          processing.lastChild.textContent = ` LLM: ${status.finished}/${status.scheduled} mục đã xử lý · ${status.verified} có giải thích kèm trích dẫn khớp nguồn · ${status.eligible} mục đủ điều kiện.`
+            + (status.retry_total ? ` Đang thử lại ${status.retried}/${status.retry_total} mục.` : '');
         }
       }
     } catch { /* The comparison response remains authoritative. */ }

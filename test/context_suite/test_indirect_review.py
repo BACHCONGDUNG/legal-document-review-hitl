@@ -417,7 +417,7 @@ class SectionCitationConclusionTests(unittest.TestCase):
 
     def amend_article_14_with_model(self, answer):
         """Run the Điều 14 amendment with one scripted provider answer."""
-        def request(model, prompt, payload, deadline, *, transport=None):
+        def request(model, prompt, payload, deadline, *, transport=None, retry_transient=True):
             self.answers.append(payload)
             return answer
 

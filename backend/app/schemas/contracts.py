@@ -103,11 +103,25 @@ class SemanticDiffResult(TypedDict):
 class SemanticCoveragePoint(TypedDict):
     point_index: int
     text_diff_indices: list[int]
+    region_ids: NotRequired[list[str]]
+
+
+class SemanticRegion(TypedDict):
+    region_id: str
+    text_diff_index: int
+    old_start: int
+    old_end: int
+    old_text: str
+    new_start: int
+    new_end: int
+    new_text: str
 
 
 class SemanticCoverage(TypedDict):
     points: list[SemanticCoveragePoint]
     unexplained_indices: list[int]
+    regions: NotRequired[list[SemanticRegion]]
+    rejected_points: NotRequired[list[str]]
 
 class LegacyScoringResult(TypedDict):
     category: str

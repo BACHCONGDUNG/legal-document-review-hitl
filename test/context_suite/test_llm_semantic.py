@@ -1,5 +1,6 @@
 """Semantic model contract, fallback and actual report routing with synthetic DOCX."""
 import json
+from copy import deepcopy
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
@@ -73,7 +74,7 @@ class SemanticTests(unittest.TestCase):
         active = peak = 0
         calls = []
 
-        def request(_prompt, payload, _deadline):
+        def request(_prompt, payload, _deadline, **_kwargs):
             nonlocal active, peak
             with lock:
                 active += 1
@@ -114,7 +115,7 @@ class SemanticTests(unittest.TestCase):
         token = uuid4().hex
         app = create_app(settings=LIVE)
 
-        def request(*_):
+        def request(*_, **_kwargs):
             started.set()
             if not release.wait(10):
                 raise ModelError('LLM_TIMEOUT')
@@ -137,6 +138,70 @@ class SemanticTests(unittest.TestCase):
                 response = pending.result(timeout=10)
             self.assertEqual(response.status_code, 200)
             self.assertEqual(client.get(f'/api/demo/semantic-progress/{token}').json(), {'phase': 'INACTIVE'})
+
+    def test_long_added_unit_uses_union_of_source_regions_and_keeps_valid_points(self):
+        text = 'Điều 2a. Bổ sung nghĩa vụ ' + ' '.join(f'Người nộp hồ sơ phải lưu tài liệu số {i}.' for i in range(60))
+        model = SemanticModel.from_settings({**LIVE, 'HCI_SEMANTIC_MAX_RETRIES': '0'})
+
+        def reply(_prompt, payload, _deadline, **_kwargs):
+            self.assertGreater(len(payload['regions']), 6)
+            self.assertTrue(all(len(r['new_text']) <= 280 for r in payload['regions']))
+            ids = [r['region_id'] for r in payload['regions']]
+            return json.dumps({'kind': 'CONTENT', 'points': [
+                {'group': 'RIGHTS_DUTIES_ACTIONS', 'region_ids': ids[:3], 'explanation': 'Đề xuất thứ nhất.', 'context_indices': []},
+                {'group': 'RIGHTS_DUTIES_ACTIONS', 'region_ids': ['invented'], 'explanation': 'Sai mã.', 'context_indices': []},
+                {'group': 'RIGHTS_DUTIES_ACTIONS', 'region_ids': ids[3:], 'explanation': 'Đề xuất thứ hai.', 'context_indices': []}]})
+
+        with patch.object(SemanticModel, 'request', side_effect=reply):
+            report = self.compare([BEFORE[0]], 'Bổ sung Điều 2a vào sau Điều 2:', f'“{text}”', mode=model)
+        row, = report['results']
+        self.assertGreater(len(row['text_diff']['changes'][0]['new_text']), 320)
+        coverage = row['semantic_diff']['coverage']
+        self.assertEqual(coverage['unexplained_indices'], [])
+        self.assertEqual(len(coverage['points']), 2)
+        self.assertIn('UNKNOWN_OR_DUPLICATE_REGION_ID', coverage['rejected_points'][0])
+        self.assertEqual(len(row['semantic_diff']['changes'][0]['aspects']), 2)
+        self.assertTrue(row['semantic_diff']['needs_review'])
+        tampered = deepcopy(report)
+        tampered['results'][0]['semantic_diff']['coverage']['regions'][0]['new_start'] += 1
+        with self.assertRaisesRegex(ValueError, 'Semantic regions'):
+            validate_report(tampered)
+
+    def test_partial_long_region_is_not_complete_and_retry_budget_is_bounded(self):
+        text = 'Điều 2a. Bổ sung nghĩa vụ ' + ' '.join(f'Người nộp hồ sơ phải lưu tài liệu số {i}.' for i in range(40))
+        model = SemanticModel.from_settings({**LIVE, 'HCI_SEMANTIC_MAX_CALLS': '2', 'HCI_SEMANTIC_MAX_RETRIES': '1'})
+        attempts = []
+
+        def reply(_prompt, payload, _deadline, **kwargs):
+            attempts.append(kwargs['retry_transient'])
+            if len(attempts) == 1:
+                raise ModelError('LLM_TIMEOUT', 'REQUEST_DEADLINE')
+            return json.dumps({'kind': 'CONTENT', 'points': [{'group': 'RIGHTS_DUTIES_ACTIONS',
+                'region_ids': [payload['regions'][0]['region_id']], 'explanation': 'Đề xuất một phần.', 'context_indices': []}]})
+
+        with patch.object(SemanticModel, 'request', side_effect=reply):
+            report = self.compare([BEFORE[0]], 'Bổ sung Điều 2a vào sau Điều 2:', f'“{text}”', mode=model)
+        row, = report['results']
+        coverage = row['semantic_diff']['coverage']
+        self.assertEqual(attempts, [False, False])
+        self.assertEqual(coverage['unexplained_indices'], [0])
+        self.assertEqual(coverage['points'][0]['text_diff_indices'], [])
+        self.assertEqual(len(coverage['points'][0]['region_ids']), 1)
+        self.assertIn('REQUEST_DEADLINE', next(w['message'] for w in report['warnings'] if w['code'] == 'LLM_LIVE_RESULT'))
+
+    def test_region_offsets_preserve_repeated_text_and_independent_long_replacement_parts(self):
+        from backend.app.change_analysis.text_diff import semantic_regions
+        old, new = 'abc ' * 200, 'new ' * 110
+        diff = {'changes': [{'old_start': 11, 'old_end': 11 + len(old), 'old_text': old,
+                             'new_start': 17, 'new_end': 17 + len(new), 'new_text': new}]}
+        regions = semantic_regions(diff)
+        self.assertEqual(''.join(r['old_text'] for r in regions), old)
+        self.assertEqual(''.join(r['new_text'] for r in regions), new)
+        self.assertEqual(len({r['region_id'] for r in regions}), len(regions))
+        for r in regions:
+            self.assertEqual(r['old_text'], old[r['old_start'] - 11:r['old_end'] - 11])
+            self.assertEqual(r['new_text'], new[r['new_start'] - 17:r['new_end'] - 17])
+            self.assertLessEqual(max(len(r['old_text']), len(r['new_text'])), 280)
 
     def test_grounded_condition_change_is_distinct_from_wording(self):
         before = '1. Cơ quan phải lập biên bản khi nhận hồ sơ.'
@@ -250,7 +315,7 @@ class SemanticTests(unittest.TestCase):
         bases, s = source_docx()
         seen = []
 
-        def fake_request(_model, _instruction, payload, _deadline):
+        def fake_request(_model, _instruction, payload, _deadline, **_kwargs):
             seen.append(payload)
             current = NUMBERS[0] in payload['instruction']['quote'] or BEFORE[0] == payload['before']['quote']
             if current:
