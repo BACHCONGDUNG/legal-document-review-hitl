@@ -107,6 +107,12 @@ def validate_report(report: ComparisonReport):
             points = coverage['points']
             mapped = {index for point in points for index in point['text_diff_indices']}
             missing = coverage['unexplained_indices']
+            if 'region_reviews' in coverage:
+                reviews = coverage['region_reviews']
+                if [review['index'] for review in reviews] != missing or any(
+                    not review['question'].strip() for review in reviews
+                ):
+                    raise ValueError('Review questions must match unexplained regions')
             regions = coverage.get('regions')
             if regions is not None:
                 if diff is None or regions != semantic_regions(diff):
@@ -143,6 +149,10 @@ def validate_report(report: ComparisonReport):
                     raise ValueError('Aspect warning must propagate to change')
                 if not aspect['needs_review'] and not aspect['evidence']:
                     raise ValueError('Resolved aspect requires source evidence')
+                if aspect.get('impact_rule') and (
+                    not aspect.get('affected_party') or not aspect.get('impact_reason') or not aspect['needs_review']
+                ):
+                    raise ValueError('Impact proposal requires an affected party, rationale and review')
             if change['needs_review'] and not semantic['needs_review']:
                 raise ValueError('Change warning must propagate to semantic result')
             if change['is_meaningful_change'] is None and not change['needs_review']:

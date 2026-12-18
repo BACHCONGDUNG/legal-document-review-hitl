@@ -5,13 +5,20 @@ import json
 import re
 from pathlib import Path
 import socket
+from tempfile import TemporaryDirectory
 from threading import Thread
 from time import monotonic, sleep
+from unittest.mock import patch
 
 from playwright.sync_api import expect, sync_playwright
 import uvicorn
 
 from backend.shared_demo import create_app
+from backend.app.change_analysis.semantic_provider import SemanticModel
+from test.context_suite.test_llm_semantic import (
+    FEE_AFTER, FEE_BEFORE, FEE_REVIEW, LIVE, NUMBERS, answer, fee_review_answer,
+)
+from test.demo_suite.test_web_demo import docx
 
 REQUEST_TIMEOUT_MS = 120000
 
@@ -47,6 +54,45 @@ def serve_app(app, port=0):
 
 def dot_number(value):
     return f'{value:,}'.replace(',', '.')
+
+
+def check_fee_conclusion(page):
+    number = NUMBERS[0]
+    v1 = docx(f'Số: {number}', 'Điều 2. Quy định thử nghiệm', FEE_BEFORE)
+    amendment = docx(f'Điều 1. Sửa đổi một số điều của Nghị định số {number}',
+                     'Sửa đổi khoản 1 Điều 2 như sau:', f'“{FEE_AFTER}”')
+
+    def upload(name, content):
+        return dict(name=name, mimeType='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    buffer=content)
+
+    assessed_answer = answer(
+        'RIGHTS_DUTIES_ACTIONS', FEE_BEFORE, FEE_AFTER,
+        explanation='Bản mới bổ sung bên được ủy quyền vào nhóm phải nộp phí.',
+        affected_party='bên được ủy quyền', impact_rule='SUBSTANTIAL_CHANGE',
+        impact_reason='Bản cũ nêu khách hàng thường xuyên. Bản mới thêm bên được ủy quyền.')
+    with TemporaryDirectory() as runtime, patch('backend.shared_demo.load_catalog', return_value=[]), patch.object(
+            SemanticModel, 'request', side_effect=[fee_review_answer(), assessed_answer]):
+        with serve_app(create_app(settings=LIVE, runtime=Path(runtime))) as base:
+            for assessed in (False, True):
+                page.goto(base)
+                page.locator('#s-file').set_input_files(upload('s.docx', amendment))
+                page.locator('#v1-file').set_input_files(upload('v1.docx', v1))
+                page.get_by_role('button', name='Bắt đầu đối chiếu', exact=True).click()
+                conclusion = page.locator('#report-items .item-conclusion')
+                expect(conclusion.get_by_role('heading', name='Kết luận và mức tác động')).to_be_visible()
+                if assessed:
+                    expect(conclusion).to_contain_text('1/1 vùng thay đổi')
+                    expect(conclusion).to_contain_text('Ai chịu tác động · bên được ủy quyền')
+                    expect(conclusion).to_contain_text('Mức tác động đề xuất · Cao')
+                    expect(conclusion.locator('.conclusion-pair dd')).to_have_text([FEE_BEFORE, FEE_AFTER])
+                else:
+                    expect(conclusion).to_contain_text('0/1 vùng thay đổi')
+                    expect(conclusion).to_contain_text('Điểm cần rà soát')
+                    expect(conclusion).to_contain_text(FEE_REVIEW)
+                    expect(conclusion).to_contain_text('Chưa xác định mức tác động')
+                    expect(conclusion.locator('.conclusion-pair')).to_contain_text('bên được ủy quyền')
+                    expect(conclusion.locator('.semantic-aspect, .score-entry')).to_have_count(0)
 
 
 def check_semantic_statuses(page, base):
@@ -447,6 +493,7 @@ def main():
         page.on('pageerror', lambda error: page_errors.append(str(error)))
         try:
             result = check(page, base, graph, args.output_dir, verify_semantic=bool(args.semantic_cases))
+            check_fee_conclusion(page)
             if page_errors:
                 raise AssertionError(page_errors)
         except Exception:

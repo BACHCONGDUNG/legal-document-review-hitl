@@ -32,6 +32,16 @@ LIVE = {'HCI_SEMANTIC_MODE': 'live', 'HCI_SEMANTIC_PROVIDER': 'groq',
         'HCI_SEMANTIC_MODEL': 'test-model', 'HCI_SEMANTIC_API_KEY': 'synthetic-test-key'}
 
 
+FEE_BEFORE = '1. Khách hàng thường xuyên phải nộp phí.'
+FEE_AFTER = '1. Khách hàng thường xuyên và bên được ủy quyền phải nộp phí.'
+FEE_REVIEW = ('Đối chiếu quy định thu phí của bản cũ để xác định bên được ủy quyền '
+              'đã thuộc diện nộp phí hay mới được bổ sung.')
+
+
+def fee_review_answer():
+    return json.dumps(dict(kind='REVIEW', points=[], region_reviews=[dict(index=0, question=FEE_REVIEW)]))
+
+
 def source_docx():
     bases = [docx(f'Số: {number}', 'Điều 2. Quy định thử nghiệm', text)
              for number, text in zip(NUMBERS, BEFORE)]
@@ -42,9 +52,10 @@ def source_docx():
     return bases, amendment
 
 
-def answer(group, old, new, kind='CONTENT', explanation='Đề xuất thay đổi yêu cầu đối với chủ thể trong đoạn.', context=()):
+def answer(group, old, new, kind='CONTENT', explanation='Đề xuất thay đổi yêu cầu đối với chủ thể trong đoạn.',
+           context=(), **fields):
     return json.dumps({'kind': kind, 'points': [{'group': group, 'old': old, 'new': new,
-                                               'explanation': explanation, 'context_indices': list(context)}]})
+                                               'explanation': explanation, 'context_indices': list(context), **fields}]})
 
 
 class SemanticTests(unittest.TestCase):
@@ -219,6 +230,50 @@ class SemanticTests(unittest.TestCase):
                          [('v1', 'khi nhận hồ sơ'), ('s', 'khi hồ sơ đầy đủ')])
         self.assertIsNone(result['scoring'][0]['significance'])
 
+    def test_one_unexplained_fee_region_has_review_question_and_no_score(self):
+        with patch.object(SemanticModel, 'request', return_value=fee_review_answer()) as request:
+            report = self.compare([FEE_BEFORE], 'Sửa đổi khoản 1 Điều 2 như sau:', f'“{FEE_AFTER}”',
+                                  mode=SemanticModel.from_settings(LIVE))
+        _, payload, _ = request.call_args.args
+        self.assertEqual((payload['before']['quote'], payload['after']['quote']), (FEE_BEFORE, FEE_AFTER))
+        row, = report['results']
+        self.assertEqual(len(row['text_diff']['changes']), 1)
+        semantic = row['semantic_diff']
+        self.assertEqual(semantic['coverage']['points'], [])
+        self.assertEqual(semantic['coverage']['unexplained_indices'], [0])
+        self.assertEqual(semantic['coverage']['region_reviews'], [dict(index=0, question=FEE_REVIEW)])
+        self.assertEqual(semantic['changes'], [])
+        self.assertEqual(row['scoring'], [])
+        self.assertIn('LLM_REVIEW_REQUIRED', [w['code'] for w in report['warnings']])
+
+    def test_supported_impact_proposals_and_unknown_party(self):
+        procedure_before = '1. Người nộp phải gửi hồ sơ qua cổng A.'
+        procedure_after = '1. Người nộp phải gửi hồ sơ qua cổng B.'
+        cases = [
+            (FEE_BEFORE, FEE_AFTER, 'RIGHTS_DUTIES_ACTIONS', 'bên được ủy quyền',
+             'SUBSTANTIAL_CHANGE', 'HIGH'),
+            (BEFORE[0], AFTER[0], 'TIME_QUANTITY', 'Cơ quan',
+             'SUBSTANTIAL_CHANGE', 'HIGH'),
+            (procedure_before, procedure_after, 'PROCEDURE_AUTHORITY', 'Người nộp',
+             'LIMITED_PROCEDURE', 'MEDIUM'),
+            (FEE_BEFORE, FEE_AFTER, 'RIGHTS_DUTIES_ACTIONS', 'Đơn vị tư vấn',
+             'SUBSTANTIAL_CHANGE', None),
+            (FEE_BEFORE, FEE_AFTER, 'RIGHTS_DUTIES_ACTIONS', 'bên được ủy quyền',
+             'CORE_REVERSAL', None),
+        ]
+        for before, after, group, party, rule, level in cases:
+            with self.subTest(group=group, party=party, rule=rule):
+                reply = answer(group, before, after, affected_party=party, impact_rule=rule,
+                               impact_reason=f'Đối chiếu “{before}” với “{after}”.')
+                with patch.object(SemanticModel, 'request', return_value=reply):
+                    report = self.compare([before], 'Sửa đổi khoản 1 Điều 2 như sau:', f'“{after}”',
+                                          mode=SemanticModel.from_settings(LIVE))
+                row, = report['results']
+                aspect, = row['semantic_diff']['changes'][0]['aspects']
+                self.assertEqual(aspect['affected_party'], None if party == 'Đơn vị tư vấn' else party)
+                self.assertEqual(row['scoring'][0]['significance'], level, row['scoring'])
+                self.assertTrue(row['scoring'][0]['needs_review'])
+
     def test_mock_add_repeal_wording_and_insufficient_source(self):
         mock = SemanticModel.from_settings({'HCI_SEMANTIC_MODE': 'mock'})
         cases = [
@@ -261,6 +316,18 @@ class SemanticTests(unittest.TestCase):
                                mode=SemanticModel.from_settings({'HCI_SEMANTIC_MODE': 'live'}))
         self.assertIn('LLM_CONFIG_MISSING', [w['code'] for w in missing['warnings']])
         self.assertIsNotNone(missing['results'][0]['text_diff'])
+
+    def test_missing_old_clause_does_not_call_model(self):
+        with patch.object(SemanticModel, 'request') as request:
+            report = self.compare([FEE_BEFORE], 'Sửa đổi khoản 2 Điều 2 như sau:',
+                                  f'“{FEE_AFTER.replace("1.", "2.", 1)}”',
+                                  mode=SemanticModel.from_settings(LIVE))
+        request.assert_not_called()
+        row, = report['results']
+        self.assertIsNone(row['amendment']['before_text'])
+        self.assertIsNone(row['text_diff'])
+        self.assertIsNone(row['scoring'])
+        self.assertIn('LLM_NEEDS_SOURCE', [w['code'] for w in report['warnings']])
 
     def test_partial_content_mapping_and_mixed_wording_never_scores_low(self):
         before = '1. Nộp đúng thởi hạn trong thời hạn 30 ngày.'
