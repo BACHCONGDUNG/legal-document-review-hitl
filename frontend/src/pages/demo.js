@@ -1477,6 +1477,68 @@ function renderSinglePairConclusion(report) {
   panel.append(card);
 }
 
+function renderDirectSummary(container, direct) {
+  if (!direct) return;
+  const block = node('section', null, 'direct-s-conclusion');
+  block.append(node('h3', 'Kết luận thay đổi trực tiếp của S'));
+  const stats = direct.statistics;
+  block.append(node('p', `S đã được đối chiếu với ${stats.targets_with_diff}/${stats.target_count} văn bản đích. Có ${stats.changed} vị trí thay đổi trong ${stats.compared} vị trí đã đối chiếu.`, 'meta'));
+  const incomplete = stats.semantic_partial + stats.semantic_unexplained + stats.rule_only;
+  if (stats.unresolved_instructions || stats.targets_with_diff < stats.target_count || incomplete) {
+    block.append(node('p', `Kết luận hiện tại phản ánh phần đã đối chiếu. Còn ${stats.unresolved_instructions} chỉ dẫn chưa xử lý và ${incomplete} vị trí chưa có giải thích LLM đầy đủ.`, 'review-reason'));
+  }
+  const operationText = Object.entries(stats.operations || {}).map(([key, count]) => `${operations[key] || key}: ${count}`);
+  const groupText = Object.entries(stats.groups || {}).sort((a,b) => b[1] - a[1]).map(([key, count]) => `${groups[key] || key}: ${count}`);
+  const levelText = Object.entries(stats.levels || {}).map(([key, count]) => `${impactLevels[key] || 'Chưa xác định'}: ${count}`);
+  const renderStatements = (parent, result) => {
+    if (!result?.statements?.length) {
+      parent.append(node('p', 'Chưa có nhận định đủ nguồn để tổng hợp.', 'review-reason'));
+      return;
+    }
+    const source = result.state === 'SUMMARIZED' ? 'LLM lựa chọn từ các nhận định bước 2'
+      : result.state === 'FALLBACK' ? 'Tổng hợp cục bộ do không thể dùng LLM' : 'Tổng hợp cục bộ';
+    const candidateNote = result.candidate_count != null && result.candidate_count < result.claim_count
+      ? ` · ${result.candidate_count} ứng viên từ kết luận từng đích` : '';
+    parent.append(node('p', `${source} · ${result.statements.length}/${result.claim_count} nhận định đủ điều kiện${candidateNote}`, 'source'));
+    for (const claim of result.statements) {
+      const entry = node('div', null, 'semantic-aspect');
+      entry.append(node('strong', [claim.target_id, claim.locator, groups[claim.group] || claim.group].filter(Boolean).join(' · ')),
+        node('p', claim.text));
+      if (claim.affected_party) entry.append(node('p', `Chủ thể: ${claim.affected_party}`));
+      if (claim.significance) entry.append(node('p', `Mức tác động theo rubric: ${impactLevels[claim.significance]}`));
+      else if (proposedImpact[claim.proposed_impact]) entry.append(node('p', `Mức tác động LLM đề xuất: ${proposedImpact[claim.proposed_impact]}`));
+      if (claim.needs_review) entry.append(node('p', 'Cần rà soát', 'review-reason'));
+      entry.append(makeJumpToDiffButton({targetId: claim.target_id, amendmentId: claim.amendment_id,
+        locator: claim.locator, label: `${claim.target_id} · ${claim.locator}`}));
+      parent.append(entry);
+    }
+  };
+  block.append(node('h4', 'Kết luận chung về S'));
+  renderStatements(block, direct.conclusion);
+  block.append(node('h4', 'Kết luận theo từng văn bản đích'));
+  for (const target of direct.targets || []) {
+    const detail = node('details');
+    detail.append(node('summary', `${target.target_id} · ${target.statistics.compared} vị trí đã đối chiếu`));
+    renderStatements(detail, target);
+    block.append(detail);
+  }
+  if (direct.pending_targets?.length) {
+    const pending = node('details');
+    pending.append(node('summary', `${direct.pending_targets.length} văn bản đích chưa có kết quả`));
+    for (const target of direct.pending_targets) pending.append(node('p', `${target.target_id} · ${target.reason || 'Cần chọn hoặc bổ sung V1'}`));
+    block.append(pending);
+  }
+  const details = node('details', null, 'direct-conclusion-statistics');
+  details.append(node('summary', 'Số liệu và độ bao phủ phân tích'),
+    node('p', `LLM đầy đủ: ${stats.semantic_full} · Một phần: ${stats.semantic_partial} · Chỉ quy tắc: ${stats.rule_only} · Chưa giải thích: ${stats.semantic_unexplained}`),
+    node('p', `${stats.needs_review} vị trí cần người rà soát.`));
+  if (operationText.length) details.append(node('p', 'Thao tác — ' + operationText.join(' · ')));
+  if (groupText.length) details.append(node('p', 'Nhóm thay đổi (số vị trí) — ' + groupText.join(' · ')));
+  if (levelText.length) details.append(node('p', 'Mức tác động theo rubric — ' + levelText.join(' · ')));
+  block.append(details);
+  container.append(block);
+}
+
 function renderAnalysisSummary(panel, report) {
   panel.replaceChildren();
   const summary = node('section',null,'result-card');
@@ -1484,8 +1546,6 @@ function renderAnalysisSummary(panel, report) {
     (acc, t) => acc + ((t.report?.results || []).filter(r => r.text_diff !== null).length),
     0
   );
-  const claimCount = report.indirect_conclusion?.statements?.length ?? 0;
-  const reviewProvisionCount = (report.indirect_impacts || []).length;
   const unresolvedCount = (report.unresolved_amendments || []).length;
   const isPartialCoverage = report.coverage.targets_with_diff < report.coverage.target_count
     || unresolvedCount > 0
@@ -1495,12 +1555,13 @@ function renderAnalysisSummary(panel, report) {
     node('h3','Báo cáo tổng hợp văn bản S'),
     node('p',report.amendment_document.filename,'source'),
     node('p',(labels[report.status] || report.status) + ' · ' + report.coverage.targets_with_diff
-      + '/' + report.coverage.target_count + ' đích có kết quả so sánh'),
-    node('p',`Tổng kết số liệu xác định: ${comparedPositions} vị trí đã đối chiếu chữ · ${report.coverage.targets_with_diff}/${report.coverage.target_count} văn bản đích · ${claimCount} nhận định kết luận cấp S (${reviewProvisionCount} quy định liên quan trong danh sách rà soát).`,'meta')
+      + '/' + report.coverage.target_count + ' đích có kết quả so sánh')
   );
   if (isPartialCoverage) {
     summary.append(node('p','Lưu ý phạm vi: kết quả hiện tại mới phản ánh các đích và phạm vi đã đối chiếu được; không diễn đạt kết quả một phần thành đã phân tích hết toàn bộ S.','review-reason'));
   }
+  if (report.direct_conclusion) renderDirectSummary(summary, report.direct_conclusion);
+  else summary.append(node('p', `${comparedPositions} vị trí đã đối chiếu chữ.`,'meta'));
   const modeText = state.config?.semantic_mode
     ? ({LLM_LIVE: 'LLM thật', LLM_MOCK: 'LLM mô phỏng (mock)', LLM_CONFIG_MISSING: 'Thiếu cấu hình LLM', LOCAL_BASELINE: 'Quy tắc cục bộ'}[state.config.semantic_mode] || state.config.semantic_mode)
     : 'Quy tắc cục bộ';

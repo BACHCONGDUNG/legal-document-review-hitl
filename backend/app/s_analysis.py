@@ -10,6 +10,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from .context.indirect_impact import summary as indirect_summary
+from .change_analysis.direct_conclusion import direct_report
 from .context.version_history import version_warnings
 from .s_scope import scope_warnings
 from .schemas.contracts import TargetRetrieval
@@ -74,6 +75,7 @@ class Analysis:
     comparisons: dict = field(default_factory=dict)
     latest_attempts: dict = field(default_factory=dict)
     indirect_conclusion: dict | None = None
+    direct_conclusion: dict | None = None
 
     def indirect_items(self):
         """Nhận định gián tiếp của mọi đích, theo đúng phạm vi đã rà soát trong báo cáo."""
@@ -216,6 +218,7 @@ class Analysis:
             'indirect_references': references,
             'indirect_summary': indirect_summary(impacts) if impacts else None,
             'indirect_conclusion': self.indirect_conclusion,
+            'direct_conclusion': direct_report(targets, self.direct_conclusion, unresolved),
             'status': 'PARTIAL' if useful else 'FAILED',
             'warnings': [{'code': code, 'message': message} for code, message in [
                 *scope_warnings(self.scope),
