@@ -591,7 +591,16 @@ function renderReport(report, {autoSwitch = false, targetId = null} = {}) {
   meta.append(node('p',`V1: ${report.base_document?.filename || ''} · S: ${report.amendment_document?.filename || ''}`,'meta'));
   meta.append(node('p',`Mã đối chiếu: ${report.comparison_id}`,'source'));
   const results = report.results || [], summary = $('#report-summary'); summary.replaceChildren();
-  for (const [value,label] of [[results.length,'Chỉ dẫn được ghi nhận'],[results.filter(r=>r.text_diff !== null).length,'Mục đã so sánh chữ'],[results.filter(r=>r.text_diff === null).length,'Mục chưa phân tích được']]) {
+  // Keep the position in S as each card's number, so a card reads the same in every target.
+  const indexed = results.map((result, index) => ({result, index}));
+  const inScope = indexed.filter(({result}) => !isOtherDocument(result));
+  const otherDocument = indexed.filter(({result}) => isOtherDocument(result));
+  // Statistics cover only the target being viewed: an instruction that S addresses to
+  // another document is not a failed comparison here.
+  for (const [value,label] of [[inScope.length,'Chỉ dẫn thuộc đích này'],
+    [inScope.filter(({result})=>result.text_diff !== null).length,'Mục đã so sánh chữ'],
+    [inScope.filter(({result})=>result.text_diff === null).length,'Mục chưa phân tích được'],
+    [otherDocument.length,'Chỉ dẫn thuộc đích khác']]) {
     const stat = node('div',undefined,'stat'); stat.append(node('strong',value),node('span',label)); summary.append(stat);
   }
   const issues = $('#report-issues'); issues.replaceChildren();
@@ -612,14 +621,28 @@ function renderReport(report, {autoSwitch = false, targetId = null} = {}) {
   }
   const items = $('#report-items'); items.replaceChildren();
   if (!results.length) addIssue(items,{message:'Chưa tạo được mục phân tích. Hãy xem lỗi/cảnh báo phía trên; kết quả này không có nghĩa là văn bản không thay đổi.'});
-  results.forEach((result,index)=>items.append(renderItem(result,report.warnings || [],identities,index)));
+  else if (!inScope.length) addIssue(items,{message:'Không có chỉ dẫn nào của S áp dụng cho đích này. Các chỉ dẫn đã ghi nhận đều thuộc văn bản đích khác, xem mục thu gọn bên dưới.'});
+  inScope.forEach(({result,index})=>items.append(renderItem(result,report.warnings || [],identities,index)));
+  const viewedTarget = state.lookup ? state.activeDiffTargetId : null;
+  const unresolvedHere = [], unresolvedElsewhere = [];
+  for (const item of state.lookup?.unresolved_amendments || []) {
+    // An entry with an operation is already a card: above for this target, in the folded
+    // block below for another one. Only entries without a card are listed separately.
+    if (!item.target_id) unresolvedHere.push(item);
+    else if (item.amendment_id) continue;
+    else if (item.target_id === viewedTarget) unresolvedHere.push(item);
+    else unresolvedElsewhere.push(item);
+  }
+  if (otherDocument.length || unresolvedElsewhere.length) {
+    items.append(renderOtherDocumentBlock(otherDocument, unresolvedElsewhere, report.warnings || [], identities, viewedTarget));
+  }
 
-  // Also show unresolved S-level instructions when in S-analysis mode so Step 2 surfaces all unresolved directives
-  if (state.lookup?.unresolved_amendments?.length) {
+  // S-level instructions with no target yet stay visible in every target for review.
+  if (unresolvedHere.length) {
     const unresolvedWrap = node('details', undefined, 'unresolved-s-block');
     unresolvedWrap.open = true;
-    unresolvedWrap.append(node('summary', `${state.lookup.unresolved_amendments.length} chỉ dẫn trong S chưa đối chiếu được (giữ nguyên cùng lý do)`));
-    for (const item of state.lookup.unresolved_amendments) {
+    unresolvedWrap.append(node('summary', `${unresolvedHere.length} chỉ dẫn trong S chưa xác định được đích hoặc chưa đối chiếu được (giữ nguyên cùng lý do)`));
+    for (const item of unresolvedHere) {
       const box = node('div', undefined, 'report-issue');
       const label = [item.target_id, item.target_locator].filter(Boolean).join(' · ');
       if (label) box.append(node('strong', label));
@@ -641,6 +664,59 @@ function renderReport(report, {autoSwitch = false, targetId = null} = {}) {
     stepNotice('Đã có kết quả đối chiếu đầu tiên — tự động chuyển sang bước Trước – sau. Bạn có thể quay lại Tài liệu để đối chiếu thêm các đích khác.');
     setActiveStep('diff', {preserveScroll: true, restoreY: 0});
   }
+}
+
+function isOtherDocument(result) {
+  return result?.amendment?.applicability === 'OTHER_DOCUMENT';
+}
+
+// Instructions S addresses to another document, folded away from the target being viewed.
+// Their cards keep their operation ids, so a jump from the conclusion can still open them.
+function renderOtherDocumentBlock(results, unresolved, warnings, identities, viewedTarget) {
+  const block = node('details', undefined, 'other-target-block');
+  const total = results.length + unresolved.length;
+  block.append(node('summary', `${total} chỉ dẫn thuộc văn bản đích khác · không tính là lỗi đối chiếu của đích này`));
+  block.append(node('p', 'S có các chỉ dẫn sửa văn bản khác với V1 đang xem'
+    + (viewedTarget ? ` (${viewedTarget})` : '')
+    + '. Chúng được đối chiếu khi chọn đúng văn bản đích đó ở thanh chọn đích phía trên, nên ở đây chỉ được liệt kê để tra cứu.',
+    'review-reason'));
+  // The linker stores document numbers in lower case; match targets regardless of case.
+  const sameNumber = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+  const groups = new Map();
+  const groupOf = name => {
+    const target = name ? (state.lookup?.targets || []).find(t => sameNumber(t.target_id, name) || sameNumber(t.document_number, name)) : null;
+    const key = String(target?.document_number || name || 'Văn bản khác chưa rõ số hiệu');
+    if (!groups.has(key.toLowerCase())) groups.set(key.toLowerCase(), {name: key, target, results: [], unresolved: []});
+    return groups.get(key.toLowerCase());
+  };
+  for (const entry of results) groupOf(entry.result.amendment.target_document).results.push(entry);
+  for (const item of unresolved) groupOf(item.target_id).unresolved.push(item);
+  for (const group of groups.values()) {
+    const {name, target} = group;
+    const section = node('section', undefined, 'other-target-group');
+    section.append(node('h4', `${name} · ${group.results.length + group.unresolved.length} chỉ dẫn`));
+    if (target) {
+      const open = node('button', `Xem đối chiếu của ${target.document_number} →`, 'secondary compact-btn');
+      open.type = 'button';
+      open.addEventListener('click', () => {
+        state.activeDiffTargetId = target.target_id;
+        if (target.report) renderReport(target.report, {autoSwitch: false, targetId: target.target_id});
+        else renderEmptyTargetDiff(target);
+      });
+      section.append(open);
+    }
+    group.results.forEach(({result, index}) => section.append(renderItem(result, warnings, identities, index)));
+    for (const item of group.unresolved) {
+      const box = node('div', undefined, 'report-issue');
+      const label = [item.target_id, item.target_locator].filter(Boolean).join(' · ');
+      if (label) box.append(node('strong', label));
+      box.append(node('p', item.detail || item.reason || 'Chưa phân giải được chỉ dẫn.', 'review-reason'));
+      if (item.instruction) appendInstructionSource(box, item.instruction);
+      section.append(box);
+    }
+    block.append(section);
+  }
+  return block;
 }
 
 function showReport(report, {withContext = true, autoSwitch = false, targetId = null} = {}) {
@@ -685,6 +761,10 @@ function jumpToDiffEvidence({targetId = null, targetNumber = null, amendmentId =
     matchCard = cards.find(c => locatorKey(c.dataset.targetLocator) === wanted);
   }
   if (matchCard) {
+    // A card folded under "thuộc văn bản đích khác" must be opened before it can be shown.
+    for (let folded = matchCard.closest('details'); folded; folded = folded.parentElement?.closest('details')) {
+      folded.open = true;
+    }
     matchCard.classList.add('jump-highlight');
     matchCard.scrollIntoView({behavior: 'smooth', block: 'center'});
     return;

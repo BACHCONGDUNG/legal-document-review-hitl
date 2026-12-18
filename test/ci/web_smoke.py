@@ -319,6 +319,7 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
     candidate.get_by_role('button', name='Dùng phiên bản này').first.click()
     expect(page.get_by_role('heading', name='Báo cáo đối chiếu')).to_be_visible(timeout=REQUEST_TIMEOUT_MS)
     expect(page.locator('#report-items')).not_to_be_empty(timeout=REQUEST_TIMEOUT_MS)
+    check_target_scoped_report(page)
     page.locator('#step-tab-documents').click()
     expect(candidate).to_contain_text('Đã có báo cáo', timeout=REQUEST_TIMEOUT_MS)
     expect(missing).to_contain_text('Kho chưa có V1 cho đích này. Hãy bổ sung file nếu có.',
@@ -393,6 +394,39 @@ def check(page, base, graph, evidence_dir, *, verify_semantic=False):
                 multi_target_s='01_2017_NĐ-CP', retained_target='43/2014/NĐ-CP',
                 missing_v1_targets=['44/2014/NĐ-CP','47/2014/NĐ-CP'],
                 screenshots=['tuananh-s-case02-report.png','tuananh-s-multi-target-missing-v1.png'])
+
+
+def check_target_scoped_report(page):
+    """Step 2 lists the instructions of the target on screen, and counts only those.
+
+    One report carries every instruction of S, so an instruction S addresses to another
+    document would otherwise be listed here and counted as a failed comparison of this V1.
+    """
+    scope = page.evaluate("""() => {
+        const items = document.querySelector('#report-items');
+        const elsewhere = card => [...card.querySelectorAll('.badge')]
+            .some(badge => badge.textContent.includes('Văn bản khác'));
+        const listed = [...items.querySelectorAll(':scope > article.result-card')];
+        const block = items.querySelector('.other-target-block');
+        const folded = block ? [...block.querySelectorAll('article.result-card')] : [];
+        return {
+            listed: listed.length,
+            listed_elsewhere: listed.filter(elsewhere).length,
+            folded: folded.length,
+            folded_elsewhere: folded.filter(elsewhere).length,
+            summary: block ? block.querySelector('summary').textContent : '',
+            open: block ? block.open : None_,
+            stats: [...document.querySelectorAll('#report-summary .stat strong')].map(e => e.textContent),
+        };
+    }""".replace('None_', 'null'))
+    assert scope['listed_elsewhere'] == 0, scope
+    assert scope['folded'] == scope['folded_elsewhere'], scope
+    assert scope['stats'][0] == str(scope['listed']), scope
+    assert scope['stats'][3] == str(scope['folded']), scope
+    if scope['folded']:
+        assert scope['open'] is False, scope
+        assert re.fullmatch(r'\d+ chỉ dẫn thuộc văn bản đích khác · .+', scope['summary']), scope
+    return scope
 
 
 def main():
