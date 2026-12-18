@@ -73,6 +73,8 @@ def plan(text, quote):
         return None
     if len(specs) == 1:
         op, key = specs[0]
+        # Ordinary single-point instructions and single AMEND clauses use the existing linker.
+        # Extended point labels need atomic handling; single ADD/REPEAL clauses do too.
         if not (key[2] and len(key[2]) > 1) and (op == 'AMEND' or key[2] is not None):
             return None
     # Never split overlapping parent/child operations in one instruction.

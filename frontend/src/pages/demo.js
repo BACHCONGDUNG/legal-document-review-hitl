@@ -782,7 +782,7 @@ function locatorKey(text) {
   const article = /Điều\s+(\d+[a-zđ]?)/i.exec(source)?.[1];
   if (!article) return '';
   const clause = /khoản\s+(\d+[a-zđ]?)/i.exec(source)?.[1] || '';
-  const point = /điểm\s+([a-zđ])\b/i.exec(source)?.[1] || '';
+  const point = /điểm\s+(\d+\.\d+|[a-zđ]\d*)\b/i.exec(source)?.[1] || '';
   return [article, clause, point].join('/').toLowerCase();
 }
 

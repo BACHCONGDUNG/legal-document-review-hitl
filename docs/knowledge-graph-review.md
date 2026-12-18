@@ -123,6 +123,12 @@ Ba cặp `SUPPORTED`, tám cặp `REJECTED` và 11 cặp `NEEDS_REVIEW` là 22 q
 
 Trong đợt rà soát theo mẫu, cả tám ca ngoài pilot khớp kỳ vọng, gồm một ca đủ căn cứ, hai ca bị loại và năm ca cần rà soát. Bốn ca pilot RG-04, RG-05, RG-06 và BLDS-319 đạt ở lượt kiểm tra riêng.
 
+### Duyệt lại AT-05 và cập nhật địa chỉ
+
+Quy định kèm theo Quyết định 19/2011/QĐ-UBND có Điều 1, khoản 1 (Phạm vi điều chỉnh), tiếp theo là các nhãn 1.1., 1.2., 1.3. Duyệt địa chỉ AT-05 thành Điều 1 / khoản 1 / điểm 1.1. `source_item` chỉ giữ nhãn nguồn tương ứng với `point` và không tạo thêm cấp địa chỉ. Giữ nguyên hash DOCX, block:33 và khoảng ký tự của bằng chứng.
+
+Sau khi hợp nhất thay đổi parser nhận diện điểm dạng số hoặc chữ kèm số, **bắt buộc dựng lại cả `runtime/kg-direct` và `runtime/kg-semantic` từ cùng bản mã và cùng kho DOCX** trước khi sử dụng UI. Các địa chỉ điều khoản cũ có thể lệch với địa chỉ hiện tại, ảnh hưởng đến dẫn chiếu và tác động gián tiếp.
+
 ### Chạy toàn kho và mở UI
 
 Chạy từ gốc repo với Python 3.11 trở lên và các thư viện trong `requirements-demo.txt`. Chọn thư mục đầu ra mới cho mỗi lần dựng. Hai CLI mặc định đọc DOCX và danh mục CSV trong `data/legal-dataset-study/data`. Dựng cả hai kết quả từ cùng một checkout và giữ nguyên dữ liệu nguồn trong lúc chạy.
