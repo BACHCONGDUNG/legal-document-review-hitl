@@ -34,11 +34,12 @@ class SemanticModel:
     provider: str = ''
     model: str = ''
     key: str = field(default='', repr=False)
-    max_calls: int = 4
-    input_bytes: int = 10000
-    output_tokens: int = 700
-    timeout: int = 10
+    max_calls: int = 100
+    input_bytes: int = 16000
+    output_tokens: int = 1200
+    timeout: int = 30
     base_url: str = ''
+    workers: int = 4
 
     @classmethod
     def from_settings(cls, settings):
@@ -56,16 +57,18 @@ class SemanticModel:
             return cls(mode='LLM_CONFIG_MISSING')
         try:
             bounds = [(int(settings.get(f'HCI_SEMANTIC_{name}', default)), low, high)
-                      for name, default, low, high in [('MAX_CALLS', 4, 1, 8),
-                          ('INPUT_BYTES', 10000, 2500, 16000), ('OUTPUT_TOKENS', 700, 200, 1200),
-                          ('TIMEOUT_SECONDS', 10, 1, 15)]]
+                      for name, default, low, high in [('MAX_CALLS', 100, 1, 200),
+                          ('INPUT_BYTES', 16000, 2500, 16000), ('OUTPUT_TOKENS', 1200, 200, 1200),
+                          ('TIMEOUT_SECONDS', 30, 1, 60), ('WORKERS', 4, 1, 8)]]
         except ValueError:
             return cls(mode='LLM_CONFIG_MISSING')
         if any(not low <= value <= high for value, low, high in bounds) or not key.isascii() or any(
             char.isspace() for char in key
         ):
             return cls(mode='LLM_CONFIG_MISSING')
-        return cls('LLM_LIVE', provider, model, key, *(value for value, _, _ in bounds), base_url=base_url)
+        max_calls, input_bytes, output_tokens, timeout, workers = (value for value, _, _ in bounds)
+        return cls('LLM_LIVE', provider, model, key, max_calls, input_bytes, output_tokens,
+                   timeout, base_url=base_url, workers=workers)
 
     def request(self, instruction, payload, deadline, *, transport=None):
         prompt = json.dumps(payload, ensure_ascii=False, separators=(',', ':'))

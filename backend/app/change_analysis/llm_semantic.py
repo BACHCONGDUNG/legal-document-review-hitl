@@ -1,5 +1,7 @@
 """Build source-scoped model input and project checked decisions into SemanticDiffResult."""
-from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextvars import ContextVar
+from math import ceil
 import json
 import re
 from time import monotonic
@@ -256,51 +258,115 @@ def project_answer(answer, item, diff, sides, documents, context=()):
     return result
 
 
+semantic_progress = ContextVar('semantic_progress', default=None)
+
+
 class SemanticRun:
-    """One bounded model budget for an entire target comparison."""
+    """Plan one bounded batch after local comparison and evidence validation."""
 
     def __init__(self, model, deadline):
         self.model = model
+        # Reserve time for scoring and assembly of the report.
         self.deadline = deadline - 3
-        self.calls = 0
-        self.model_deadline = None
 
-    def analyze(self, item, diff, documents: Mapping, baseline, warnings):
-        if not self.model or self.model.mode == 'LOCAL_BASELINE' or item['applicability'] == 'OTHER_DOCUMENT':
-            return baseline
-        try:
-            if self.model.mode == 'LLM_CONFIG_MISSING':
-                raise ModelError('LLM_CONFIG_MISSING')
-            if diff is None:
-                raise ModelError('LLM_NEEDS_SOURCE')
-            if not diff['changes']:
-                return baseline
-            if item['after_basis'] == 'DERIVED':
-                raise ModelError('LLM_DERIVED_UNSUPPORTED')
-            sides = source_sides(item, documents)
-            payload = model_input(item, diff, documents, sides)
-            if self.model.mode == 'LLM_MOCK':
-                answer = _mock(item)
+    @staticmethod
+    def _failure(row, code):
+        result = row['semantic_diff']
+        if result is not None:
+            result = dict(result, needs_review=True,
+                          review_reason=' '.join(filter(None, [result['review_reason'], MESSAGES[code]])))
+        diff = row['text_diff']
+        if diff is not None:
+            if result is None:
+                result = dict(amendment_id=row['amendment']['amendment_id'], changes=[],
+                              needs_review=True, review_reason=MESSAGES[code])
+            result['coverage'] = dict(points=[], unexplained_indices=list(range(len(diff['changes']))))
+        return result, code
+
+    def analyze_rows(self, rows, documents, warnings):
+        if not self.model or self.model.mode == 'LOCAL_BASELINE':
+            return
+        # Prepare in priority order. Unsupported or unchanged operations do not
+        # spend the provider-call budget. Each worker receives only its own sources.
+        jobs, outcomes = [], {}
+        for index, row in enumerate(rows):
+            item, diff = row['amendment'], row['text_diff']
+            if item['applicability'] == 'OTHER_DOCUMENT':
+                continue
+            try:
+                if self.model.mode == 'LLM_CONFIG_MISSING':
+                    raise ModelError('LLM_CONFIG_MISSING')
+                if diff is None:
+                    raise ModelError('LLM_NEEDS_SOURCE')
+                if not diff['changes']:
+                    continue
+                if item['after_basis'] == 'DERIVED':
+                    raise ModelError('LLM_DERIVED_UNSUPPORTED')
+                sides = source_sides(item, documents)
+                payload = model_input(item, diff, documents, sides)
+                jobs.append((index, sides, payload))
+            except (ModelError, ValueError) as exc:
+                # Source validation fails before any provider call.
+                code = self._error_code(exc) if isinstance(exc, ModelError) else 'LLM_NEEDS_SOURCE'
+                outcomes[index] = self._failure(row, code)
+
+        if self.model.mode == 'LLM_MOCK':
+            allowed = jobs
+        else:
+            allowed = jobs[:self.model.max_calls]
+            for index, _, _ in jobs[self.model.max_calls:]:
+                outcomes[index] = self._failure(rows[index], 'LLM_BUDGET_EXHAUSTED')
+        progress = semantic_progress.get()
+        finished = verified = 0
+        if progress is not None:
+            progress(eligible=len(jobs), scheduled=len(allowed), finished=finished, verified=verified)
+
+        def record(index, outcome):
+            nonlocal finished, verified
+            outcomes[index] = outcome
+            finished += 1
+            verified += outcome[1] in ('LLM_LIVE_RESULT', 'LLM_MOCK_RESULT')
+            if progress is not None:
+                progress(eligible=len(jobs), scheduled=len(allowed), finished=finished, verified=verified)
+
+        if allowed:
+            workers = min(self.model.workers, len(allowed)) if self.model.mode == 'LLM_LIVE' else 1
+            # A batch is sized by the number of eligible operations and bounded
+            # by the remaining comparison deadline, with a per-call timeout.
+            batch_deadline = min(self.deadline, monotonic() + ceil(len(allowed) / workers) * (self.model.timeout + 1))
+
+            def execute(job):
+                index, sides, payload = job
+                row = rows[index]
+                item = row['amendment']
+                try:
+                    answer = (_mock(item) if self.model.mode == 'LLM_MOCK'
+                              else self.model.request(PROMPT, payload, batch_deadline))
+                    result = project_answer(answer, item, row['text_diff'], sides, documents,
+                                            payload['context_evidence'])
+                    return index, (result, f'{self.model.mode}_RESULT')
+                except (ModelError, ValueError) as exc:
+                    return index, self._failure(row, self._error_code(exc))
+
+            if workers == 1:
+                for job in allowed:
+                    record(*execute(job))
             else:
-                if self.model_deadline is None:
-                    self.model_deadline = min(self.deadline, monotonic() + 25)
-                if self.calls >= self.model.max_calls or self.model_deadline <= monotonic():
-                    raise ModelError('LLM_BUDGET_EXHAUSTED')
-                self.calls += 1
-                answer = self.model.request(PROMPT, payload, self.model_deadline)
-            result = project_answer(answer, item, diff, sides, documents, payload['context_evidence'])
-            code = f'{self.model.mode}_RESULT'
-        except (ModelError, ValueError) as exc:
-            code = str(exc) if isinstance(exc, ModelError) and str(exc) in MESSAGES else 'LLM_SOURCE_REJECTED'
-            result = (dict(baseline, needs_review=True,
-                           review_reason=' '.join(filter(None, [baseline['review_reason'], MESSAGES[code]])))
-                      if baseline is not None else None)
-            if diff is not None:
-                if result is None:
-                    result = dict(amendment_id=item['amendment_id'], changes=[],
-                                  needs_review=True, review_reason=MESSAGES[code])
-                result['coverage'] = dict(points=[], unexplained_indices=list(range(len(diff['changes']))))
-        warning = issue('semantic', code, MESSAGES[code])
-        warning['amendment_id'] = item['amendment_id']
-        warnings.append(warning)
-        return result
+                with ThreadPoolExecutor(max_workers=workers, thread_name_prefix='hci-semantic') as executor:
+                    futures = [executor.submit(execute, job) for job in allowed]
+                    for future in as_completed(futures):
+                        record(*future.result())
+
+        # Restore deterministic warning and report ordering after parallel calls.
+        for index, row in enumerate(rows):
+            if index not in outcomes:
+                continue
+            result, code = outcomes[index]
+            row['semantic_diff'] = result
+            warning = issue('semantic', code, MESSAGES[code])
+            warning['amendment_id'] = row['amendment']['amendment_id']
+            warnings.append(warning)
+
+    @staticmethod
+    def _error_code(exc):
+        return str(exc) if isinstance(exc, ModelError) and str(exc) in MESSAGES else 'LLM_SOURCE_REJECTED'

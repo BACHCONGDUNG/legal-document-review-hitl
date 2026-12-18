@@ -603,6 +603,28 @@ function renderReport(report, {autoSwitch = false, targetId = null} = {}) {
     [otherDocument.length,'Chỉ dẫn thuộc đích khác']]) {
     const stat = node('div',undefined,'stat'); stat.append(node('strong',value),node('span',label)); summary.append(stat);
   }
+  const semanticWarnings = new Map((report.warnings || [])
+    .filter(w => w.amendment_id && w.stage === 'semantic' && w.code.startsWith('LLM_'))
+    .map(w => [w.amendment_id, w.code]));
+  if (semanticWarnings.size) {
+    const changed = inScope.filter(({result}) => result.text_diff?.changes?.length);
+    const completed = changed.filter(({result}) => ['LLM_LIVE_RESULT','LLM_MOCK_RESULT']
+      .includes(semanticWarnings.get(result.amendment.amendment_id)));
+    const full = completed.filter(({result}) => result.semantic_diff?.coverage?.unexplained_indices?.length === 0);
+    const skipped = new Set(['LLM_BUDGET_EXHAUSTED','LLM_CONFIG_MISSING','LLM_NEEDS_SOURCE',
+      'LLM_DERIVED_UNSUPPORTED','LLM_INPUT_LIMIT']);
+    const processed = changed.filter(({result}) => {
+      const code = semanticWarnings.get(result.amendment.amendment_id);
+      return code && !skipped.has(code);
+    });
+    const detail = node('section', undefined, 'report-issue');
+    detail.setAttribute('aria-label', 'Độ bao phủ phân tích LLM');
+    const mode = [...semanticWarnings.values()].includes('LLM_MOCK_RESULT') ? ' (mô phỏng)' : '';
+    detail.append(node('strong', `Phân tích LLM${mode}: ${processed.length}/${changed.length} mục có thay đổi chữ đã xử lý`),
+      node('p', `Phủ đủ vùng thay đổi: ${full.length} · Phủ một phần: ${completed.length - full.length} · Chưa có giải thích đạt kiểm tra nguồn: ${changed.length - completed.length}`, 'meta'),
+      node('p', 'Số liệu phản ánh độ bao phủ trích dẫn Text Diff. Nhận định ngữ nghĩa vẫn cần người rà soát kiểm tra.', 'source'));
+    meta.append(detail);
+  }
   const issues = $('#report-issues'); issues.replaceChildren();
   for (const error of report.errors || []) addIssue(issues,error,true);
   const parserWarnings = (report.warnings || []).filter(w=>!w.amendment_id && w.stage === 'parser');
@@ -805,13 +827,45 @@ async function requestJson(path, options) {
   throw new Error(`HTTP ${response.status}: ${explanation || 'Máy chủ chưa trả được kết quả.'}`);
 }
 
+async function comparisonRequest(path, options) {
+  if (!state.config?.semantic_progress_enabled || !globalThis.crypto?.randomUUID) {
+    return requestJson(path, options);
+  }
+  const token = crypto.randomUUID().replaceAll('-', '');
+  const processing = $('#processing');
+  const initialText = ' Đang đọc và phân tích tài liệu. Vui lòng chờ…';
+  let stopped = false, timer;
+  const poll = async () => {
+    if (stopped || options.signal.aborted) return;
+    try {
+      const response = await fetch(`/api/demo/semantic-progress/${token}`, {signal: options.signal});
+      if (response.ok && !stopped) {
+        const status = await response.json();
+        if (status.phase === 'SEMANTIC' && !stopped) {
+          processing.lastChild.textContent = ` LLM: ${status.finished}/${status.scheduled} mục đã xử lý · ${status.verified} có giải thích kèm trích dẫn khớp nguồn · ${status.eligible} mục đủ điều kiện.`;
+        }
+      }
+    } catch { /* The comparison response remains authoritative. */ }
+    if (!stopped && !options.signal.aborted) timer = setTimeout(poll, 1000);
+  };
+  try {
+    const pending = requestJson(path, {...options, headers: {'X-HCI-Progress-ID': token}});
+    timer = setTimeout(poll, 1000);
+    return await pending;
+  } finally {
+    stopped = true;
+    clearTimeout(timer);
+    processing.lastChild.textContent = initialText;
+  }
+}
+
 async function compareFiles(base, signal) {
   validateFiles({...state,v1:[base]});
   const data = new FormData();
   data.append('doc_v1',base);
   data.append('doc_s',state.s[0]);
   for (const file of state.references) data.append('reference_files',file);
-  const report = await requestJson('/api/compare',{method:'POST',body:data,signal});
+  const report = await comparisonRequest('/api/compare',{method:'POST',body:data,signal});
   if (!report?.comparison_id || !Array.isArray(report.results)) throw new Error('Máy chủ chưa trả báo cáo đối chiếu.');
   return report;
 }
@@ -1558,7 +1612,7 @@ async function compareTarget(target, candidate, file, signal) {
       for (const reference of state.references) data.append('reference_files',reference);
       const path = '/api/demo/analyses/' + encodeURIComponent(state.lookup.analysis_id)
         + '/targets/' + encodeURIComponent(target.target_id);
-      const nextLookup = await requestJson(path,{method:'POST',body:data,signal});
+      const nextLookup = await comparisonRequest(path,{method:'POST',body:data,signal});
       // Preserve prior target reports if any target wasn't returned or had an error
       if (state.lookup?.targets && Array.isArray(nextLookup?.targets)) {
         const prevById = new Map(state.lookup.targets.map(t => [t.target_id, t]));

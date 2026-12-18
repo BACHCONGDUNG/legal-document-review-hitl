@@ -90,6 +90,10 @@ def main():
       if enabled:expect(candidate).to_have_attribute('data-index-snapshot-match','true')
       candidate.get_by_role('button',name='Dùng phiên bản này',exact=True).click()
       expect(page.get_by_role('heading',name='Báo cáo đối chiếu',exact=True)).to_be_visible(timeout=180000)
+      if args.semantic_mode=='mock':
+       coverage=page.get_by_role('region',name='Độ bao phủ phân tích LLM')
+       expect(coverage).to_contain_text('Phân tích LLM (mô phỏng)')
+       expect(coverage).to_contain_text('Phủ đủ vùng thay đổi:')
       page.locator('#step-tab-documents').click()
       context=card.locator('details.target-context');context.locator('summary').first.click()
       if enabled:

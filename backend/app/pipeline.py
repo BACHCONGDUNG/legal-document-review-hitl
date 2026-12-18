@@ -148,7 +148,7 @@ def run_comparison(documents: list[DocumentInput], comparison_id: str, *,
     _validate_inputs(documents)
     if not comparison_id:
         raise PipelineInputError("INVALID_COMPARISON_ID", "Thieu comparison_id.")
-    deadline = monotonic() + 300 if deadline is None else deadline
+    deadline = monotonic() + 900 if deadline is None else deadline
     report: dict[str, Any] = {
         "comparison_id": comparison_id,
         "base_document": next(d.identity() for d in documents if d.role == "BASE"),

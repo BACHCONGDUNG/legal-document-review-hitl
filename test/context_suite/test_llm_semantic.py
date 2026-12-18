@@ -2,7 +2,9 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from time import monotonic
+from time import monotonic, sleep
+from threading import Event, Lock
+from concurrent.futures import ThreadPoolExecutor
 import unittest
 from unittest.mock import patch
 from urllib.parse import quote
@@ -61,6 +63,80 @@ class SemanticTests(unittest.TestCase):
             validate_report(report)
             self.assertFalse(report['errors'], report)
             return report
+
+    def test_batch_budget_runs_more_than_eight_and_preserves_partial_results(self):
+        before = [f'{n}. Cơ quan phải báo cáo trong thời hạn 30 ngày.' for n in range(1, 13)]
+        commands = [part for n in range(1, 13) for part in (
+            f'Sửa đổi khoản {n} Điều 2 như sau:',
+            f'“{n}. Cơ quan phải báo cáo trong thời hạn 15 ngày.”')]
+        lock = Lock()
+        active = peak = 0
+        calls = []
+
+        def request(_prompt, payload, _deadline):
+            nonlocal active, peak
+            with lock:
+                active += 1
+                peak = max(peak, active)
+                calls.append(payload['locator'])
+            try:
+                sleep(0.02)
+                if payload['locator'] == 'Điều 2 / khoản 3':
+                    raise ModelError('LLM_TIMEOUT')
+                return answer('TIME_QUANTITY', '30 ngày', '15 ngày')
+            finally:
+                with lock:
+                    active -= 1
+
+        for cap in (12, 10):
+            with self.subTest(cap=cap):
+                calls.clear()
+                peak = 0
+                model = SemanticModel.from_settings({**LIVE, 'HCI_SEMANTIC_MAX_CALLS': str(cap),
+                                                     'HCI_SEMANTIC_WORKERS': '3'})
+                with patch.object(SemanticModel, 'request', side_effect=request):
+                    report = self.compare(before, *commands, mode=model)
+                self.assertEqual(len(calls), cap)
+                self.assertGreaterEqual(peak, 2)
+                self.assertLessEqual(peak, 3)
+                self.assertEqual(len(report['results']), 12)
+                self.assertTrue(all(row['text_diff'] is not None for row in report['results']))
+                codes = [w['code'] for w in report['warnings']]
+                self.assertEqual(codes.count('LLM_LIVE_RESULT'), cap - 1)
+                self.assertEqual(codes.count('LLM_TIMEOUT'), 1)
+                self.assertEqual(codes.count('LLM_BUDGET_EXHAUSTED'), 12 - cap)
+                self.assertEqual([row['amendment']['target_locator'] for row in report['results']],
+                                 [f'Điều 2 / khoản {n}' for n in range(1, 13)])
+
+    def test_progress_is_scoped_to_active_comparison_and_removed_after_completion(self):
+        bases, s = source_docx()
+        started, release = Event(), Event()
+        token = uuid4().hex
+        app = create_app(settings=LIVE)
+
+        def request(*_):
+            started.set()
+            if not release.wait(10):
+                raise ModelError('LLM_TIMEOUT')
+            return answer('TIME_QUANTITY', '30 ngày', '15 ngày')
+
+        with TestClient(app) as client, patch.object(SemanticModel, 'request', side_effect=request):
+            with ThreadPoolExecutor(max_workers=1) as executor:
+                pending = executor.submit(client.post, '/api/compare',
+                                          files={'doc_v1': ('v1.docx', bases[0]), 'doc_s': ('s.docx', s)},
+                                          headers={'X-HCI-Progress-ID': token})
+                try:
+                    self.assertTrue(started.wait(10))
+                    progress = client.get(f'/api/demo/semantic-progress/{token}').json()
+                    self.assertEqual(progress, {'phase': 'SEMANTIC', 'eligible': 1, 'scheduled': 1,
+                                                'finished': 0, 'verified': 0})
+                    self.assertEqual(client.get(f'/api/demo/semantic-progress/{uuid4().hex}').json(),
+                                     {'phase': 'INACTIVE'})
+                finally:
+                    release.set()
+                response = pending.result(timeout=10)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(client.get(f'/api/demo/semantic-progress/{token}').json(), {'phase': 'INACTIVE'})
 
     def test_grounded_condition_change_is_distinct_from_wording(self):
         before = '1. Cơ quan phải lập biên bản khi nhận hồ sơ.'
