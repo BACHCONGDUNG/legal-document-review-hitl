@@ -4,7 +4,7 @@ import re
 from time import monotonic
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .semantic_provider import ModelError
 from ..context.civil_semantic_graph import sets_registration_event
@@ -61,6 +61,15 @@ class EvidenceSelection(BaseModel):
     relation: Literal['USES_A', 'SETS_EVENT_FOR_A']
     touches_change: bool
     status: Literal['NO_IMPACT_SHOWN', 'POTENTIALLY_AFFECTED', 'NEEDS_REVIEW']
+
+    @model_validator(mode='before')
+    @classmethod
+    def unwrap_single_selection(cls, value):
+        # Some providers wrap the one selection in an array. Validate the
+        # selection itself as usual and reject arrays of any other length.
+        if isinstance(value, list) and len(value) == 1:
+            return value[0]
+        return value
 
 
 PURPOSES = {

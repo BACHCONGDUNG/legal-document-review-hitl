@@ -417,18 +417,44 @@ function renderReview(container, needsReview, reason) {
 function pane(title, text, changes, side) {
   const box = node('div',undefined,'text-pane'); box.append(node('div',title,'pane-title'));
   const content = node('pre',undefined,'text-content');
+  const characters = Array.from(text || '');
   let cursor = 0;
-  for (const change of changes || []) {
+  for (const [index, change] of (changes || []).entries()) {
     const start = change[`${side}_start`], end = change[`${side}_end`];
-    const characters = Array.from(text || '');
     if (!Number.isInteger(start) || !Number.isInteger(end) || start < cursor || end > characters.length) continue;
     content.append(document.createTextNode(characters.slice(cursor,start).join('')));
-    if (end > start) content.append(node('mark',characters.slice(start,end).join(''),side === 'old' ? 'old-mark' : 'new-mark'));
+    if (end > start) {
+      const highlight = node('mark',characters.slice(start,end).join(''),side === 'old' ? 'old-mark' : 'new-mark');
+      highlight.title = `Vùng thay đổi ${index + 1}`;
+      content.append(highlight);
+    }
     cursor = end;
   }
-  content.append(document.createTextNode(Array.from(text || '').slice(cursor).join('')));
+  content.append(document.createTextNode(characters.slice(cursor).join('')));
   box.append(content); return box;
 }
+
+const impactLevels = {LOW: 'Thấp', MEDIUM: 'Trung bình', HIGH: 'Cao', CRITICAL: 'Nghiêm trọng'};
+const proposedImpact = {LIMITED_PROCEDURE: 'Trung bình', SUBSTANTIAL_CHANGE: 'Cao', CORE_REVERSAL: 'Nghiêm trọng'};
+const unknownImpact = 'Mức tác động · Chưa xác định';
+
+function semanticExplanation(text) {
+  const marker = 'Giải thích đề xuất:';
+  const start = text.indexOf(marker);
+  return start >= 0 ? text.slice(start + marker.length).trim() : text;
+}
+
+function regionRanges(indices) {
+  const ranges = [];
+  for (const index of indices) {
+    const number = index + 1;
+    const last = ranges.at(-1);
+    if (last && number === last[1] + 1) last[1] = number;
+    else ranges.push([number, number]);
+  }
+  return ranges.map(([first, last]) => first === last ? first : `${first}–${last}`).join(', ');
+}
+
 function renderItem(result, warnings, identities, index) {
   const item = result.amendment;
   const semantic = result.semantic_diff;
@@ -471,54 +497,92 @@ function renderItem(result, warnings, identities, index) {
   if (result.text_diff === null) {
     const reason = item.applicability === 'OTHER_DOCUMENT' ? 'Chỉ dẫn thuộc văn bản đích khác.'
       : (item.review_reason || 'Chưa đủ căn cứ để đối chiếu nội dung trước và sau.');
+    if (item.applicability !== 'OTHER_DOCUMENT') conclusion.append(node('strong', 'Điểm cần rà soát'));
     conclusion.append(node('p', reason, 'review-reason'));
   } else {
     if (modelResult) conclusion.append(node('span', modelResult.code === 'LLM_MOCK_RESULT' ? 'LLM mô phỏng' : 'Đề xuất từ LLM', 'badge warning'));
-    if (coverage) {
-      const total = result.text_diff.changes.length;
-      const remaining = coverage.unexplained_indices.length;
-      if (remaining) conclusion.append(node('p', `Đã bao phủ đầy đủ ${total - remaining}/${total} vùng thay đổi. Còn nội dung cần rà soát.`, 'review-reason'));
+    const remaining = coverage?.unexplained_indices || [];
+    const total = result.text_diff.changes.length;
+    if (coverage && total) {
+      conclusion.append(node('p', `LLM đã đối chiếu đầy đủ ${total - remaining.length}/${total} vùng thay đổi.`, 'source'));
     }
-    if (!changes.length) conclusion.append(node('p', 'Chưa đủ căn cứ kết luận thay đổi ý nghĩa.', 'review-reason'));
-    for (const change of changes) {
+    const wording = new Set((coverage?.points || []).map(point => point.wording_details).filter(Boolean));
+    if (wording.size && changes.some(change => change.aspects?.length)) {
+      const note = node('div', undefined, 'semantic-aspect');
+      note.append(node('strong', 'Thay đổi cách trình bày'));
+      for (const explanation of wording) note.append(node('p', explanation));
+      conclusion.append(note);
+    }
+    if (remaining.length) {
+      const pending = node('div', undefined, 'conclusion-review');
+      pending.append(node('strong', 'Điểm cần rà soát'));
+      const questions = new Map((coverage.region_reviews || []).map(review => [review.index, review.question]));
+      const regionsByQuestion = new Map();
+      for (const index of remaining) {
+        const question = questions.get(index) ||
+          'Đối chiếu vùng này trong bản cũ và bản mới để xác định thay đổi và chủ thể chịu tác động.';
+        if (!regionsByQuestion.has(question)) regionsByQuestion.set(question, []);
+        regionsByQuestion.get(question).push(index);
+      }
+      for (const [question, indices] of regionsByQuestion) {
+        const entry = node('div', undefined, 'conclusion-region');
+        entry.append(node('p', `Vùng thay đổi ${regionRanges(indices)}`, 'source'),
+          node('p', question, 'review-reason'));
+        pending.append(entry);
+      }
+      conclusion.append(pending);
+    }
+    const localOnly = Boolean(remaining.length && !coverage.points.length);
+    const visibleChanges = localOnly ? changes.filter(change => change.is_meaningful_change != null) : changes;
+    if (!visibleChanges.length && !remaining.length) conclusion.append(node('p', total
+      ? 'Chưa đủ căn cứ kết luận thay đổi ý nghĩa.' : 'Hai đoạn đối chiếu trùng khớp.'));
+    for (const change of visibleChanges) {
       const block = node('div', undefined, 'semantic-change');
-      const meaning = change.is_meaningful_change === null ? 'Chưa xác định thay đổi ý nghĩa'
+      const meaning = localOnly ? 'Kết quả từ quy tắc cục bộ'
+        : remaining.length ? 'Nhận định về phần đã đối chiếu'
+        : change.is_meaningful_change === null ? 'Chưa xác định thay đổi ý nghĩa'
         : change.is_meaningful_change ? 'Có thay đổi ý nghĩa' : 'Không thay đổi ý nghĩa';
       block.append(node('strong', meaning));
       if (change.aspects?.length) {
         for (const aspect of change.aspects) {
           const group = groups[aspect.field_group] || aspect.field_group;
-          const interpretation = aspect.interpretation || '';
-          // The backend includes the before/after quotations in its interpretation.
-          // The source panes already show that text; present the actual explanation here.
-          const marker = 'Giải thích đề xuất:';
-          const markerIndex = interpretation.indexOf(marker);
-          const explanation = markerIndex >= 0 ? interpretation.slice(markerIndex + marker.length).trim() : interpretation;
+          const explanation = semanticExplanation(aspect.interpretation || '');
           const aspectBox = node('div', undefined, 'semantic-aspect');
           if (group) aspectBox.append(node('strong', group));
           if (explanation) aspectBox.append(node('p', explanation));
+          aspectBox.append(node('p', `Ai chịu tác động · ${aspect.affected_party || 'Chưa xác định từ trích đoạn'}`));
+          const proposal = proposedImpact[aspect.impact_rule];
+          if (proposal) {
+            aspectBox.append(node('p', `Mức tác động LLM đề xuất · ${proposal}`));
+            if (aspect.impact_reason) aspectBox.append(node('p', aspect.impact_reason, 'review-reason'));
+          }
+          if (aspect.review_reason && aspect.affected_party !== undefined
+            && (!aspect.impact_rule || aspect.impact_rule === 'CORE_REVERSAL')) {
+            aspectBox.append(node('p', aspect.review_reason, 'review-reason'));
+          }
           block.append(aspectBox);
         }
+      } else if (wording.size) {
+        for (const explanation of wording) block.append(node('p', explanation));
       } else if (change.diff_details) {
-        block.append(node('p', change.diff_details));
+        block.append(node('p', semanticExplanation(change.diff_details)));
       }
       const score = scores.get(change.change_id);
-      if (score) {
+      if (score && !remaining.length) {
         const scoreBox = node('div', undefined, 'score-entry');
-        scoreBox.append(node('strong', 'Mức tác động '), node('span', score.significance || 'Chưa xác định', 'badge warning'));
-        if (score.reason && score.significance !== null) scoreBox.append(node('p', score.reason));
+        const legacyModelScore = modelResult && score.significance && score.significance !== 'LOW'
+          && score.basis !== 'RUBRIC_RULE';
+        const level = legacyModelScore ? null : impactLevels[score.significance];
+        scoreBox.append(node('strong', level ? `Mức tác động · ${level}` : unknownImpact));
+        if (legacyModelScore) scoreBox.append(node('p', 'Cần đối chiếu lại để xác định mức theo tiêu chí của dự án.'));
+        else if (score.reason) scoreBox.append(node('p', score.reason));
         block.append(scoreBox);
-        scores.delete(change.change_id);
       }
       conclusion.append(block);
     }
-    for (const score of scores.values()) {
-      const scoreBox = node('div', undefined, 'score-entry');
-      scoreBox.append(node('strong', 'Mức tác động '), node('span', score.significance || 'Chưa xác định', 'badge warning'));
-      if (score.reason && score.significance !== null) scoreBox.append(node('p', score.reason));
-      conclusion.append(scoreBox);
+    if (remaining.length || (total && !(result.scoring || []).length)) {
+      conclusion.append(node('p', unknownImpact, 'review-reason'));
     }
-    if (!(result.scoring || []).length) conclusion.append(node('p', 'Mức tác động: Chưa xác định.', 'source'));
   }
   card.append(conclusion);
 

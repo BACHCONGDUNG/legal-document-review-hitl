@@ -125,10 +125,13 @@ class IndirectExplanationTests(unittest.TestCase):
     def test_source_bound_explanation_and_rule_fallbacks(self):
         for case, overrides, expected in [
             ('complete', {}, None),
+            ('single_claim_array', {}, None),
             ('missing', {}, 'INDIRECT_INSUFFICIENT_EVIDENCE'),
             ('provider_error', {}, 'LLM_PROVIDER_ERROR'),
             ('outside_source', {'usage': 'unknown'}, 'INDIRECT_LLM_SOURCE_REJECTED'),
             ('bad_quote', {'b_quote': 'Văn bản B đã hết hiệu lực.'}, 'INDIRECT_LLM_SOURCE_REJECTED'),
+            ('bad_quote_in_array', {'b_quote': 'Văn bản B đã hết hiệu lực.'}, 'INDIRECT_LLM_SOURCE_REJECTED'),
+            ('multiple_claims', {}, 'INDIRECT_LLM_SOURCE_REJECTED'),
             ('wrong_relation', {'relation': 'SETS_EVENT_FOR_A'}, 'INDIRECT_CANDIDATE_DISAGREEMENT'),
             ('wrong_status', {'status': 'NO_IMPACT_SHOWN'}, 'INDIRECT_CANDIDATE_DISAGREEMENT'),
             ('no_overlap', {'touches_change': False}, 'INDIRECT_CANDIDATE_DISAGREEMENT'),
@@ -150,13 +153,18 @@ class IndirectExplanationTests(unittest.TestCase):
                     if case == 'provider_error':
                         return httpx.Response(503)
                     sources = {item['purpose']: item for item in payload['evidence']}
-                    return model_response(dict(
+                    selection = dict(
                         instruction=sources['S_INSTRUCTION']['id'], before=sources['V1_BEFORE']['id'],
                         after=sources['S_AFTER']['id'], usage=sources['B_USAGE']['id'],
                         a_before_quote=sources['V1_BEFORE']['quote'], a_after_quote=sources['S_AFTER']['quote'],
                         b_quote=sources['B_USAGE']['quote'], relation='USES_A', touches_change=True,
                         status='POTENTIALLY_AFFECTED',
-                    ) | overrides)
+                    ) | overrides
+                    if case in {'single_claim_array', 'bad_quote_in_array'}:
+                        return model_response([selection])
+                    if case == 'multiple_claims':
+                        return model_response([selection, selection])
+                    return model_response(selection)
 
                 app = create_app(settings={}, runtime=Path(runtime), impact_evaluator=fixture,
                                  impact_model=HTTP_MODEL, impact_transport=httpx.MockTransport(respond))
@@ -178,13 +186,13 @@ class IndirectExplanationTests(unittest.TestCase):
                     evidence = {source['id']: source for source in impact['evidence']}
                     self.assertNotIn('block_text', impact['evidence'][0])
                     self.assertEqual(len(evidence), 3 if missing_b else 4)
+                    explanation = impact['explanation']
+                    self.assertEqual(explanation['issue'], expected)
                     # The explanation call is retried once when the provider answers 503.
                     attempts = 2 if expected is None else (0 if missing_b else 1)
                     self.assertEqual(len(requests), 2 if case == 'provider_error' else attempts)
                     if requests:
                         self.assertNotIn('block_text', requests[0]['evidence'][0])
-                    explanation = impact['explanation']
-                    self.assertEqual(explanation['issue'], expected)
                     if expected:
                         self.assertEqual(explanation['state'], 'NEEDS_REVIEW')
                         self.assertEqual(explanation['points'], [])

@@ -571,3 +571,5 @@ button.graph-filter-option[aria-checked="true"] {
 .item-conclusion .score-entry{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .item-conclusion .score-entry p{width:100%;margin:0}
 .item-evidence>summary{font-size:13px}
+.conclusion-review { padding: 10px 13px; border: 1px solid #eadab8; background: #fcf5e8; border-radius: 6px; }
+.conclusion-region + .conclusion-region { border-top: 1px solid #eadab8; margin-top: 10px; padding-top: 6px; }
