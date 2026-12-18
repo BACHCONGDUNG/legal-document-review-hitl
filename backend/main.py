@@ -41,7 +41,7 @@ def _positive_int(name: str, default: int) -> int:
 MAX_FILE_BYTES = _positive_int("LEGAL_MAX_FILE_BYTES", 20 * 1024 * 1024)
 MAX_TOTAL_BYTES = _positive_int("LEGAL_MAX_TOTAL_BYTES", 60 * 1024 * 1024)
 MAX_REFERENCE_FILES = _positive_int("LEGAL_MAX_REFERENCE_FILES", 5)
-DEADLINE_SECONDS = float(os.getenv("LEGAL_DEADLINE_SECONDS", "300"))
+DEADLINE_SECONDS = float(os.getenv("LEGAL_DEADLINE_SECONDS", "900"))
 if not math.isfinite(DEADLINE_SECONDS) or DEADLINE_SECONDS <= 0:
     raise ValueError("LEGAL_DEADLINE_SECONDS must be finite and positive")
 

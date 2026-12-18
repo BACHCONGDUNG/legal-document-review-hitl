@@ -6,6 +6,7 @@ from functools import lru_cache
 from hashlib import sha256
 import logging
 import os
+import re
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
@@ -14,7 +15,7 @@ from time import monotonic
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
@@ -33,6 +34,7 @@ from .app.context.document_graph_view import DocumentGraphView
 from .app.context.version_history import VersionHistory
 from .app.context.owned_server import read_provider_env
 from .app.context.shared_service import SharedContextService
+from .app.change_analysis.llm_semantic import semantic_progress
 from .app.context.lightrag_client import MAX_QUERY_CHARS, RetrievalError
 from .app.context.provider_settings import check_custom, check_groq_jina
 
@@ -97,6 +99,40 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
 
     app = FastAPI(title='hci Shared Context Demo', lifespan=lifespan)
     app.state.context_service = service
+    active_progress = {}
+    progress_lock = Lock()
+
+    @app.middleware('http')
+    async def comparison_progress(request: Request, call_next):
+        token = request.headers.get('X-HCI-Progress-ID', '')
+        is_comparison = (request.url.path == '/api/compare' or
+                         (request.url.path.startswith('/api/demo/analyses/') and '/targets/' in request.url.path))
+        if request.method != 'POST' or not is_comparison or not re.fullmatch(r'[0-9a-f]{32}', token):
+            return await call_next(request)
+        with progress_lock:
+            if token in active_progress:
+                return Response(status_code=409)
+            record = {'phase': 'PREPARING'}
+            active_progress[token] = record
+
+        def update(**counts):
+            with progress_lock:
+                if active_progress.get(token) is record:
+                    record.update(phase='SEMANTIC', **counts)
+
+        context = semantic_progress.set(update)
+        try:
+            return await call_next(request)
+        finally:
+            semantic_progress.reset(context)
+            with progress_lock:
+                active_progress.pop(token, None)
+
+    @app.get('/api/demo/semantic-progress/{token}')
+    def read_semantic_progress(token: str):
+        with progress_lock:
+            return dict(active_progress.get(token, {'phase': 'INACTIVE'}))
+
     def compare_with_context(parsed, comparison_id, deadline, *, source_catalog=None, expected_base_number=None,
                              priority_articles=None):
         return service.compare(
@@ -126,6 +162,7 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
         return {**demo.config_payload(target_lookup=True), 'mode': 'SHARED_CONTEXT', 'lightrag_enabled': True,
                 'provider_configured': service.configured, 'model_selected': service.semantic_model.mode == 'LLM_LIVE',
                 'semantic_mode': service.semantic_model.mode, 'server_key_required_in_browser': False,
+                'semantic_progress_enabled': service.semantic_model.mode in ('LLM_LIVE', 'LLM_MOCK'),
                 'target_lookup_enabled': True, 's_analysis_enabled': True,
                 'indexed_docx_enabled': indexed_corpus is not None or corpus_reader is not None,
                 'graph_retrieval_enabled': corpus_reader is not None}
