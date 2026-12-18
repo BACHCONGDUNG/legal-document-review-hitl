@@ -548,6 +548,15 @@ button.graph-filter-option[aria-checked="true"] {
 .unresolved-s-block {
   margin-top: 22px;
 }
+.other-target-block {
+  margin-top: 22px;
+}
+.other-target-block > summary {
+  font-weight: 600;
+}
+.other-target-group {
+  margin-top: 14px;
+}
 @media(max-width:760px) {
   .step-bar { grid-template-columns: 1fr; }
 }
