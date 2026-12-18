@@ -7,6 +7,8 @@ const state = {
   s: [],
   references: [],
   busy: false,
+  reviewSaving: false,
+  reportExporting: false,
   config: null,
   configFailed: false,
   report: null,
@@ -289,6 +291,7 @@ function setBusy(busy) {
   document.querySelectorAll('#target-lookup [data-lookup-action]').forEach(el => {el.disabled = busy;});
   $('#processing').hidden = !busy;
   $('#compare-form').setAttribute('aria-busy', String(busy));
+  syncReviewActions();
 }
 function clearReport() {
   state.report = null;
@@ -1488,23 +1491,35 @@ function paintReviewDecision(button, status) {
   button.setAttribute('aria-label', `Ý kiến người dùng: ${reviewLabels[status]}. Bấm để đổi.`);
 }
 
+function reviewActionsBlocked() {
+  return state.busy || state.reviewSaving || state.reportExporting;
+}
+
+function syncReviewActions() {
+  document.querySelectorAll('.claim-review-toggle, .review-report-download').forEach(button => {
+    button.disabled = reviewActionsBlocked();
+  });
+}
+
 function reviewControl(claim, report) {
   const button = node('button', '', 'claim-review-toggle');
   button.type = 'button';
   button.dataset.claimId = claim.claim_id;
+  button.disabled = reviewActionsBlocked();
   paintReviewDecision(button, report.review_decisions?.[claim.claim_id] || 'PENDING');
   const error = node('p', '', 'review-reason');
   error.setAttribute('role', 'status');
   error.hidden = true;
   button.addEventListener('click', async () => {
-    if (state.busy || state.lookup?.analysis_id !== report.analysis_id) return;
+    if (reviewActionsBlocked() || state.lookup?.analysis_id !== report.analysis_id) return;
     const target = report.targets.find(t => t.target_id === claim.target_id);
     const comparisonId = target?.report?.comparison_id;
     if (!comparisonId) return;
     const matching = () => Array.from(document.querySelectorAll('.claim-review-toggle'))
       .filter(el => el.dataset.claimId === claim.claim_id);
     const status = reviewStates[(reviewStates.indexOf(button.dataset.reviewState) + 1) % reviewStates.length];
-    matching().forEach(el => {el.disabled = true;});
+    state.reviewSaving = true;
+    syncReviewActions();
     error.hidden = true;
     try {
       const response = await requestJson(`/api/demo/analyses/${encodeURIComponent(report.analysis_id)}/review-decisions`, {
@@ -1525,7 +1540,8 @@ function reviewControl(claim, report) {
       error.textContent = err.message;
       error.hidden = false;
     } finally {
-      matching().forEach(el => {el.disabled = false;});
+      state.reviewSaving = false;
+      syncReviewActions();
     }
   });
   return {button, error};
@@ -1660,7 +1676,9 @@ function renderAnalysisSummary(panel, report) {
     summary.append(effects);
   }
   const docxDownload = selectTargetAction('Tải báo cáo cấp S (DOCX)', async () => {
-    docxDownload.disabled = true;
+    if (reviewActionsBlocked()) return;
+    state.reportExporting = true;
+    syncReviewActions();
     try {
       const response = await fetch(`/api/demo/analyses/${encodeURIComponent(report.analysis_id)}/report.docx`);
       if (!response.ok) throw new Error(`Không tải được báo cáo DOCX (HTTP ${response.status}).`);
@@ -1673,18 +1691,25 @@ function renderAnalysisSummary(panel, report) {
     } catch (err) {
       summary.append(node('p', err.message, 'review-reason'));
     } finally {
-      docxDownload.disabled = false;
+      state.reportExporting = false;
+      syncReviewActions();
     }
   });
+  docxDownload.classList.add('review-report-download');
+  docxDownload.disabled = reviewActionsBlocked();
   summary.append(docxDownload);
-  summary.append(selectTargetAction('Tải báo cáo cấp S (JSON)',()=>{
+  const jsonDownload = selectTargetAction('Tải báo cáo cấp S (JSON)',()=>{
+    if (reviewActionsBlocked()) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
     const link = node('a');
     link.href = url;
     link.download = 'bao-cao-s-' + report.analysis_id + '.json';
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
-  }));
+  });
+  jsonDownload.classList.add('review-report-download');
+  jsonDownload.disabled = reviewActionsBlocked();
+  summary.append(jsonDownload);
   panel.append(summary);
 }
 
@@ -1764,6 +1789,12 @@ async function openCandidatePreview(target, candidate, trigger) {
   try {
     const preview = await requestJson(`/api/demo/targets/candidates/${encodeURIComponent(candidate.id)}/preview`, {signal: controller.signal});
     if (!dialog.open) return;
+    if (preview.preview_available === false) {
+      content.replaceChildren(node('p', preview.message || 'Không đọc được nội dung xem trước.', 'review-reason'));
+      // The preview endpoint verified the candidate bytes; comparison verifies them again.
+      use.disabled = false;
+      return;
+    }
     content.replaceChildren(node('p', 'Nội dung trích từ bản gốc trong kho, bao gồm đoạn văn và bảng chữ.', 'source'));
     for (const block of preview.blocks) {
       if (block.kind === 'TABLE') content.append(node('pre', block.text, 'candidate-preview-table'));

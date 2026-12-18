@@ -105,9 +105,19 @@ def main():
       preview.get_by_role('button',name='Đóng xem văn bản').click()
       expect(preview).to_have_count(0)
       expect(page.locator('#step-tab-diff')).to_have_attribute('aria-disabled','true')
+      def preview_unavailable(route):
+       response=route.fetch()
+       assert response.ok
+       payload=response.json()
+       payload.update(preview_available=False,blocks=[],warnings=[],message='Không đọc được nội dung xem trước.')
+       route.fulfill(response=response,json=payload)
+      preview_route='**/api/demo/targets/candidates/*/preview'
+      page.route(preview_route,preview_unavailable)
       candidate.get_by_role('button',name='Kiểm tra văn bản',exact=True).click()
+      expect(preview.get_by_text('Không đọc được nội dung xem trước.',exact=True)).to_be_visible()
       expect(preview.get_by_role('button',name='Dùng phiên bản này',exact=True)).to_be_enabled(timeout=120000)
       preview.get_by_role('button',name='Dùng phiên bản này',exact=True).click()
+      page.unroute(preview_route,preview_unavailable)
       expect(page.get_by_role('heading',name='Báo cáo đối chiếu',exact=True)).to_be_visible(timeout=180000)
       if args.semantic_mode=='mock':
        coverage=page.get_by_role('region',name='Độ bao phủ phân tích LLM')
@@ -169,8 +179,24 @@ def main():
        page.locator('#step-tab-conclusion').click()
        decision=direct.locator('.claim-review-toggle').first
        expect(decision).to_have_attribute('data-review-state','PENDING')
-       decision.click()
+       pending=[]
+       review_route='**/api/demo/analyses/*/review-decisions'
+       def hold_review(route):
+        pending.append(route)
+       page.route(review_route,hold_review)
+       with page.expect_request(lambda request: request.method=='PATCH' and '/review-decisions' in request.url):
+        decision.click()
+       docx_button=page.get_by_role('button',name='Tải báo cáo cấp S (DOCX)',exact=True)
+       json_button=page.get_by_role('button',name='Tải báo cáo cấp S (JSON)',exact=True)
+       expect(docx_button).to_be_disabled()
+       expect(json_button).to_be_disabled()
+       expect(decision).to_be_disabled()
+       assert len(pending)==1
+       pending[0].continue_()
+       page.unroute(review_route,hold_review)
        expect(decision).to_have_attribute('data-review-state','AGREE')
+       expect(docx_button).to_be_enabled()
+       expect(json_button).to_be_enabled()
        decision.click()
        expect(decision).to_have_attribute('data-review-state','REJECT')
        decision.click()

@@ -259,10 +259,14 @@ def create_app(*, settings=None, runtime=None, service=None, document_graph_path
                 blocks, warnings = read_docx_blocks(BytesIO(payload))
             if not any(block['text'].strip() for block in blocks):
                 raise ValueError('Empty text')
-        except Exception as exc:
-            raise HTTPException(422, detail=dict(code='V1_PREVIEW_UNAVAILABLE',
-                                message='Không đọc được nội dung văn bản để xem trước.')) from exc
-        return dict(filename=entry.path.name, number=entry.number, blocks=blocks, warnings=warnings)
+        except Exception:
+            # The catalog identity and file digest were checked before attempting
+            # presentation. Selection still uses the normal verified file endpoint.
+            return dict(filename=entry.path.name, number=entry.number, preview_available=False,
+                        blocks=[], warnings=[], code='V1_PREVIEW_UNAVAILABLE',
+                        message='Không đọc được nội dung xem trước. Có thể chọn bản trong kho để đối chiếu nếu đã xác nhận phiên bản.')
+        return dict(filename=entry.path.name, number=entry.number, preview_available=True,
+                    blocks=blocks, warnings=warnings)
 
     @app.post('/api/demo/targets/verify-v1')
     def verify_v1(doc_v1: Annotated[UploadFile, File()], document_number: Annotated[str, Form()]):
