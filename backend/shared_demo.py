@@ -34,7 +34,7 @@ from .app.context.version_history import VersionHistory
 from .app.context.owned_server import read_provider_env
 from .app.context.shared_service import SharedContextService
 from .app.context.lightrag_client import MAX_QUERY_CHARS, RetrievalError
-from .app.context.provider_settings import check_groq_jina
+from .app.context.provider_settings import check_custom, check_groq_jina
 
 ROOT = Path(__file__).resolve().parents[1]
 MESSAGES = {
@@ -443,7 +443,7 @@ def main():
     parser.add_argument('--indexed-corpus-manifest', type=Path)
     parser.add_argument('--indexed-corpus-catalog', type=Path, help='CSV used to build the attached index')
     parser.add_argument('--check-providers', action='store_true',
-                        help='Run two small Groq/Jina requests without starting the web server')
+                        help='Run two small provider requests (groq-jina or custom) without starting the web server')
     args = parser.parse_args()
     indexed_corpus = None
     if args.indexed_corpus_root or args.indexed_corpus_manifest:
@@ -462,12 +462,13 @@ def main():
         if args.provider_env_file is None:
             parser.error('--check-providers requires --provider-env-file')
         try:
-            result = check_groq_jina(settings)
+            check = check_custom if settings.get('LEGAL_AI_PROVIDER') == 'custom' else check_groq_jina
+            result = check(settings)
         except RetrievalError as exc:
             print(json.dumps({'status': exc.code}))
             return 1
         print(json.dumps(result))
-        return int(any(probe['status'] != 'OK' for probe in result.values()))
+        return int(any(probe['status'] not in ('OK', 'NOT_CHECKED') for probe in result.values()))
     if os.name == 'nt' and not shutil.which('docker'):
         location = Path(os.getenv('LOCALAPPDATA', '')) / 'Programs/DockerDesktop/resources/bin'
         if (location / 'docker.exe').exists():

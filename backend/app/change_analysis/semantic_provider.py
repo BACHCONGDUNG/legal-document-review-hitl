@@ -6,10 +6,12 @@ from time import monotonic, sleep
 
 import httpx
 
-from ..context.provider_settings import GROQ_URL, groq_demo_options
+from ..context.provider_settings import GROQ_URL, groq_demo_options, provider_url
 
 
 ENDPOINTS = {'groq': GROQ_URL, 'openai': 'https://api.openai.com/v1'}
+# 'custom' is any OpenAI-compatible chat API; its address comes from HCI_SEMANTIC_BASE_URL.
+CUSTOM_PROVIDER = 'custom'
 
 
 # A provider that reports itself unavailable is worth one more try inside the same
@@ -36,6 +38,7 @@ class SemanticModel:
     input_bytes: int = 10000
     output_tokens: int = 700
     timeout: int = 10
+    base_url: str = ''
 
     @classmethod
     def from_settings(cls, settings):
@@ -47,7 +50,9 @@ class SemanticModel:
         provider = settings.get('HCI_SEMANTIC_PROVIDER', '').strip().lower()
         model = settings.get('HCI_SEMANTIC_MODEL', '').strip()
         key = settings.get('HCI_SEMANTIC_API_KEY', '').strip()
-        if mode != 'live' or provider not in ENDPOINTS or not model or not key:
+        base_url = (provider_url(settings.get('HCI_SEMANTIC_BASE_URL')) if provider == CUSTOM_PROVIDER
+                    else ENDPOINTS.get(provider, ''))
+        if mode != 'live' or not base_url or not model or not key:
             return cls(mode='LLM_CONFIG_MISSING')
         try:
             bounds = [(int(settings.get(f'HCI_SEMANTIC_{name}', default)), low, high)
@@ -60,7 +65,7 @@ class SemanticModel:
             char.isspace() for char in key
         ):
             return cls(mode='LLM_CONFIG_MISSING')
-        return cls('LLM_LIVE', provider, model, key, *(value for value, _, _ in bounds))
+        return cls('LLM_LIVE', provider, model, key, *(value for value, _, _ in bounds), base_url=base_url)
 
     def request(self, instruction, payload, deadline, *, transport=None):
         prompt = json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
@@ -78,7 +83,7 @@ class SemanticModel:
             async with asyncio.timeout(timeout), httpx.AsyncClient(
                 timeout=timeout, follow_redirects=False, trust_env=False, transport=transport
             ) as client:
-                async with client.stream('POST', ENDPOINTS[self.provider] + '/chat/completions',
+                async with client.stream('POST', (self.base_url or ENDPOINTS[self.provider]) + '/chat/completions',
                         json=body, headers={'Authorization': 'Bearer ' + self.key}) as response:
                     if response.status_code in TRANSIENT_STATUS:
                         raise _Unavailable
