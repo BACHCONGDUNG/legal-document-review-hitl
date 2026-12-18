@@ -17,7 +17,7 @@ from backend.app.change_analysis.semantic_provider import SemanticModel
 from backend.app.context.corpus_document_graph import build_corpus_graph
 from backend.app.context.document_graph import CATALOG_PATH, CORPUS_DIR
 from backend.app.context.related_provisions import (
-    _section_articles, _section_index, dependent_articles, meaning_change)
+    _LINKED_UNIT, _citation_span, _section_articles, _section_index, dependent_articles, meaning_change)
 from backend.app.context.document_graph_view import DocumentGraphView
 from backend.app.demo_runner import analysis_order
 from backend.app.document_processing.parser.legal_structure_parser import parse_docx
@@ -388,7 +388,11 @@ class IndirectReviewTests(unittest.TestCase):
         missing = unresolved['TARGET_NOT_UNIQUE']
         self.assertIn('Không tìm thấy', missing['detail'])
         self.assertIn('999', missing['target_locator'])
-        self.assertIn('điểm a và b', unresolved['UNSUPPORTED_LOCATOR']['target_locator'])
+        self.assertEqual(unresolved['ATOMIC_PAYLOAD_MISSING']['target_locator'], 'Điều 6 / khoản 1 / điểm b')
+        rows = report['targets'][0]['report']['results']
+        matched = [row for row in rows if row['amendment']['target_locator'] == 'Điều 6 / khoản 1 / điểm a']
+        self.assertEqual(len(matched), 1)
+        self.assertIsNotNone(matched[0]['text_diff'])
 
 
 class SectionCitationConclusionTests(unittest.TestCase):
@@ -514,6 +518,19 @@ class MeaningChangeTests(unittest.TestCase):
 
     def test_a_missing_semantic_result_carries_no_conclusion(self):
         self.assertIsNone(meaning_change({'amendment': {}, 'semantic_diff': None}))
+
+
+class ExtendedPointLocatorTests(unittest.TestCase):
+    def test_linked_and_cited_addresses_keep_the_full_point_label(self):
+        for point in ('1.1', 'e1', 'a'):
+            with self.subTest(point=point):
+                linked = _LINKED_UNIT.fullmatch(f'Điều 6 / khoản 1 / điểm {point}')
+                self.assertEqual(linked['point'], point)
+                cited = _citation_span(
+                    f'theo điểm {point} khoản 1 Điều 6 của Nghị định số 99/2022/NĐ-CP',
+                    '99/2022/NĐ-CP')
+                self.assertIsNotNone(cited)
+                self.assertEqual(cited[0], ('6', '1', point))
 
 
 class AnalysisOrderTests(unittest.TestCase):

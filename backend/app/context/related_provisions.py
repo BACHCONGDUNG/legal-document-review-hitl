@@ -13,12 +13,13 @@ from ..document_processing.parser.legal_structure_parser import parse_docx
 
 
 _LABEL = r'\d+[a-zđ]?'
+_POINT_LABEL = r'(?:\d+\.\d+|[a-zđ]\d*)'
 _LINKED_UNIT = re.compile(
     rf'^Điều (?P<article>{_LABEL})(?: / khoản (?P<clause>{_LABEL}))?'
-    r'(?: / điểm (?P<point>[a-zđ]))?(?: · block:\d+ · ký tự \d+:\d+)?$', re.I,
+    rf'(?: / điểm (?P<point>{_POINT_LABEL}))?(?: · block:\d+ · ký tự \d+:\d+)?$', re.I,
 )
 _CITED_UNIT = re.compile(
-    rf'(?:(?:điểm\s+(?P<point>[a-zđ])\s+)?khoản\s+(?P<clause>{_LABEL})\s+)?'
+    rf'(?:(?:điểm\s+(?P<point>{_POINT_LABEL})\s+)?khoản\s+(?P<clause>{_LABEL})\s+)?'
     rf'Điều\s+(?P<article>{_LABEL})(?:\s+của)?\s*', re.I,
 )
 _NEGATION = r'(?:không|chưa|ngoại trừ|trừ|thay cho|thay vì)'
